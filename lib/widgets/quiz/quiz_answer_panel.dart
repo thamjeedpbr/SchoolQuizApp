@@ -1,0 +1,150 @@
+// Port of QuizAnswerPanel.vue.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../models/models.dart';
+import '../ui/ui.dart';
+import 'quiz_blank_answer.dart';
+import 'quiz_match_answer.dart';
+import 'quiz_option_button.dart';
+
+/// Chooses the right answer control for a question's type, and turns whatever
+/// the child does into the exact payload `POST /answers` expects.
+///
+/// Give it `key: ValueKey(question.id)` - a new question means a blank slate.
+class QuizAnswerPanel extends StatefulWidget {
+  const QuizAnswerPanel({
+    super.key,
+    required this.question,
+    required this.onChange,
+    this.result,
+    this.disabled = false,
+  });
+
+  final FeedQuestion question;
+
+  /// The graded response, once it exists. Null while the student is deciding.
+  final AnswerResult? result;
+  final bool disabled;
+
+  /// The payload for the API, or null when the answer is not complete yet.
+  final ValueChanged<AnswerPayload?> onChange;
+
+  @override
+  State<QuizAnswerPanel> createState() => _QuizAnswerPanelState();
+}
+
+class _QuizAnswerPanelState extends State<QuizAnswerPanel> {
+  int? _chosen;
+  Map<String, int> _pairs = {};
+  Map<String, String> _blanks = {};
+
+  /// `correct_answer.option_ids`.
+  List<int>? get _correctOptionIds {
+    final r = widget.result;
+    if (r == null) return null;
+    final raw = r.correctAnswer['option_ids'];
+    return raw is List ? raw.map((e) => asInt(e)).toList() : <int>[];
+  }
+
+  /// `correct_answer.pairs` - `{left: right}`. PHP sends a sequential map as
+  /// a JSON list, so both shapes are read.
+  Map<String, int>? get _correctPairs {
+    final r = widget.result;
+    if (r == null) return null;
+    final raw = r.correctAnswer['pairs'];
+    if (raw is List) return {for (var i = 0; i < raw.length; i++) '$i': asInt(raw[i])};
+    if (raw is Map) return raw.map((k, v) => MapEntry('$k', asInt(v)));
+    return {};
+  }
+
+  /// `correct_answer.blanks` - the backend sends `{position: "canonical"}`
+  /// (a list when positions run 0..n). Older shapes with `accepted` lists are
+  /// read too.
+  List<String>? get _acceptedBlanks {
+    final r = widget.result;
+    if (r == null) return null;
+    final raw = r.correctAnswer['blanks'];
+
+    Iterable<String> read(Object? v) {
+      if (v is String) return v.isEmpty ? const [] : [v];
+      if (v is Map && v['accepted'] is List) return (v['accepted'] as List).map((e) => '$e');
+      if (v is List) return v.map((e) => '$e');
+      return const [];
+    }
+
+    if (raw is List) return raw.expand(read).toList();
+    if (raw is Map) return raw.values.expand(read).toList();
+    return const [];
+  }
+
+  AnswerPayload? _answer() {
+    final q = widget.question;
+    switch (q.type) {
+      case QuestionType.mcq:
+      case QuestionType.trueFalse:
+      case QuestionType.imageIdentify:
+        return _chosen == null ? null : {'option_id': _chosen};
+      case QuestionType.match:
+        final expected = q.payload?.left.length ?? 0;
+        return expected > 0 && _pairs.length == expected ? {'pairs': Map<String, int>.from(_pairs)} : null;
+      case QuestionType.fillBlank:
+        final positions = q.payload?.blanks ?? const <int>[];
+        final filled = positions.every((p) => (_blanks['$p'] ?? '').trim().isNotEmpty);
+        return positions.isNotEmpty && filled ? {'blanks': Map<String, String>.from(_blanks)} : null;
+    }
+    return null;
+  }
+
+  void _changed() => widget.onChange(_answer());
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.question;
+
+    switch (q.type) {
+      case QuestionType.mcq:
+      case QuestionType.imageIdentify:
+      case QuestionType.trueFalse:
+        return QuizOptionList(
+          options: q.options,
+          value: _chosen,
+          correctIds: _correctOptionIds,
+          disabled: widget.disabled,
+          pair: q.type == QuestionType.trueFalse,
+          onChanged: (id) {
+            setState(() => _chosen = id);
+            _changed();
+          },
+        );
+      case QuestionType.match when q.payload != null:
+        return QuizMatchAnswer(
+          payload: q.payload!,
+          value: _pairs,
+          correctPairs: _correctPairs,
+          disabled: widget.disabled,
+          onChanged: (v) {
+            setState(() => _pairs = v);
+            _changed();
+          },
+        );
+      case QuestionType.fillBlank when q.payload != null:
+        return QuizBlankAnswer(
+          payload: q.payload!,
+          value: _blanks,
+          acceptedAnswers: _acceptedBlanks,
+          isCorrect: widget.result?.isCorrect,
+          disabled: widget.disabled,
+          onChanged: (v) {
+            setState(() => _blanks = v);
+            _changed();
+          },
+        );
+    }
+
+    return const UiAlert(
+      'This question type cannot be shown in this version of the app. Skip it and carry on.',
+      tone: UiAlertTone.warning,
+    );
+  }
+}

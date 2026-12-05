@@ -1,8 +1,148 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Banner;
+import 'package:provider/provider.dart';
 
-class HomeScreen extends StatelessWidget {
+import '../../api/api_client.dart';
+import '../../models/models.dart';
+import '../../state/auth_store.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/app/app_shell.dart';
+import '../../widgets/app_header/app_header.dart';
+import '../../widgets/dashboard/action_grid.dart';
+import '../../widgets/dashboard/banners.dart';
+import '../../widgets/dashboard/common.dart';
+import '../../widgets/dashboard/start_grid.dart';
+import '../../widgets/dashboard/stats_row.dart';
+import '../../widgets/ui/ui.dart';
+
+/// The home screen: who you are, where you are, and the ways out
+/// (`pages/app/index.vue`).
+///
+/// Greeting, the four numbers, whatever is being promoted, three ways to
+/// start, the quick links. Every block loads and fails on its own - a slow
+/// leaderboard must not hold up the greeting, and a failed stats call must not
+/// stop a child answering.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(child: Text('HomeScreen'));
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  ProgressSummary? _progress;
+  int _unread = 0;
+  int? _rank;
+  List<Banner> _banners = const [];
+  bool _loadingProgress = true;
+
+  ApiClient get _api => context.read<ApiClient>();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  /// Fired together, settled independently.
+  Future<void> _loadAll() => Future.wait([_loadProgress(), _loadUnread(), _loadRank(), _loadBanners()]);
+
+  /// Anonymous: a banner is the same for every child, and the endpoint is
+  /// public. An empty list is the normal answer.
+  Future<void> _loadBanners() async {
+    List<Banner> banners;
+    try {
+      banners = asList(await _api.get('banners', anonymous: true), Banner.fromJson);
+    } catch (_) {
+      banners = const [];
+    }
+    if (mounted) setState(() => _banners = banners);
+  }
+
+  /// One headline rank: `scope=overall` asks for one board, and all-time
+  /// rather than weekly so a child who has a rank is not shown "—" on Monday.
+  Future<void> _loadRank() async {
+    int? rank;
+    try {
+      final data = asMap(await _api.get('me/rank', query: {'period': 'all_time', 'scope': 'overall'}));
+      rank = data == null ? null : MyRanks.fromJson(data).ranks['overall']?.rank;
+    } catch (_) {
+      rank = null;
+    }
+    if (mounted) setState(() => _rank = rank);
+  }
+
+  /// `subjects=0` drops the per-subject breakdown the card never reads.
+  Future<void> _loadProgress() async {
+    ProgressSummary? progress;
+    try {
+      final data = asMap(await _api.get('me/progress', query: {'subjects': 0}));
+      progress = data == null ? null : ProgressSummary.fromJson(data);
+    } catch (_) {
+      progress = null;
+    }
+    if (mounted) {
+      setState(() {
+        _progress = progress;
+        _loadingProgress = false;
+      });
+    }
+  }
+
+  Future<void> _loadUnread() async {
+    var unread = 0;
+    try {
+      unread = asInt(asMap(await _api.get('notifications/unread-count'))?['unread_count']);
+    } catch (_) {
+      unread = 0;
+    }
+    if (mounted) setState(() => _unread = unread);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final student = context.watch<AuthStore>().student;
+    final progress = _progress;
+
+    Widget stats;
+    if (_loadingProgress) {
+      stats = const UiSkeleton(height: 104, radius: AppRadii.card);
+    } else if (progress != null) {
+      stats = DashboardStatsRow(
+        level: progress.level.number,
+        points: progress.pointsTotal,
+        accuracy: progress.accuracy,
+        answered: progress.answered,
+        rank: _rank,
+      );
+    } else {
+      stats = const UiAlert(
+        'We could not load your progress just now. You can still answer questions.',
+        tone: UiAlertTone.warning,
+      );
+    }
+
+    // Tight on purpose (`gap-3`): the four blocks read as one panel stack.
+    final blocks = <Widget>[
+      stats,
+      if (_banners.isNotEmpty) DashboardBanners(banners: _banners),
+      const DashboardStartGrid(),
+      DashboardActionGrid(unread: _unread),
+    ];
+
+    return AppPage(
+      padTop: false,
+      onRefresh: _loadAll,
+      children: [
+        FullBleed(
+          child: AppHeader(
+            name: student?.name ?? 'there',
+            subtitle: 'Keep learning, keep growing!',
+            gender: student?.gender,
+            unread: _unread,
+          ),
+        ),
+        for (final block in blocks) ...[const SizedBox(height: 12), block],
+      ],
+    );
+  }
 }

@@ -1,8 +1,303 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-class JourneyScreen extends StatelessWidget {
+import '../../api/api_client.dart';
+import '../../models/models.dart';
+import '../../router.dart';
+import '../../services/features.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/app/app_shell.dart';
+import '../../widgets/journey/journey_level_sheet.dart';
+import '../../widgets/journey/journey_map.dart';
+import '../../widgets/shared.dart';
+import '../../widgets/ui/ui.dart';
+
+/// The whole road, end to end - the port of pages/app/journey.vue.
+///
+/// The other progress screens answer "how am I doing" with numbers. This one
+/// answers "how far have I come, and how far is left" with a picture. One
+/// screen, one question, one call (`me/journey`), plus the Fix-it Box count.
+class JourneyScreen extends StatefulWidget {
   const JourneyScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(child: Text('JourneyScreen'));
+  State<JourneyScreen> createState() => _JourneyScreenState();
+}
+
+class _JourneyScreenState extends State<JourneyScreen> {
+  final _scroll = ScrollController();
+  final _mapKey = GlobalKey();
+
+  Journey? _journey;
+  bool _loading = true;
+  bool _failed = false;
+  FixItCounts? _fixIt;
+  bool _scrolled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFixIt();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
+
+    try {
+      final data = await context.read<ApiClient>().get('me/journey');
+      if (!mounted) return;
+      setState(() {
+        _journey = Journey.fromJson(asMap(data) ?? const {});
+        _failed = false;
+      });
+      _scrollToCurrent();
+    } catch (_) {
+      if (mounted && !silent) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// The Fix-it Box count. Decoration on this screen, never a reason to show
+  /// an error - and not asked for at all when the plan has no revision.
+  Future<void> _loadFixIt() async {
+    if (!context.read<Features>().has(Feature.review)) return;
+
+    try {
+      final data = await context.read<ApiClient>().get('me/fix-it');
+      if (mounted) setState(() => _fixIt = FixItCounts.fromJson(asMap(data)));
+    } catch (_) {
+      if (mounted) setState(() => _fixIt = null);
+    }
+  }
+
+  Future<void> _refresh() => Future.wait([_loadFixIt(), _load(silent: true)]);
+
+  /// Open the map where the child is standing - only when their milestone is
+  /// actually off-screen, smooth unless the device asked for less motion.
+  void _scrollToCurrent() {
+    if (_scrolled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final journey = _journey;
+      final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || journey == null || box == null || !_scroll.hasClients) return;
+      _scrolled = true;
+
+      final screen = MediaQuery.sizeOf(context).height;
+      final y = box.localToGlobal(Offset(0, JourneyMap.currentY(journey.levels))).dy;
+      if (y - 32 >= 0 && y + 32 <= screen) return;
+
+      final target = (_scroll.offset + y - screen / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+      if (MediaQuery.of(context).disableAnimations) {
+        _scroll.jumpTo(target);
+      } else {
+        _scroll.animateTo(target, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final features = context.watch<Features>();
+    final journey = _journey;
+
+    // Drawn when there is something in it, and - like every locked tile -
+    // drawn with a padlock when the plan does not include revision.
+    final fixItLocked = !features.has(Feature.review);
+    final showFixIt = journey != null && !_failed && (fixItLocked || (_fixIt?.total ?? 0) > 0);
+
+    return Stack(
+      children: [
+        AppPage(
+          controller: _scroll,
+          onRefresh: _refresh,
+          children: [
+            const SizedBox(height: 8),
+            AppHeroHeader(
+              title: 'My Learning Journey',
+              subtitle: 'Learn · Grow · Achieve',
+              child: journey == null ? null : _HeroLevel(journey: journey),
+            ),
+            const SizedBox(height: 20),
+            if (_loading && journey == null) ...[
+              const UiSkeleton(height: 64, radius: AppRadii.card),
+              const SizedBox(height: 16),
+              const UiSkeleton(height: 416, radius: AppRadii.card),
+            ] else if (_failed)
+              const UiAlert('We could not load your journey. Check your connection and try again.', tone: UiAlertTone.error)
+            else if (journey != null) ...[
+              if (journey.levels.isNotEmpty)
+                // A phone-shaped thing on any screen: a centred column.
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 448),
+                    child: JourneyMap(
+                      key: _mapKey,
+                      levels: journey.levels,
+                      onSelect: (level) => showJourneyLevelSheet(context, level, journey.level),
+                    ),
+                  ),
+                )
+              else
+                UiCard(
+                  child: UiEmptyState(
+                    emoji: '🗺️',
+                    title: 'No levels yet',
+                    description:
+                        'The journey has not been set up yet. Answer a few questions - your points are counting either way.',
+                    child: UiButton(label: 'Answer a question', onPressed: () => context.push('/app/play')),
+                  ),
+                ),
+            ],
+            // Room under the map for the floating Fix-it button.
+            if (showFixIt) const SizedBox(height: 72),
+          ],
+        ),
+        if (showFixIt)
+          Positioned(
+            right: 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 12,
+            child: _FixItButton(locked: fixItLocked, total: _fixIt?.total ?? 0),
+          ),
+      ],
+    );
+  }
+}
+
+class _HeroLevel extends StatelessWidget {
+  const _HeroLevel({required this.journey});
+  final Journey journey;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppColors.white.withValues(alpha: 0.75);
+    final cleared = journey.levels.where((l) => l.state == 'done').length;
+    final total = journey.levels.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: 'Level ${journey.level.number}',
+                  style: AppText.display(size: 16, color: AppColors.white),
+                  children: [
+                    if (journey.level.title != null)
+                      TextSpan(
+                        text: ' · ${journey.level.title}',
+                        style: AppText.body(size: 14, weight: FontWeight.w700, color: muted),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '⭐ ${fmtNum(journey.xpTotal)} XP',
+              style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Counted in LEVELS, not XP: the curve is steeper at the top, so an XP
+        // percentage would crawl near the end and read as broken.
+        UiProgressBar(
+          value: cleared,
+          max: total < 1 ? 1 : total,
+          tone: UiBarTone.white,
+          track: AppColors.white.withValues(alpha: 0.25),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '$cleared of $total levels cleared',
+          style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// The floating Fix-it Box button: pink because it is the thing to tap, the
+/// count gold because it is a pile of points still waiting to be earned.
+class _FixItButton extends StatelessWidget {
+  const _FixItButton({required this.locked, required this.total});
+  final bool locked;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: MediaQuery.of(context).disableAnimations ? 1 : 0.6, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (_, s, child) => Transform.scale(scale: s, child: child),
+      child: Semantics(
+        button: true,
+        label: locked ? 'Fix-it Box: unlock with a plan' : 'Fix-it Box: $total questions to fix',
+        child: ExcludeSemantics(
+          child: Pressable(
+            onTap: () => locked
+                ? openPath(context, Features.unlockPath(Feature.review))
+                : context.push('/app/play?fix_it=1'),
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.only(left: 8, right: 20),
+              decoration: BoxDecoration(
+                color: AppColors.pink500,
+                borderRadius: AppRadii.pillBorder,
+                boxShadow: AppShadows.lift,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: AppColors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+                    child: const Emoji('🛠️', size: 20),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('Fix-it Box', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.white)),
+                  const SizedBox(width: 8),
+                  if (locked)
+                    const UiLockBadge(small: true)
+                  else
+                    Container(
+                      height: 24,
+                      constraints: const BoxConstraints(minWidth: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
+                      child: Text(
+                        total > 99 ? '99+' : '$total',
+                        style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.ink900),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
