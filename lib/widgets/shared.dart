@@ -1,0 +1,411 @@
+// Widgets used by more than one screen group: SubjectMark, StudentSwitcher,
+// QuizGroupContent and LeaderboardFreshnessNote.
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../api/api_client.dart';
+import '../models/models.dart';
+import '../state/auth_store.dart';
+import '../theme/tokens.dart';
+import 'ui/ui.dart';
+
+/// `1234` -> `1,234`, as `toLocaleString()` does on the web.
+String fmtNum(num n) => NumberFormat.decimalPattern('en_IN').format(n);
+
+/// The friendly message from any error, for an alert.
+String errorText(Object e, [String fallback = 'Something went wrong.']) => e is ApiError ? e.message : fallback;
+
+// ---------------------------------------------------------------------------
+// SubjectMark
+// ---------------------------------------------------------------------------
+
+/// A subject's mark: the uploaded picture, else the bundled artwork for its
+/// code, else a coloured letter tile.
+class SubjectMark extends StatelessWidget {
+  const SubjectMark({super.key, required this.subject, this.size = 40, this.radius = 12, this.toneBg, this.toneFg});
+  final Subject subject;
+  final double size;
+  final double radius;
+  final Color? toneBg;
+  final Color? toneFg;
+
+  static const _swatches = <(Color, Color)>[
+    (AppColors.brand500, AppColors.white),
+    (AppColors.info500, AppColors.white),
+    (AppColors.accent400, AppColors.ink900),
+    (AppColors.pink500, AppColors.white),
+    (AppColors.teal500, AppColors.white),
+    (AppColors.brand700, AppColors.white),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (subject.iconUrl != null && subject.iconUrl!.isNotEmpty) {
+      return ExcludeSemantics(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: CachedNetworkImage(imageUrl: subject.iconUrl!, width: size, height: size, fit: BoxFit.contain),
+        ),
+      );
+    }
+
+    final sw = _swatches[subject.id.abs() % _swatches.length];
+    final bg = toneBg ?? sw.$1;
+    final fg = toneFg ?? sw.$2;
+    final name = subject.name.trim();
+    final mark = subject.icon ?? (name.isEmpty ? '?' : name.characters.first.toUpperCase());
+    final artwork = 'subject-${subject.code.toLowerCase().replaceAll('_', '-')}';
+
+    return UiIcon(
+      artwork,
+      size: size,
+      fallback: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(radius)),
+        child: Text(mark, style: AppText.display(size: 18, color: fg)),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// StudentSwitcher
+// ---------------------------------------------------------------------------
+
+/// The acting child's face - and, on an account with several children, the
+/// way to switch who is answering (a new token bound to them).
+class StudentSwitcher extends StatelessWidget {
+  const StudentSwitcher({super.key, this.small = false});
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthStore>();
+    final student = auth.student;
+    final size = small ? UiAvatarSize.sm : UiAvatarSize.md;
+
+    if (!auth.hasSeveralChildren) {
+      return UiAvatar(name: student?.name ?? '?', gender: student?.gender, size: size);
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Answering as ${student?.name}. Switch child.',
+      child: Pressable(
+        scale: 0.95,
+        onTap: () => showUiSheet<void>(context, title: 'Who is answering?', builder: (_) => const _SwitchSheet()),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.white,
+                border: Border.all(color: AppColors.brand500, width: 2),
+              ),
+              child: UiAvatar(name: student?.name ?? '?', gender: student?.gender, size: size, ring: false),
+            ),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: const BoxDecoration(color: AppColors.brand600, shape: BoxShape.circle, boxShadow: AppShadows.card),
+                child: const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: AppColors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchSheet extends StatefulWidget {
+  const _SwitchSheet();
+
+  @override
+  State<_SwitchSheet> createState() => _SwitchSheetState();
+}
+
+class _SwitchSheetState extends State<_SwitchSheet> {
+  int? _switching;
+  String? _error;
+
+  Future<void> _choose(Student next) async {
+    final auth = context.read<AuthStore>();
+    if (next.id == auth.student?.id) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    setState(() {
+      _switching = next.id;
+      _error = null;
+    });
+
+    try {
+      await context.read<AuthService>().switchStudent(next.id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e, 'Could not switch child.'));
+    } finally {
+      if (mounted) setState(() => _switching = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthStore>();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: UiAlert(_error, tone: UiAlertTone.error)),
+        for (final child in auth.students)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Pressable(
+              enabled: _switching == null,
+              onTap: () => _choose(child),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: child.id == auth.student?.id ? AppColors.brand50 : AppColors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: child.id == auth.student?.id ? AppColors.brand500 : AppColors.ink200,
+                    width: 2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    UiAvatar(name: child.name, gender: child.gender, size: UiAvatarSize.sm),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(child.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.ink900)),
+                          Text(
+                            'Class ${child.grade?.number ?? '—'} · ${child.mediumPreference == 'ml' ? 'Malayalam' : 'English'} · ${fmtNum(child.progress.pointsTotal)} points',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(size: 12, color: AppColors.ink500),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_switching == child.id)
+                      const UiSpinner(size: 16)
+                    else if (child.id == auth.student?.id)
+                      const UiChip('Now', tone: UiTone.brand),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              context.go('/app/profile');
+            },
+            child: Text('Manage children', style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// QuizGroupContent
+// ---------------------------------------------------------------------------
+
+/// What to read or watch before a curated set's questions: a passage, or a
+/// YouTube video played inside the app. [collapsible] folds it under a
+/// "Read again" / "Watch again" toggle, as on the answering screen.
+class QuizGroupContent extends StatefulWidget {
+  const QuizGroupContent({super.key, required this.group, this.collapsible = false});
+  final QuestionGroupDetail group;
+  final bool collapsible;
+
+  /// The YouTube embed for a watch/share/embed link, or null.
+  static String? embedUrl(String? raw) {
+    if (raw == null) return null;
+    final url = Uri.tryParse(raw);
+    if (url == null) return null;
+    String? id = url.queryParameters['v'];
+    if (id == null && url.host.contains('youtu.be')) id = url.pathSegments.firstOrNull;
+    if (id == null && url.path.startsWith('/embed/')) id = url.path.substring(7);
+    if (id == null && url.path.startsWith('/shorts/')) id = url.path.substring(8);
+    return (id == null || id.isEmpty) ? null : 'https://www.youtube-nocookie.com/embed/$id?playsinline=1&rel=0';
+  }
+
+  @override
+  State<QuizGroupContent> createState() => _QuizGroupContentState();
+}
+
+class _QuizGroupContentState extends State<QuizGroupContent> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.group;
+    final embed = QuizGroupContent.embedUrl(g.videoUrl);
+
+    final body = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (g.videoUrl != null)
+            if (embed != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(aspectRatio: 16 / 9, child: _YouTubeEmbed(url: embed)),
+              )
+            else
+              UiAlert(
+                null,
+                tone: UiAlertTone.warning,
+                child: GestureDetector(
+                  onTap: () => launchUrl(Uri.parse(g.videoUrl!), mode: LaunchMode.externalApplication),
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(
+                      text: 'Open the video',
+                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.accent600)
+                          .copyWith(decoration: TextDecoration.underline),
+                    ),
+                    TextSpan(text: ' — it could not be played inside the app.', style: AppText.body(size: 14, color: AppColors.accent600)),
+                  ])),
+                ),
+              ),
+          if (g.videoUrl != null && g.referenceText != null) const SizedBox(height: 12),
+          if (g.referenceText != null)
+            SelectableText(g.referenceText!, style: AppText.body(size: 17, color: AppColors.ink800, height: 1.65)),
+        ],
+      ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: AppRadii.cardBorder,
+        border: Border.all(color: AppColors.ink100),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: !widget.collapsible
+          ? body
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _open = !_open),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            g.type == 'watch_and_answer' ? '🎬 Watch again' : '📖 Read again',
+                            style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
+                          ),
+                        ),
+                        AnimatedRotation(
+                          turns: _open ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.brand700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  child: _open
+                      ? DecoratedBox(
+                          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))),
+                          child: body,
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _YouTubeEmbed extends StatefulWidget {
+  const _YouTubeEmbed({required this.url});
+  final String url;
+
+  @override
+  State<_YouTubeEmbed> createState() => _YouTubeEmbedState();
+}
+
+class _YouTubeEmbedState extends State<_YouTubeEmbed> {
+  late final WebViewController _controller = WebViewController()
+    ..setJavaScriptMode(JavaScriptMode.unrestricted)
+    ..setBackgroundColor(AppColors.ink900)
+    ..setNavigationDelegate(NavigationDelegate(
+      // Anything that tries to leave the embed opens outside the app.
+      onNavigationRequest: (req) {
+        if (req.url.contains('youtube-nocookie.com/embed') || req.url.startsWith('about:')) {
+          return NavigationDecision.navigate;
+        }
+        launchUrl(Uri.parse(req.url), mode: LaunchMode.externalApplication);
+        return NavigationDecision.prevent;
+      },
+    ))
+    ..loadHtmlString(
+      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
+      '<style>html,body{margin:0;height:100%;background:#1c1c1c}iframe{border:0;width:100%;height:100%}</style></head>'
+      '<body><iframe src="${widget.url}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>',
+      baseUrl: 'https://www.youtube-nocookie.com',
+    );
+
+  @override
+  Widget build(BuildContext context) => WebViewWidget(controller: _controller);
+}
+
+// ---------------------------------------------------------------------------
+// LeaderboardFreshnessNote
+// ---------------------------------------------------------------------------
+
+class LeaderboardFreshnessNote extends StatelessWidget {
+  const LeaderboardFreshnessNote({super.key, required this.period});
+  final String period;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = period == RankPeriod.daily
+        ? 'Today’s ranks are worked out every few minutes, so there is a short delay after you answer.'
+        : 'Ranks on this board are worked out once a day, overnight. Today’s answers appear here tomorrow morning.';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Emoji('🕐', size: 12),
+        const SizedBox(width: 6),
+        Expanded(child: Text(note, style: AppText.body(size: 12, color: AppColors.ink500))),
+      ],
+    );
+  }
+}
