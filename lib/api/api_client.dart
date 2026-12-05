@@ -1,0 +1,230 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../config.dart';
+
+/// A typed error carrying the backend's stable `error_code`.
+///
+/// Every caller branches on [code], never on the message: the codes are part of
+/// the contract, the prose is not.
+class ApiError implements Exception {
+  ApiError(this.code, this.message, this.status, [this.errors = const {}, this.feature]);
+
+  final String code;
+  final String message;
+  final int status;
+  final Map<String, List<String>> errors;
+
+  /// On FEATURE_LOCKED, the feature the plan leaves out.
+  final String? feature;
+
+  /// The first message for a field, for showing under an input.
+  String? fieldError(String field) {
+    final list = errors[field];
+    return (list == null || list.isEmpty) ? null : list.first;
+  }
+
+  @override
+  String toString() => 'ApiError($code, $status): $message';
+}
+
+class ApiMeta {
+  ApiMeta({required this.currentPage, required this.perPage, required this.total, required this.lastPage});
+
+  final int currentPage;
+  final int perPage;
+  final int total;
+  final int lastPage;
+
+  factory ApiMeta.fromJson(Map<String, dynamic> j) => ApiMeta(
+        currentPage: (j['current_page'] as num?)?.toInt() ?? 1,
+        perPage: (j['per_page'] as num?)?.toInt() ?? 0,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        lastPage: (j['last_page'] as num?)?.toInt() ?? 1,
+      );
+}
+
+class Paginated<T> {
+  Paginated(this.items, this.meta);
+  final List<T> items;
+  final ApiMeta meta;
+}
+
+typedef Query = Map<String, Object?>;
+
+/// The single door to the backend - the Flutter twin of the web app's `useApi()`.
+///
+/// Nothing calls `http` directly. Everything goes through here, so the envelope
+/// is unwrapped once, the token is attached once, and a 401 signs the user out
+/// in one place rather than in forty.
+///
+/// Returns the raw decoded `data` (a Map, a List or null); callers map it onto
+/// models with the `fromJson` factories in `models/models.dart`.
+class ApiClient {
+  ApiClient({required this.tokenProvider, this.onUnauthenticated, this.onFeatureLocked, this.localeProvider});
+
+  /// Reads the current token - from AuthStore.
+  final String? Function() tokenProvider;
+  final String Function()? localeProvider;
+  final void Function()? onUnauthenticated;
+  final void Function()? onFeatureLocked;
+
+  final http.Client _http = http.Client();
+
+  static const _timeout = Duration(seconds: 25);
+
+  Future<dynamic> get(String path, {Query? query, bool anonymous = false}) =>
+      _request('GET', path, query: query, anonymous: anonymous);
+
+  Future<dynamic> post(String path, {Object? body, bool anonymous = false}) =>
+      _request('POST', path, body: body, anonymous: anonymous);
+
+  Future<dynamic> patch(String path, {Object? body}) => _request('PATCH', path, body: body);
+
+  Future<dynamic> del(String path, {Object? body}) => _request('DELETE', path, body: body);
+
+  /// Same as [get], but keeps the pagination meta alongside the rows.
+  Future<Paginated<T>> list<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson, {
+    Query? query,
+    bool anonymous = false,
+  }) async {
+    final envelope = await _send('GET', path, query: query, anonymous: anonymous);
+    final rows = (envelope['data'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(fromJson)
+        .toList();
+    final meta = envelope['meta'] is Map<String, dynamic>
+        ? ApiMeta.fromJson(envelope['meta'] as Map<String, dynamic>)
+        : ApiMeta(currentPage: 1, perPage: rows.length, total: rows.length, lastPage: 1);
+
+    return Paginated(rows, meta);
+  }
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Query? query,
+    Object? body,
+    bool anonymous = false,
+  }) async {
+    final envelope = await _send(method, path, query: query, body: body, anonymous: anonymous);
+
+    // The envelope is unwrapped here and nowhere else.
+    return envelope['data'];
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Query? query,
+    Object? body,
+    bool anonymous = false,
+  }) async {
+    final uri = _uri(path, query);
+
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Accept-Language': localeProvider?.call() ?? 'en',
+    };
+
+    final token = tokenProvider();
+    if (!anonymous && token != null) headers['Authorization'] = 'Bearer $token';
+
+    http.Response response;
+
+    try {
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+
+      final streamed = await _http.send(request).timeout(_timeout);
+      response = await http.Response.fromStream(streamed);
+    } on SocketException {
+      throw _network(0);
+    } on TimeoutException {
+      throw _network(0);
+    } on http.ClientException {
+      throw _network(0);
+    } on HandshakeException {
+      throw _network(0);
+    }
+
+    Map<String, dynamic>? decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        final raw = jsonDecode(utf8.decode(response.bodyBytes));
+        if (raw is Map<String, dynamic>) decoded = raw;
+      } catch (_) {
+        decoded = null;
+      }
+    }
+
+    final ok = response.statusCode >= 200 && response.statusCode < 300;
+
+    if (ok) {
+      // 204 No Content.
+      return decoded ?? <String, dynamic>{'success': true, 'data': null};
+    }
+
+    // An expired or revoked token: drop it here rather than letting every
+    // screen discover the problem separately.
+    if (response.statusCode == 401) onUnauthenticated?.call();
+
+    if (decoded != null && decoded['success'] == false) {
+      final code = decoded['error_code'] as String? ?? 'SERVER_ERROR';
+
+      // The app's feature list was out of date - re-read it in the background.
+      if (code == 'FEATURE_LOCKED') onFeatureLocked?.call();
+
+      final errors = <String, List<String>>{};
+      final rawErrors = decoded['errors'];
+      if (rawErrors is Map) {
+        rawErrors.forEach((key, value) {
+          if (value is List) errors['$key'] = value.map((e) => '$e').toList();
+        });
+      }
+
+      throw ApiError(
+        code,
+        decoded['message'] as String? ?? 'Something went wrong.',
+        response.statusCode,
+        errors,
+        decoded['feature'] as String?,
+      );
+    }
+
+    throw _network(response.statusCode);
+  }
+
+  ApiError _network(int status) => ApiError(
+        'NETWORK_ERROR',
+        'We could not reach the server. Check your connection and try again.',
+        status,
+      );
+
+  Uri _uri(String path, Query? query) {
+    final base = AppConfig.apiBase.endsWith('/') ? AppConfig.apiBase : '${AppConfig.apiBase}/';
+    final clean = path.startsWith('/') ? path.substring(1) : path;
+    final uri = Uri.parse('$base$clean');
+
+    if (query == null) return uri;
+
+    // Drops empty values so `?district_id=` never reaches the server.
+    final params = <String, String>{};
+    query.forEach((key, value) {
+      if (value == null) return;
+      final s = value is bool ? (value ? '1' : '0') : '$value';
+      if (s.isEmpty) return;
+      params[key] = s;
+    });
+
+    return uri.replace(queryParameters: {...uri.queryParameters, ...params});
+  }
+}

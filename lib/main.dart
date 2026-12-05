@@ -1,0 +1,101 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api/api_client.dart';
+import 'router.dart';
+import 'services/catalog.dart';
+import 'services/features.dart';
+import 'services/sound.dart';
+import 'state/auth_store.dart';
+import 'theme/tokens.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  GoogleFonts.config.allowRuntimeFetching = true;
+
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+  ));
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  final prefs = await SharedPreferences.getInstance();
+  final auth = AuthStore(prefs)..restore();
+
+  late final AuthService authService;
+  final api = ApiClient(
+    tokenProvider: () => auth.token,
+    onUnauthenticated: auth.clear,
+    onFeatureLocked: () => authService.refreshAccount().ignore(),
+  );
+  authService = AuthService(api, auth);
+
+  // The cached account renders immediately; then it is re-read in the
+  // background so a stale cache - a child added on another device, a plan
+  // bought on the website - corrects itself without anyone waiting for it.
+  if (auth.isSignedIn) {
+    auth.trackRefresh(authService.refreshAccount().then((_) {}, onError: (_) {}));
+  }
+
+  runApp(HywillApp(auth: auth, api: api, authService: authService, sound: Sound(prefs), prefs: prefs));
+}
+
+class HywillApp extends StatefulWidget {
+  const HywillApp({
+    super.key,
+    required this.auth,
+    required this.api,
+    required this.authService,
+    required this.sound,
+    required this.prefs,
+  });
+
+  final AuthStore auth;
+  final ApiClient api;
+  final AuthService authService;
+  final Sound sound;
+  final SharedPreferences prefs;
+
+  @override
+  State<HywillApp> createState() => _HywillAppState();
+}
+
+class _HywillAppState extends State<HywillApp> {
+  late final GoRouter _router = buildRouter(widget.auth);
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: widget.auth),
+        ChangeNotifierProvider.value(value: widget.sound),
+        Provider.value(value: widget.api),
+        Provider.value(value: widget.authService),
+        Provider.value(value: widget.prefs),
+        Provider(create: (_) => Catalog(widget.api)),
+        ProxyProvider<AuthStore, Features>(update: (_, auth, _) => Features(auth)),
+      ],
+      child: MaterialApp.router(
+        title: 'Hywill',
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(),
+        routerConfig: _router,
+        builder: (context, child) {
+          // A children's app: honour a moderate system font increase, but never
+          // let a huge one break a layout.
+          final mq = MediaQuery.of(context);
+          final scale = mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.25);
+          return MediaQuery(data: mq.copyWith(textScaler: scale), child: child ?? const SizedBox());
+        },
+      ),
+    );
+  }
+}

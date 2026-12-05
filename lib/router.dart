@@ -1,0 +1,170 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'models/models.dart';
+import 'screens/auth/forgot_password_screen.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
+import 'screens/auth/reset_password_screen.dart';
+import 'screens/home/home_screen.dart';
+import 'screens/journey/journey_screen.dart';
+import 'screens/leaderboards/leaderboards_screen.dart';
+import 'screens/notifications/notifications_screen.dart';
+import 'screens/play/play_screen.dart';
+import 'screens/practice/practice_screen.dart';
+import 'screens/profile/profile_screen.dart';
+import 'screens/progress/progress_screen.dart';
+import 'screens/quizzes/quiz_set_screen.dart';
+import 'screens/quizzes/quiz_type_screen.dart';
+import 'screens/quizzes/quizzes_screen.dart';
+import 'screens/rewards/rewards_screen.dart';
+import 'screens/subscription/subscription_screen.dart';
+import 'services/features.dart';
+import 'state/auth_store.dart';
+import 'widgets/app/app_shell.dart';
+
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+final _shellNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Pages that need a plan feature before they load - the web app's
+/// `definePageMeta({ feature })`. `/app/play` is read from its query instead.
+const _pageFeatures = <String, String>{
+  '/app/journey': Feature.journey,
+  '/app/leaderboards': Feature.leaderboards,
+  '/app/progress': Feature.progressStats,
+  '/app/rewards': Feature.badges,
+};
+
+/// The five tabs swap without an animation; everything else slides in the
+/// platform's own way.
+const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/profile'};
+
+GoRouter buildRouter(AuthStore auth) {
+  final features = Features(auth);
+
+  Page<void> page(GoRouterState state, Widget child) {
+    final scoped = StudentScoped(child: child);
+    if (_tabs.contains(state.uri.path)) {
+      return NoTransitionPage(key: state.pageKey, child: scoped);
+    }
+    return MaterialPage(key: state.pageKey, child: scoped);
+  }
+
+  return GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: auth.isSignedIn ? '/app' : '/auth/login',
+    refreshListenable: auth,
+    debugLogDiagnostics: false,
+
+    // The web app's `auth` + `plan.global` middleware in one place.
+    redirect: (context, state) async {
+      final path = state.uri.path;
+
+      if (path == '/' || path.isEmpty) return auth.isSignedIn ? '/app' : '/auth/login';
+
+      final inApp = path.startsWith('/app');
+      final onEntry = path == '/auth/login' || path == '/auth/register';
+
+      if (inApp && !auth.isSignedIn) {
+        // Remember where they were heading, and send them back after log-in.
+        return Uri(path: '/auth/login', queryParameters: {'next': state.uri.toString()}).toString();
+      }
+
+      if (onEntry && auth.isSignedIn) return '/app';
+
+      if (!inApp) return null;
+
+      // Only a screen that needs a feature waits, and only for the refresh
+      // the app starts with - a family that just paid must be judged by the
+      // account as it is now, not as it was cached.
+      final declared = _pageFeatures[path];
+      final needed = path == '/app/play'
+          ? Features.forPlay(state.uri.queryParameters)
+          : (declared != null ? [declared] : const <String>[]);
+
+      if (needed.isEmpty) return null;
+
+      await auth.settled();
+      final locked = features.firstLocked(needed);
+
+      return locked == null ? null : Features.unlockPath(locked);
+    },
+
+    routes: [
+      GoRoute(path: '/', redirect: (_, _) => auth.isSignedIn ? '/app' : '/auth/login'),
+
+      // Sign-in screens - the first thing the app shows. No public site.
+      GoRoute(
+        path: '/auth/login',
+        pageBuilder: (c, s) => NoTransitionPage(key: s.pageKey, child: LoginScreen(next: s.uri.queryParameters['next'])),
+      ),
+      GoRoute(path: '/auth/register', builder: (c, s) => const RegisterScreen()),
+      GoRoute(path: '/auth/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: '/auth/reset-password',
+        builder: (c, s) => ResetPasswordScreen(login: s.uri.queryParameters['login']),
+      ),
+
+      // Answering lives outside the shell: no bottom bar, no drifting backdrop.
+      GoRoute(
+        path: '/app/play',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (c, s) => MaterialPage(
+          key: s.pageKey,
+          fullscreenDialog: false,
+          child: StudentScoped(child: PlayScreen(query: s.uri.queryParameters)),
+        ),
+      ),
+
+      ShellRoute(
+        navigatorKey: _shellNavigatorKey,
+        builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
+        routes: [
+          GoRoute(path: '/app', pageBuilder: (c, s) => page(s, const HomeScreen())),
+          GoRoute(path: '/app/quizzes', pageBuilder: (c, s) => page(s, const QuizzesScreen())),
+          GoRoute(
+            path: '/app/quizzes/type/:type',
+            pageBuilder: (c, s) => page(s, QuizTypeScreen(type: s.pathParameters['type'] ?? 'quiz')),
+          ),
+          GoRoute(
+            path: '/app/quizzes/:id',
+            pageBuilder: (c, s) => page(s, QuizSetScreen(id: int.tryParse(s.pathParameters['id'] ?? '') ?? 0)),
+          ),
+          // Old links to curated sets.
+          GoRoute(path: '/app/groups', redirect: (_, _) => '/app/quizzes'),
+          GoRoute(path: '/app/groups/:id', redirect: (_, s) => '/app/quizzes/${s.pathParameters['id']}'),
+          GoRoute(path: '/app/journey', pageBuilder: (c, s) => page(s, const JourneyScreen())),
+          GoRoute(
+            path: '/app/leaderboards',
+            pageBuilder: (c, s) => page(s, LeaderboardsScreen(query: s.uri.queryParameters)),
+          ),
+          GoRoute(path: '/app/profile', pageBuilder: (c, s) => page(s, const ProfileScreen())),
+          GoRoute(path: '/app/progress', pageBuilder: (c, s) => page(s, const ProgressScreen())),
+          GoRoute(path: '/app/rewards', pageBuilder: (c, s) => page(s, const RewardsScreen())),
+          GoRoute(path: '/app/notifications', pageBuilder: (c, s) => page(s, const NotificationsScreen())),
+          GoRoute(
+            path: '/app/subscription',
+            pageBuilder: (c, s) => page(s, SubscriptionScreen(unlock: s.uri.queryParameters['unlock'])),
+          ),
+          GoRoute(path: '/app/practice', pageBuilder: (c, s) => page(s, const PracticeScreen())),
+        ],
+      ),
+    ],
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: TextButton(onPressed: () => context.go('/app'), child: const Text('Go home')),
+      ),
+    ),
+  );
+}
+
+/// Opens an in-app path the way the web app's `<NuxtLink>` would: tabs are
+/// switched to, everything else is pushed so the back button returns.
+void openPath(BuildContext context, String to) {
+  final uri = Uri.parse(to);
+  if (_tabs.contains(uri.path)) {
+    context.go(to);
+  } else {
+    context.push(to);
+  }
+}
