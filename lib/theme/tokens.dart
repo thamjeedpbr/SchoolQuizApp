@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Design tokens, mirrored one-for-one from the Nuxt app's `main.css` `@theme`.
@@ -145,15 +144,24 @@ abstract final class AppShadows {
 
 /// Type. Display = Baloo 2 (headings, numbers); body = Manrope.
 abstract final class AppText {
+  static const displayFamily = 'Baloo2';
+  static const bodyFamily = 'Manrope';
+
+  /// Both fonts are bundled variable fonts: the weight is set on the `wght`
+  /// axis as well as `fontWeight`, or the renderer draws the default instance.
+  static List<FontVariation> _wght(FontWeight w) => [FontVariation('wght', w.value.toDouble())];
+
   static TextStyle display({
     double size = 24,
     FontWeight weight = FontWeight.w800,
     Color color = AppColors.ink900,
     double? height,
   }) =>
-      GoogleFonts.baloo2(
+      TextStyle(
+        fontFamily: displayFamily,
         fontSize: size,
         fontWeight: weight,
+        fontVariations: _wght(weight),
         color: color,
         height: height ?? 1.15,
         letterSpacing: -0.01 * size,
@@ -165,9 +173,11 @@ abstract final class AppText {
     Color color = AppColors.ink800,
     double? height,
   }) =>
-      GoogleFonts.manrope(
+      TextStyle(
+        fontFamily: bodyFamily,
         fontSize: size,
         fontWeight: weight,
+        fontVariations: _wght(weight),
         color: color,
         height: height ?? 1.4,
       );
@@ -202,7 +212,8 @@ ThemeData buildAppTheme() {
   );
 
   return base.copyWith(
-    textTheme: GoogleFonts.manropeTextTheme(base.textTheme).apply(
+    textTheme: base.textTheme.apply(
+      fontFamily: AppText.bodyFamily,
       bodyColor: AppColors.ink800,
       displayColor: AppColors.ink900,
     ),

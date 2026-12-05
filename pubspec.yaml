@@ -40,7 +40,6 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.6
   flutter_svg: ^2.5.1
-  google_fonts: ^9.0.0
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
   cached_network_image: ^4.1.1
@@ -59,8 +58,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  flutter_launcher_icons: ^0.9.3
-  flutter_native_splash: ^2.2.16
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -76,6 +75,16 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
+
+  # Bundled, so the first launch never waits on a font download. Both are
+  # variable fonts (SIL OFL - licences alongside); AppText sets the weight axis.
+  fonts:
+    - family: Baloo2
+      fonts:
+        - asset: assets/fonts/Baloo2.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -107,3 +116,25 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon - `dart run flutter_launcher_icons`. The source is the web app's
+# 512px PWA icon; replace with a 1024px master before App Store submission.
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/images/pwa-512x512.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#641A79"
+  adaptive_icon_foreground: "assets/images/maskable-icon-512x512.png"
+  min_sdk_android: 21
+
+# Launch screen - `dart run flutter_native_splash:create`. The logo purple, so
+# the splash is the icon's own background.
+flutter_native_splash:
+  color: "#641A79"
+  image: "assets/images/maskable-icon-512x512.png"
+  android_12:
+    color: "#641A79"
+    image: "assets/images/maskable-icon-512x512.png"
+  ios_content_mode: center
+  fullscreen: false
