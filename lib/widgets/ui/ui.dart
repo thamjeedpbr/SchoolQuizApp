@@ -665,6 +665,8 @@ Future<T?> showUiSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    // Above the shell, so the floating bottom nav never covers the sheet.
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     isDismissible: dismissible,

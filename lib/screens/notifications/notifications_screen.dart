@@ -102,8 +102,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           Row(
             children: [
               if (auth.hasSeveralChildren)
-                Flexible(
-                  child: ConstrainedBox(
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 320),
                     child: UiSelect<int>(
                       options: [
@@ -119,8 +121,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       },
                     ),
                   ),
-                ),
-              const Spacer(),
+                  ),
+                )
+              else
+                const Spacer(),
               if (hasUnread) ...[
                 const SizedBox(width: 12),
                 UiButton(

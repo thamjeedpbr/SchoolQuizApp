@@ -318,20 +318,24 @@ class AppHeroHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    SizedBox(width: 40, child: back ? const AppBackButton(onDark: true) : null),
+                    if (back) const SizedBox(width: 40, child: AppBackButton(onDark: true)),
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.display(size: 18, color: AppColors.white),
+                        // The web title never wraps and never truncates: the
+                        // size steps down to keep it on one line.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            style: AppText.display(size: 18, color: AppColors.white),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 40),
+                    if (back) const SizedBox(width: 40),
                   ],
                 ),
                 if (subtitle != null)
