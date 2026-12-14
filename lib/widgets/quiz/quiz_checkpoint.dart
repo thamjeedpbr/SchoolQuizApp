@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
+import 'quiz_motion.dart';
 import 'quiz_set_rewards.dart';
 
 /// The pause between sets: how the last five questions went, and a way to stop.
@@ -180,11 +181,8 @@ class _Slots extends StatelessWidget {
         alignment: WrapAlignment.center,
         children: [
           for (var i = 0; i < total; i++)
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: Duration(milliseconds: 350 + i * 90),
-              curve: Curves.easeOutBack,
-              builder: (context, t, child) => Transform.scale(scale: t, child: child),
+            SlotIn(
+              delay: Duration(milliseconds: i * 90),
               child: _slot(i < marks.length ? marks[i] : null),
             ),
         ],

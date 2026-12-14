@@ -560,6 +560,9 @@ class _PlayViewState extends State<_PlayView> {
               Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: _still() ? 0 : 300),
+                  // `transition: opacity 0.3s ease`, both ways.
+                  switchInCurve: Curves.ease,
+                  switchOutCurve: Curves.ease,
                   child: _levelUpOpen
                       ? QuizLevelUp(key: const ValueKey('level-up'), reached: _levelReached, onClose: _closeLevelUp)
                       : const SizedBox.shrink(key: ValueKey('no-level-up')),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -136,7 +137,8 @@ class _NavButton extends StatelessWidget {
           if (!active || GoRouterState.of(context).uri.path != item.to) context.go(item.to);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: motionMs(context, 150),
+          curve: kTwEase,
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
@@ -412,58 +414,84 @@ class AppBackdrop extends StatefulWidget {
 }
 
 class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 120))..repeat();
+  // An unbounded clock, like the web's independent CSS loops: every shape
+  // runs on its own period, so nothing jumps when a shared cycle wraps.
+  final _t = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker((e) => _t.value = e.inMicroseconds / 1e6);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: the shapes stay, the movement stops (and so does the clock).
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _t.dispose();
     super.dispose();
   }
 
   static const _cloud =
       '<svg viewBox="0 0 120 50" xmlns="http://www.w3.org/2000/svg"><g fill="#FILL"><ellipse cx="60" cy="28" rx="34" ry="18"/><ellipse cx="34" cy="34" rx="22" ry="13"/><ellipse cx="86" cy="35" rx="24" ry="14"/><rect x="30" y="30" width="62" height="14" rx="7"/></g></svg>';
   static const _star = 'M12 2l2.9 6.3 6.9.9-5.1 4.7 1.3 6.8L12 17.4 6 20.7l1.3-6.8L2.2 9.2l6.9-.9L12 2Z';
+  static const _plane =
+      '<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M4 18l30-12-12 30-5-11-13-7Z" fill="#A585F5"/><path d="M17 25l5-11 12-8-17 19Z" fill="#7C4DEE"/></svg>';
+
+  /// Progress 0..1 through a loop of [period] seconds that started [delay]
+  /// seconds in (a negative CSS animation-delay starts part-way through).
+  static double _loop(double t, double period, double delay) => ((t - delay) % period) / period;
+
+  /// A 0%/100% -> 50% -> 0%/100% keyframe with `ease-in-out` on each half.
+  static double _pingPong(double p) =>
+      p < 0.5 ? Curves.easeInOut.transform(p / 0.5) : 1 - Curves.easeInOut.transform((p - 0.5) / 0.5);
+
+  static double _lerp(double a, double b, double k) => a + (b - a) * k;
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.of(context).disableAnimations;
-
     return IgnorePointer(
       child: ExcludeSemantics(
         child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
           final h = box.maxHeight;
 
-          return AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final t = reduce ? 0.0 : _c.value * 120; // seconds
-
-              Widget cloud(double top, double width, double opacity, String fill, double period, double offset) {
-                final p = ((t + offset) % period) / period;
-                final x = -width - 64 + p * (w + width + 128);
+          return ValueListenableBuilder<double>(
+            valueListenable: _t,
+            builder: (context, t, _) {
+              // `drift`: from its resting left edge to 100vw + 16rem.
+              Widget cloud(double top, double left, double width, double opacity, String fill, double period, double delay) {
+                final x = _loop(t, period, delay) * (w + 256);
                 return Positioned(
                   top: h * top,
-                  left: x,
-                  child: Opacity(
-                    opacity: opacity,
-                    child: SvgPicture.string(_cloud.replaceAll('#FILL', fill), width: width),
+                  left: left,
+                  child: Transform.translate(
+                    offset: Offset(x, 0),
+                    child: Opacity(
+                      opacity: opacity,
+                      child: SvgPicture.string(_cloud.replaceAll('#FILL', fill), width: width),
+                    ),
                   ),
                 );
               }
 
+              // `twinkle` 6s: opacity .15 -> .7, scale .8 -> 1.15, rotate 0 -> 12deg.
               Widget star(double top, double left, double size, double delay) {
-                final phase = ((t + delay) % 6) / 6;
-                final wave = (1 - math.cos(phase * 2 * math.pi)) / 2;
+                final k = _pingPong(_loop(t, 6, delay));
                 return Positioned(
                   top: h * top,
                   left: w * left,
                   child: Opacity(
-                    opacity: 0.15 + 0.6 * wave,
+                    opacity: _lerp(0.15, 0.7, k),
                     child: Transform.rotate(
-                      angle: wave * 0.6,
+                      angle: k * 12 * math.pi / 180,
                       child: Transform.scale(
-                        scale: 0.8 + 0.3 * wave,
+                        scale: _lerp(0.8, 1.15, k),
                         child: PathIcon(_star, size: size, color: AppColors.accent400, fill: true),
                       ),
                     ),
@@ -471,26 +499,75 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
                 );
               }
 
+              // `bob` 7s: up 14px, opacity .35 -> .7.
               Widget dot(double top, double left, double size, Color color, double delay) {
-                final phase = ((t + delay) % 5) / 5;
-                final dy = math.sin(phase * 2 * math.pi) * 8;
+                final k = _pingPong(_loop(t, 7, delay));
                 return Positioned(
-                  top: h * top + dy,
+                  top: h * top,
                   left: w * left,
-                  child: Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  child: Transform.translate(
+                    offset: Offset(0, -14 * k),
+                    child: Opacity(
+                      opacity: _lerp(0.35, 0.7, k),
+                      child: Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                      ),
+                    ),
+                  ),
                 );
               }
 
-              final planeP = (t % 40) / 40;
-              final planeVisible = planeP < 0.35;
-              final planeX = -40 + (planeP / 0.35) * (w + 80);
+              // `fly` 34s linear: in by 6%, mid-screen and highest at 40%,
+              // gone by 70%, then off-screen for the rest - occasional.
+              Widget plane() {
+                final p = _loop(t, 34, 0);
+                double x, y, deg, o;
+                if (p < 0.4) {
+                  final k = p / 0.4;
+                  x = _lerp(-96, w / 2, k);
+                  y = _lerp(0, -48, k);
+                  deg = _lerp(-8, 4, k);
+                } else if (p < 0.7) {
+                  final k = (p - 0.4) / 0.3;
+                  x = _lerp(w / 2, w + 96, k);
+                  y = _lerp(-48, -16, k);
+                  deg = _lerp(4, -4, k);
+                } else {
+                  x = w + 96;
+                  y = -16;
+                  deg = -4;
+                }
+                if (p < 0.06) {
+                  o = _lerp(0, 0.7, p / 0.06);
+                } else if (p < 0.4) {
+                  o = 0.7;
+                } else if (p < 0.7) {
+                  o = _lerp(0.7, 0, (p - 0.4) / 0.3);
+                } else {
+                  o = 0;
+                }
+                return Positioned(
+                  top: h * 0.22,
+                  left: 0,
+                  child: Transform.translate(
+                    offset: Offset(x, y),
+                    child: Transform.rotate(
+                      angle: deg * math.pi / 180,
+                      child: Opacity(opacity: o, child: SvgPicture.string(_plane, width: 32)),
+                    ),
+                  ),
+                );
+              }
 
               return Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
-                  cloud(0.08, 160, 0.6, '#EDE7FE', 70, 0),
-                  cloud(0.34, 224, 0.45, '#EDE7FE', 95, 40),
-                  cloud(0.68, 128, 0.4, '#FFE0EE', 80, 20),
+                  // Three depths, three speeds; the slowest is the largest.
+                  cloud(0.08, -96, 160, 0.6, '#EDE7FE', 68, 0),
+                  cloud(0.34, -128, 224, 0.45, '#EDE7FE', 96, -30),
+                  cloud(0.68, -80, 128, 0.4, '#FFE0EE', 52, -18),
                   star(0.14, 0.82, 16, 0),
                   star(0.46, 0.09, 12, 1.6),
                   star(0.61, 0.88, 20, 3.1),
@@ -502,18 +579,7 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
                   dot(0.72, 0.64, 8, AppColors.brand200, 0.8),
                   dot(0.90, 0.84, 10, AppColors.pink200, 3.2),
                   dot(0.08, 0.48, 8, AppColors.brand200, 2),
-                  if (planeVisible && !reduce)
-                    Positioned(
-                      top: h * 0.22 - math.sin(planeP / 0.35 * math.pi) * 30,
-                      left: planeX,
-                      child: Opacity(
-                        opacity: 0.7,
-                        child: SvgPicture.string(
-                          '<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M4 18l30-12-12 30-5-11-13-7Z" fill="#A585F5"/><path d="M17 25l5-11 12-8-17 19Z" fill="#7C4DEE"/></svg>',
-                          width: 32,
-                        ),
-                      ),
-                    ),
+                  plane(),
                 ],
               );
             },

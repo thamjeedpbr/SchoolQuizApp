@@ -15,6 +15,7 @@ import '../../models/models.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../student/student_form.dart';
+import '../ui/ui.dart';
 
 class StudentSheetResult {
   const StudentSheetResult({this.notice, this.error, this.limitReached = false});
@@ -24,15 +25,9 @@ class StudentSheetResult {
 }
 
 Future<StudentSheetResult?> showStudentFormSheet(BuildContext context, {Student? student}) {
-  return showModalBottomSheet<StudentSheetResult>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    useRootNavigator: true,
-    backgroundColor: AppColors.white,
-    barrierColor: AppColors.ink900.withValues(alpha: 0.5),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92, maxWidth: 448),
+  return showUiModal<StudentSheetResult>(
+    context,
+    maxHeightFactor: 0.92,
     builder: (_) => _StudentFormSheet(student: student),
   );
 }

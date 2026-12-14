@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
+import 'quiz_motion.dart';
 
 /// Fill in the blanks: one text box per blank.
 ///
@@ -67,12 +68,22 @@ class _QuizBlankAnswerState extends State<QuizBlankAnswer> {
     final revealed = widget.isCorrect != null;
     final positions = widget.payload.blanks;
 
-    final (Color border, Color fill, Color text) = !revealed
+    final (Color toBorder, Color toFill, Color toText) = !revealed
         ? (AppColors.ink200, AppColors.white, AppColors.ink800)
         : widget.isCorrect!
             ? (AppColors.correct500, AppColors.correct50, AppColors.correct700)
             : (AppColors.wrong500, AppColors.wrong50, AppColors.wrong700);
 
+    // `transition-colors`: border, fill and text ease to the verdict over 150ms.
+    return TweenAnimationBuilder<_BoxColors>(
+      tween: _BoxColorsTween(end: _BoxColors(toBorder, toFill, toText)),
+      duration: motionDuration(context, twDuration),
+      curve: twEase,
+      builder: (context, c, _) => _build(revealed, positions, c.border, c.fill, c.text),
+    );
+  }
+
+  Widget _build(bool revealed, List<int> positions, Color border, Color fill, Color text) {
     OutlineInputBorder outline(Color c) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.xl2), borderSide: BorderSide(color: c, width: 2));
 
@@ -127,4 +138,22 @@ class _QuizBlankAnswerState extends State<QuizBlankAnswer> {
       ],
     );
   }
+}
+
+class _BoxColors {
+  const _BoxColors(this.border, this.fill, this.text);
+  final Color border;
+  final Color fill;
+  final Color text;
+}
+
+class _BoxColorsTween extends Tween<_BoxColors> {
+  _BoxColorsTween({super.end});
+
+  @override
+  _BoxColors lerp(double t) => _BoxColors(
+        Color.lerp(begin!.border, end!.border, t)!,
+        Color.lerp(begin!.fill, end!.fill, t)!,
+        Color.lerp(begin!.text, end!.text, t)!,
+      );
 }

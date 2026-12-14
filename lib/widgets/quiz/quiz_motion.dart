@@ -13,8 +13,18 @@ const bounceOut = Cubic(0.34, 1.56, 0.64, 1);
 /// `cubic-bezier(0.22, 0.61, 0.36, 1)` - the star burst's flight.
 const flyOut = Cubic(0.22, 0.61, 0.36, 1);
 
+/// Tailwind's default transition curve, `cubic-bezier(0.4, 0, 0.2, 1)`.
+const twEase = Cubic(0.4, 0, 0.2, 1);
+
+/// Tailwind's default transition duration.
+const twDuration = Duration(milliseconds: 150);
+
 /// Whether the system asked for less motion.
 bool reduceMotion(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+/// [d], or nothing under reduced motion - the web collapses every transition
+/// to ~0ms there.
+Duration motionDuration(BuildContext context, Duration d) => reduceMotion(context) ? Duration.zero : d;
 
 /// Progress through a window of a longer timeline: 0 before [start], 1 after
 /// [end], eased in between.
@@ -90,11 +100,66 @@ class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
       builder: (context, child) {
         final v = bounceOut.transform(_c.value);
         return Opacity(
-          opacity: _c.value.clamp(0.0, 1.0),
+          // The keyframe's timing function eases opacity too.
+          opacity: v.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, 6 * (1 - v)),
             child: Transform.scale(scale: 0.94 + 0.06 * v, child: child),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// `slot-in` (QuizCheckpoint): 0.35s through [bounceOut], scale 0.3 -> 1 and
+/// fading in, starting after [delay]. Plays once on mount; under reduced
+/// motion it shows its final frame.
+class SlotIn extends StatefulWidget {
+  const SlotIn({super.key, this.delay = Duration.zero, required this.child});
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<SlotIn> createState() => _SlotInState();
+}
+
+class _SlotInState extends State<SlotIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (reduceMotion(context)) {
+      _c.value = 1;
+    } else if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final v = bounceOut.transform(_c.value);
+        return Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.scale(scale: lerp(0.3, 1, v), child: child),
         );
       },
     );

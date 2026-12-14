@@ -244,11 +244,21 @@ class _FixItButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // `animate-pop-in`: 280ms on the web's bounce - scale .94 -> 1, up 6px,
+    // fading in through the same curve.
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: MediaQuery.of(context).disableAnimations ? 1 : 0.6, end: 1),
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutBack,
-      builder: (_, s, child) => Transform.scale(scale: s, child: child),
+      tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+      duration: const Duration(milliseconds: 280),
+      builder: (_, v, child) {
+        final k = kPopEase.transform(v);
+        return Opacity(
+          opacity: k.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 6 * (1 - k)),
+            child: Transform.scale(scale: 0.94 + 0.06 * k, child: child),
+          ),
+        );
+      },
       child: Semantics(
         button: true,
         label: locked ? 'Fix-it Box: unlock with a plan' : 'Fix-it Box: $total questions to fix',

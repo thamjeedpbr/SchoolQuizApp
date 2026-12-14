@@ -167,7 +167,8 @@ class _PointsPillState extends State<PointsPill> with TickerProviderStateMixin {
       excludeSemantics: true,
       child: AnimatedScale(
         scale: _bumping ? 1.1 : 1,
-        duration: const Duration(milliseconds: 300),
+        duration: motionDuration(context, const Duration(milliseconds: 300)),
+        curve: twEase,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
@@ -227,7 +228,8 @@ class QuizSetTimer extends StatelessWidget {
                 label: '$clock left in this set',
                 excludeSemantics: true,
                 child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
+                  duration: motionDuration(context, twDuration),
+                  curve: twEase,
                   style: AppText.display(size: AppText.sm, color: urgent ? AppColors.accent600 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),
@@ -246,12 +248,12 @@ class QuizSetTimer extends StatelessWidget {
             alignment: Alignment.centerLeft,
             // Linear, not eased: a clock that slows as it empties is lying.
             child: AnimatedFractionallySizedBox(
-              duration: const Duration(milliseconds: 200),
+              duration: motionDuration(context, const Duration(milliseconds: 200)),
               curve: Curves.linear,
               widthFactor: fraction.clamp(0.0, 1.0),
               heightFactor: 1,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: motionDuration(context, const Duration(milliseconds: 200)),
                 decoration: BoxDecoration(color: tone, borderRadius: AppRadii.pillBorder),
               ),
             ),
@@ -316,7 +318,10 @@ class QuizAutoSubmitBar extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
+            // Eases across the gaps between the 40ms ticks; none under reduced motion.
+            child: AnimatedFractionallySizedBox(
+              duration: motionDuration(context, const Duration(milliseconds: 75)),
+              curve: Curves.linear,
               widthFactor: progress.clamp(0.0, 1.0),
               heightFactor: 1,
               child: const DecoratedBox(

@@ -184,7 +184,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
     if (o < 0.2) {
       final k = bounceOut.transform(o / 0.2);
       oldScale = lerp(0.2, 1.08, k);
-      oldOpacity = (o / 0.2).clamp(0.0, 1.0);
+      oldOpacity = k.clamp(0.0, 1.0);
     } else if (o < 0.28) {
       oldScale = lerp(1.08, 1, bounceOut.transform((o - 0.2) / 0.08));
       oldOpacity = 1;
@@ -194,7 +194,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
     } else {
       final k = bounceOut.transform((o - 0.7) / 0.3);
       oldScale = lerp(1, 0.5, k);
-      oldOpacity = (1 - (o - 0.7) / 0.3).clamp(0.0, 1.0);
+      oldOpacity = (1 - k).clamp(0.0, 1.0);
       oldX = lerp(0, -0.7 * screen.width, k);
       oldRot = lerp(0, -30, k);
     }
@@ -208,8 +208,21 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
     final newRot = lerp(30, 0, n);
 
     // 2s: sparks thrown out from the new badge.
+    // `ease-out` applies per keyframe segment: 0-10% grows in place, 10-100%
+    // flies out, shrinking and fading.
     final sp = segment(ms, 2000, 2800);
-    final spEase = Curves.easeOut.transform(sp);
+    final double spOffset, spScale, spOpacity;
+    if (sp < 0.1) {
+      final k = Curves.easeOut.transform(sp / 0.1);
+      spOffset = 0;
+      spScale = lerp(0.4, 1, k);
+      spOpacity = k;
+    } else {
+      final k = Curves.easeOut.transform((sp - 0.1) / 0.9);
+      spOffset = k;
+      spScale = 1 - k;
+      spOpacity = 1 - k;
+    }
 
     // Headlines: "complete" first (1.6s), then "welcome" (from 1.7s).
     final lo = segment(ms, 0, 1600);
@@ -291,7 +304,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
                                 ),
                               ),
                             Opacity(
-                              opacity: nRaw.clamp(0.0, 1.0),
+                              opacity: n.clamp(0.0, 1.0),
                               child: Transform.translate(
                                 offset: Offset(newX, 0),
                                 child: Transform.rotate(
@@ -320,11 +333,11 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
                             if (sp > 0 && sp < 1)
                               for (final s in _sparks)
                                 Transform.translate(
-                                  offset: s * spEase,
+                                  offset: s * spOffset,
                                   child: Opacity(
-                                    opacity: sp < 0.1 ? sp / 0.1 : 1 - (sp - 0.1) / 0.9,
+                                    opacity: spOpacity.clamp(0.0, 1.0),
                                     child: Transform.scale(
-                                      scale: sp < 0.1 ? lerp(0.4, 1, sp / 0.1) : lerp(1, 0, (sp - 0.1) / 0.9),
+                                      scale: spScale,
                                       child: Container(
                                         width: 12,
                                         height: 12,
