@@ -2,9 +2,11 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
+import 'quiz_set_rewards.dart';
 
 /// The pause between sets: how the last five questions went, and a way to stop.
 ///
@@ -22,6 +24,9 @@ class QuizCheckpoint extends StatelessWidget {
     this.answered,
     this.timedOut = false,
     this.secondsLeft,
+    this.marks = const [],
+    this.badges = const [],
+    this.level,
   });
 
   /// Right answers in the set just finished.
@@ -39,6 +44,15 @@ class QuizCheckpoint extends StatelessWidget {
 
   /// Seconds still on the clock. Null on an untimed run.
   final int? secondsLeft;
+
+  /// Right or wrong for each answer, in order.
+  final List<bool> marks;
+
+  /// Badges earned during the set.
+  final List<EarnedBadge> badges;
+
+  /// The level reached during the set - its overlay plays over this card.
+  final LevelRef? level;
   final VoidCallback onContinue;
   final VoidCallback onBreak;
 
@@ -87,7 +101,11 @@ class QuizCheckpoint extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppText.display(size: wide ? AppText.xl4 : AppText.xl3, color: AppColors.brand600),
             ),
-            const SizedBox(height: 4),
+            if (marks.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _Slots(marks: marks, total: total, correct: correct),
+            ],
+            const SizedBox(height: 12),
             Text(
               line,
               textAlign: TextAlign.center,
@@ -120,6 +138,10 @@ class QuizCheckpoint extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppText.body(size: AppText.sm, color: AppColors.ink500),
               ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: QuizSetRewards(level: level, badges: badges),
+            ),
             const SizedBox(height: 24),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
@@ -134,6 +156,54 @@ class QuizCheckpoint extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One slot per question in the set: a star for a right answer, a dot for a
+/// wrong one, a dashed ring for one the clock took. Shape carries the meaning,
+/// not colour - and no green or red.
+class _Slots extends StatelessWidget {
+  const _Slots({required this.marks, required this.total, required this.correct});
+  final List<bool> marks;
+  final int total;
+  final int correct;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$correct right out of $total',
+      excludeSemantics: true,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          for (var i = 0; i < total; i++)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 350 + i * 90),
+              curve: Curves.easeOutBack,
+              builder: (context, t, child) => Transform.scale(scale: t, child: child),
+              child: _slot(i < marks.length ? marks[i] : null),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _slot(bool? right) {
+    final (bg, fg, text, border) = switch (right) {
+      true => (AppColors.accent400, AppColors.ink900, '★', null),
+      false => (AppColors.ink100, AppColors.ink500, '•', null),
+      null => (Colors.transparent, AppColors.ink300, '', Border.all(color: AppColors.ink200, width: 2)),
+    };
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: border),
+      child: Text(text, style: AppText.body(size: AppText.base, weight: FontWeight.w800, color: fg)),
     );
   }
 }

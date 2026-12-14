@@ -2,7 +2,6 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
 import 'quiz_motion.dart';
@@ -168,85 +167,6 @@ class QuizFlashVerdict extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Level-ups and new badges, inline under the verdict. Renders nothing when
-/// there is nothing to celebrate.
-class QuizCelebration extends StatelessWidget {
-  const QuizCelebration({super.key, required this.levelUp, required this.badges, this.topGap = 16});
-  final bool levelUp;
-  final List<EarnedBadge> badges;
-  final double topGap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!levelUp && badges.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: EdgeInsets.only(top: topGap),
-      child: PopIn(
-        child: Semantics(
-          liveRegion: true,
-          container: true,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.accent300.withValues(alpha: 0.2),
-              borderRadius: AppRadii.cardBorder,
-              border: Border.all(color: AppColors.accent300, width: 2),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (levelUp)
-                  Row(
-                    children: [
-                      const Emoji('🎊', size: 18),
-                      const SizedBox(width: 8),
-                      Text('Level up!', style: AppText.display(size: AppText.lg, color: AppColors.accent600)),
-                    ],
-                  ),
-                if (badges.isNotEmpty) ...[
-                  if (levelUp) const SizedBox(height: 8),
-                  for (var i = 0; i < badges.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Emoji(
-                          (badges[i].icon == null || badges[i].icon!.isEmpty || badges[i].icon!.length > 8)
-                              ? '🏅'
-                              : badges[i].icon!,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'New badge: ${badges[i].name}',
-                                style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink800),
-                              ),
-                              if (badges[i].description != null && badges[i].description!.isNotEmpty)
-                                Text(
-                                  badges[i].description!,
-                                  style: AppText.body(size: AppText.xs, color: AppColors.ink600),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ],
-            ),
           ),
         ),
       ),

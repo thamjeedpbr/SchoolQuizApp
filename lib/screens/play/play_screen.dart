@@ -51,6 +51,9 @@ class _Checkpoint {
     required this.points,
     required this.timedOut,
     required this.secondsLeft,
+    required this.marks,
+    required this.badges,
+    required this.level,
   });
 
   final int correct;
@@ -63,6 +66,13 @@ class _Checkpoint {
 
   /// Seconds still on the clock when the set was finished. Timed runs only.
   final int? secondsLeft;
+
+  /// Right or wrong, in the order answered.
+  final List<bool> marks;
+  final List<EarnedBadge> badges;
+
+  /// The level reached during this set, if one was.
+  final LevelRef? level;
 }
 
 class _PlayView extends StatefulWidget {
@@ -128,11 +138,18 @@ class _PlayViewState extends State<_PlayView> {
   int _lastPoints = 0;
   final _burst = GlobalKey<QuizStarBurstState>();
 
-  /// The full-screen "Level complete" moment - deferred to the summary on a
-  /// timed run, so it never spends the child's minute for them.
+  /// The full-screen "Level complete" moment. Never mid-set: the answer that
+  /// crosses the threshold only remembers it, and the overlay opens when the
+  /// set ends - the five-question summary, or the last question of a curated
+  /// set or daily quiz. A level-up two questions in broke the set in half.
   bool _levelUpOpen = false;
   LevelRef? _levelReached;
   bool _levelUpPending = false;
+
+  /// What this set has earned, shown together once it ends.
+  List<bool> _setMarks = [];
+  List<EarnedBadge> _setBadges = [];
+  LevelRef? _setLevel;
 
   Timer? _reveal;
 
@@ -306,8 +323,13 @@ class _PlayViewState extends State<_PlayView> {
     }
     if (!mounted) return;
 
-    // Nothing left: no clock ticking behind the finish-line card.
-    if (_feed.exhausted) _timer.stop();
+    // Nothing left: no clock ticking behind the finish-line card. It is also
+    // the end of the set - a curated set's or daily quiz's last question, or
+    // the bank running dry mid-set - so a level held back for it opens now.
+    if (_feed.exhausted) {
+      _timer.stop();
+      setState(_openPendingLevelUp);
+    }
 
     _scrollToTop();
   }
@@ -319,6 +341,10 @@ class _PlayViewState extends State<_PlayView> {
 
     setState(() {
       _setAnswered += 1;
+      _setMarks = [..._setMarks, result.isCorrect];
+      for (final badge in result.badgesEarned) {
+        if (!_setBadges.any((b) => b.id == badge.id)) _setBadges = [..._setBadges, badge];
+      }
 
       if (result.isCorrect) {
         _lastPoints = result.pointsAwarded;
@@ -327,13 +353,11 @@ class _PlayViewState extends State<_PlayView> {
         _setPoints += result.pointsAwarded;
       }
 
+      // Held for the end of the set - see [_levelUpOpen].
       if (result.levelUp) {
         _levelReached = result.level;
-        if (_timed && !_isSet) {
-          _levelUpPending = true;
-        } else {
-          _levelUpOpen = true;
-        }
+        _setLevel = result.level;
+        _levelUpPending = true;
       }
     });
 
@@ -355,6 +379,9 @@ class _PlayViewState extends State<_PlayView> {
       _setAnswered = 0;
       _setCorrect = 0;
       _setPoints = 0;
+      _setMarks = [];
+      _setBadges = [];
+      _setLevel = null;
     });
 
     await _feed.loadNext(_subjectId, _typeFilter);
@@ -388,12 +415,12 @@ class _PlayViewState extends State<_PlayView> {
         points: _setPoints,
         timedOut: timedOut,
         secondsLeft: secondsLeft,
+        marks: _setMarks,
+        badges: _setBadges,
+        level: _setLevel,
       );
 
-      if (_levelUpPending) {
-        _levelUpPending = false;
-        _levelUpOpen = true;
-      }
+      _openPendingLevelUp();
     });
 
     _scrollToTop();
@@ -429,6 +456,14 @@ class _PlayViewState extends State<_PlayView> {
         _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
       }
     });
+  }
+
+  /// The set is over: play the level-up it has been holding, if any. Call
+  /// inside setState.
+  void _openPendingLevelUp() {
+    if (!_levelUpPending) return;
+    _levelUpPending = false;
+    _levelUpOpen = true;
   }
 
   void _closeLevelUp() => setState(() => _levelUpOpen = false);
@@ -659,6 +694,9 @@ class _PlayViewState extends State<_PlayView> {
         points: checkpoint.points,
         timedOut: checkpoint.timedOut,
         secondsLeft: checkpoint.secondsLeft,
+        marks: checkpoint.marks,
+        badges: checkpoint.badges,
+        level: checkpoint.level,
         onContinue: () => unawaited(_resume()),
         onBreak: _home,
       );
@@ -737,6 +775,10 @@ class _PlayViewState extends State<_PlayView> {
                 ],
               ),
             ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 384),
+              child: QuizSetRewards(level: _setLevel, badges: _setBadges),
+            ),
             const SizedBox(height: 20),
             Text(
               'A new set of questions opens tomorrow. Come back to keep your streak going!',
@@ -761,10 +803,19 @@ class _PlayViewState extends State<_PlayView> {
           title: 'Set finished',
           description:
               'You have answered everything in ${group.name}. These will not be asked again — the ones you got wrong come back in your ordinary practice when they are due.',
-          child: _buttons([
-            UiButton(label: 'Back to home', onPressed: _home),
-            UiButton(label: 'Keep practising', variant: UiButtonVariant.secondary, onPressed: () => _replay('/app/play')),
-          ]),
+          child: Column(
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 384),
+                child: QuizSetRewards(level: _setLevel, badges: _setBadges, topGap: 0),
+              ),
+              if (_setLevel != null || _setBadges.isNotEmpty) const SizedBox(height: 20),
+              _buttons([
+                UiButton(label: 'Back to home', onPressed: _home),
+                UiButton(label: 'Keep practising', variant: UiButtonVariant.secondary, onPressed: () => _replay('/app/play')),
+              ]),
+            ],
+          ),
         ),
       );
     }
@@ -865,7 +916,6 @@ class _PlayViewState extends State<_PlayView> {
                               scored: result.scored,
                               streak: result.streakCorrect,
                             ),
-                            QuizCelebration(levelUp: result.levelUp, badges: result.badgesEarned),
                           ],
                         ),
                 ),

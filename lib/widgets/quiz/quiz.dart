@@ -9,5 +9,6 @@ export 'quiz_motion.dart';
 export 'quiz_option_button.dart';
 export 'quiz_play_header.dart';
 export 'quiz_question_card.dart';
+export 'quiz_set_rewards.dart';
 export 'quiz_star_burst.dart';
 export 'quiz_verdict.dart';
