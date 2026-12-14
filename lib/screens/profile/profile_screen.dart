@@ -5,6 +5,7 @@
 // verifies the child belongs to the caller. Everywhere else the student arrives
 // on the token.
 
+import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -62,7 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await auth.switchStudent(student.id);
       router.go('/app');
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(e, 'Could not switch child.'));
+      if (mounted) setState(() => _error = errorText(e, 'Could not switch student.'));
     } finally {
       if (mounted) setState(() => _switchingId = null);
     }
@@ -106,6 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final student = auth.student;
     final students = auth.students;
     final account = auth.account;
+    final canAdd = (account?.studentSlotsFree ?? 1) > 0;
+    final slots = account?.studentSlots;
     const gap = SizedBox(height: 24);
 
     return AppPage(
@@ -178,12 +181,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
 
         _heading(
-          'Children on this account',
-          // Secondary: adding a child is a once-a-year action.
-          action: students.isEmpty
+          'Students on this account',
+          // Secondary: adding a student is a once-a-year action. Hidden when
+          // the plan has no room left - a button that can only be refused is
+          // worse than none.
+          action: students.isEmpty || !canAdd
               ? null
               : UiButton(
-                  label: 'Add a child',
+                  label: 'Add student',
                   size: UiButtonSize.sm,
                   variant: UiButtonVariant.secondary,
                   onPressed: () => _openForm(),
@@ -194,10 +199,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           UiCard(
             child: UiEmptyState(
               emoji: '👋',
-              title: 'Add your first child',
+              title: 'Add your first student',
               description:
-                  'Everything about learning belongs to a child — their class, their language, their points and their rank. Add one to begin.',
-              child: UiButton(label: 'Add a child', onPressed: () => _openForm()),
+                  'Everything about learning belongs to a student — their class, their language, their points and their rank. Add one to begin.',
+              child: UiButton(label: 'Add student', onPressed: () => _openForm()),
             ),
           )
         else
@@ -211,6 +216,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onEdit: () => _openForm(s),
             ),
           ],
+        // No room on the plan: say so quietly, with the one way to get more.
+        if (students.isNotEmpty && !canAdd) ...[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: slots == 1 ? 'Your plan covers one student. ' : 'Your plan covers ${slots ?? students.length} students. ',
+                ),
+                TextSpan(
+                  text: 'See plans',
+                  style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
+                  recognizer: TapGestureRecognizer()..onTap = () => context.go('/app/subscription'),
+                ),
+                const TextSpan(text: ' to add another.'),
+              ]),
+              style: AppText.body(size: AppText.sm, color: AppColors.ink500),
+            ),
+          ),
+        ],
         gap,
 
         // The account, last: a parent looks for it once.

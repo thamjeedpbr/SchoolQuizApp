@@ -100,7 +100,7 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Extra children', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
+                        Text('Extra students', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
                         Text(
                           '${plan.includedStudents} included · ${price.extraStudentDisplay} each per cycle',
                           style: AppText.body(size: 12, color: AppColors.ink500),
@@ -108,17 +108,17 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
                       ],
                     ),
                   ),
-                  stepButton('−', 'One fewer extra child', _extra == 0 ? null : () => _step(-1)),
+                  stepButton('−', 'One fewer extra student', _extra == 0 ? null : () => _step(-1)),
                   SizedBox(
                     width: 32,
                     child: Text('$_extra', textAlign: TextAlign.center, style: AppText.display(size: 18, color: AppColors.ink900)),
                   ),
-                  stepButton('+', 'One more extra child', _extra == 20 ? null : () => _step(1)),
+                  stepButton('+', 'One more extra student', _extra == 20 ? null : () => _step(1)),
                 ],
               ),
               const SizedBox(height: 12),
               Text(
-                'Covers $covered ${covered == 1 ? 'child' : 'children'}',
+                'Covers $covered ${covered == 1 ? 'student' : 'students'}',
                 style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
               ),
             ],
@@ -130,7 +130,7 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
         if (_extra > 0) ...[
           const SizedBox(height: 8),
           row(
-            Text('$_extra extra ${_extra == 1 ? 'child' : 'children'} × ${price.extraStudentDisplay}', style: label),
+            Text('$_extra extra ${_extra == 1 ? 'student' : 'students'} × ${price.extraStudentDisplay}', style: label),
             Text(rupees(extrasPaise), style: value),
           ),
         ],

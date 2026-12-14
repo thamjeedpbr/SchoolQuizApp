@@ -70,7 +70,7 @@ class _StudentFormSheetState extends State<_StudentFormSheet> {
       }
 
       await auth.refreshAccount();
-      nav.pop(StudentSheetResult(notice: editing != null ? 'Saved.' : 'Child added.'));
+      nav.pop(StudentSheetResult(notice: editing != null ? 'Saved.' : 'Student added.'));
     } on ApiError catch (e) {
       if (!mounted) return;
       // A limit is not a failure - it is a thing they can fix, so say how.
@@ -110,7 +110,7 @@ class _StudentFormSheetState extends State<_StudentFormSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      student != null ? 'Edit ${student.name}' : 'Add a child',
+                      student != null ? 'Edit ${student.name}' : 'Add student',
                       style: AppText.display(size: 20, weight: FontWeight.w700),
                     ),
                   ),

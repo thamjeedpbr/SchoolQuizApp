@@ -98,7 +98,7 @@ class StudentSwitcher extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Answering as ${student?.name}. Switch child.',
+      label: 'Answering as ${student?.name}. Switch student.',
       child: Pressable(
         scale: 0.95,
         onTap: () => showUiSheet<void>(context, title: 'Who is answering?', builder: (_) => const _SwitchSheet()),
@@ -158,7 +158,7 @@ class _SwitchSheetState extends State<_SwitchSheet> {
       await context.read<AuthService>().switchStudent(next.id);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(e, 'Could not switch child.'));
+      if (mounted) setState(() => _error = errorText(e, 'Could not switch student.'));
     } finally {
       if (mounted) setState(() => _switching = null);
     }
@@ -225,7 +225,7 @@ class _SwitchSheetState extends State<_SwitchSheet> {
               Navigator.of(context).pop();
               context.go('/app/profile');
             },
-            child: Text('Manage children', style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700)),
+            child: Text('Manage students', style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700)),
           ),
         ),
       ],

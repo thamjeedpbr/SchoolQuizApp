@@ -218,7 +218,7 @@ class _StudentFormState extends State<StudentForm> {
             children: [
               Expanded(
                 child: UiButton(
-                  label: widget.student != null ? 'Save changes' : 'Add this child',
+                  label: widget.student != null ? 'Save changes' : 'Add this student',
                   block: true,
                   loading: widget.pending,
                   onPressed: _submit,

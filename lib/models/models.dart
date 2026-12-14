@@ -338,6 +338,8 @@ class Account {
     this.status = 'active',
     this.students,
     this.features,
+    this.studentSlots,
+    this.studentSlotsFree,
   });
 
   final int id;
@@ -350,6 +352,12 @@ class Account {
   /// What this account may use right now. Null = unknown (treat as open).
   final List<String>? features;
 
+  /// How many students the plan allows, and how many are free. Null on an
+  /// older cached account - treat that as room left; the server still refuses
+  /// with STUDENT_LIMIT_REACHED.
+  final int? studentSlots;
+  final int? studentSlotsFree;
+
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         id: asInt(j['id']),
         name: asStr(j['name']) ?? '',
@@ -358,6 +366,8 @@ class Account {
         status: asStr(j['status']) ?? 'active',
         students: j['students'] is List ? asList(j['students'], Student.fromJson) : null,
         features: j['features'] is List ? asStrList(j['features']) : null,
+        studentSlots: j['student_slots'] == null ? null : asInt(j['student_slots']),
+        studentSlotsFree: j['student_slots_free'] == null ? null : asInt(j['student_slots_free']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -368,6 +378,8 @@ class Account {
         'status': status,
         if (students != null) 'students': students!.map((s) => s.toJson()).toList(),
         if (features != null) 'features': features,
+        if (studentSlots != null) 'student_slots': studentSlots,
+        if (studentSlotsFree != null) 'student_slots_free': studentSlotsFree,
       };
 }
 

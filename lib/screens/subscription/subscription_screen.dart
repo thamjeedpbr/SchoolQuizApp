@@ -276,7 +276,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))),
             child: Row(
               children: [
-                Expanded(child: UiStatTile(emoji: '👧', value: '${s?.slotsUsed ?? 0} / ${s?.slotsTotal ?? 0}', label: 'Children')),
+                Expanded(child: UiStatTile(emoji: '👧', value: '${s?.slotsUsed ?? 0} / ${s?.slotsTotal ?? 0}', label: 'Students')),
                 Expanded(child: UiStatTile(emoji: '📅', value: '${s?.daysRemaining ?? 0}', label: 'Days left')),
                 Expanded(child: UiStatTile(emoji: '➕', value: '${s?.slotsFree ?? 0}', label: 'Free slots', muted: true)),
               ],
@@ -333,7 +333,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       Text('Plans', style: AppText.display(size: 18, color: AppColors.ink900)),
       const SizedBox(height: 4),
       Text(
-        'Every plan covers ${_plans.first.includedStudents} children. Add more whenever you need to.',
+        'Every plan covers ${_plans.first.includedStudents} students. Add more whenever you need to.',
         style: AppText.body(size: 14, color: AppColors.ink500),
       ),
       const SizedBox(height: 12),

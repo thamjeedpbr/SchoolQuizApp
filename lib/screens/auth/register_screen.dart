@@ -179,8 +179,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (_password.text.length < 6) errors['password'] = 'At least 6 characters.';
     if (_password.text != _confirm.text) errors['password_confirmation'] = 'The two passwords do not match.';
-    if (_examCategoryId == null) errors['exam_category_id'] = 'Choose which exam your child is preparing for.';
-    if (_gradeId == null) errors['grade_id'] = 'Choose the class your child is in.';
+    if (_examCategoryId == null) errors['exam_category_id'] = 'Choose which exam the student is preparing for.';
+    if (_gradeId == null) errors['grade_id'] = 'Choose the class the student is in.';
 
     return errors;
   }
@@ -287,7 +287,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return AuthLayout(
       child: AuthCard(
         title: 'Create your free account',
-        lead: 'One login covers every child in the family. You can add more later.',
+        lead: 'One login covers every student in the family. You can add more later.',
         footer: AuthFooterLine(
           prefix: 'Already have an account?',
           link: 'Log in',
@@ -350,7 +350,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 UiField(
                   label: 'WhatsApp number',
                   error: errors['phone'],
-                  hint: "10 digits, no country code. We use WhatsApp to reach you about your child's account.",
+                  hint: "10 digits, no country code. We use WhatsApp to reach you about the student's account.",
                   child: UiInput(
                     controller: _phone,
                     focusNode: _focus['phone'],
@@ -414,9 +414,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               _field(
                 'student_name',
                 UiField(
-                  label: "Child's name",
+                  label: 'Student name',
                   error: errors['student_name'],
-                  hint: "Filled in from the name above — change it if the child's name is different.",
+                  hint: "Filled in from the name above — change it if the student's name is different.",
                   child: UiInput(
                     controller: _studentName,
                     focusNode: _focus['student_name'],
