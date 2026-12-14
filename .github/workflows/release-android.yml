@@ -1,0 +1,108 @@
+# Builds the Android App Bundle and uploads it to Google Play whenever a
+# version tag (v1.2.3) is pushed for a commit on main.
+#
+#   git tag v1.0.1 && git push origin v1.0.1
+#
+# Version name comes from the tag (1.0.1); the version code is derived from it
+# (major*10000 + minor*100 + patch = 10001), so every new tag must be higher
+# than the last. See docs/release.md for the secrets this needs.
+name: Release Android
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Only release tags that are on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not on main - refusing to release."
+            exit 1
+          fi
+
+      - name: Version from tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          if ! [[ "$TAG" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag must look like v1.2.3 (got ${GITHUB_REF_NAME})"; exit 1
+          fi
+          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          if (( MINOR > 99 || PATCH > 99 )); then
+            echo "::error::Minor and patch must be 0-99 for the version code scheme"; exit 1
+          fi
+          echo "name=$TAG" >> "$GITHUB_OUTPUT"
+          echo "code=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+          } > android/key.properties
+
+      - run: flutter pub get
+
+      - name: Build app bundle
+        env:
+          API_BASE: ${{ vars.API_BASE || 'https://quiz.quikpair.com/api/v1' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://hywill.in' }}
+        run: |
+          flutter build appbundle --release \
+            --build-name=${{ steps.version.outputs.name }} \
+            --build-number=${{ steps.version.outputs.code }} \
+            --dart-define=API_BASE="$API_BASE" \
+            --dart-define=SITE_URL="$SITE_URL"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hywill-${{ steps.version.outputs.name }}-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Upload to Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.hywill.learning
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseName: ${{ steps.version.outputs.name }}
+          # internal | alpha (closed testing) | beta (open testing) | production
+          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+          mappingFile: build/app/outputs/mapping/release/mapping.txt
+
+      - name: Clean up signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/key.properties

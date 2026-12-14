@@ -9,7 +9,9 @@ import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../config.dart';
 import '../../models/models.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
@@ -266,6 +268,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 variant: UiButtonVariant.ghost,
                 onPressed: _logout,
                 child: Text('Log out', style: AppText.body(size: 15.2, weight: FontWeight.w700, color: AppColors.wrong600)),
+              ),
+              // Google Play requires the privacy policy to be reachable in the app,
+              // and a way to ask for the account to be deleted. There is no
+              // self-serve endpoint yet: the page explains the request.
+              UiButton(
+                variant: UiButtonVariant.ghost,
+                onPressed: () => launchUrl(
+                  Uri.parse('${AppConfig.siteUrl}/privacy'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Text('Privacy policy', style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink500)),
+              ),
+              UiButton(
+                variant: UiButtonVariant.ghost,
+                onPressed: () => launchUrl(
+                  Uri.parse('${AppConfig.siteUrl}/delete-account'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Text('Delete account', style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink500)),
               ),
             ],
           ),
