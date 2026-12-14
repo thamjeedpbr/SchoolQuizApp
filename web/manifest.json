@@ -1,12 +1,14 @@
 {
-    "name": "school_quiz_app",
-    "short_name": "school_quiz_app",
+    "name": "Hywill — CM Kids LP (LSS) exam practice",
+    "short_name": "Hywill",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#641a79",
+    "theme_color": "#641a79",
+    "description": "Daily CM Kids LP (LSS) exam practice for Kerala students in Classes 1 to 4. One question at a time, in Malayalam.",
+    "lang": "en",
     "orientation": "portrait-primary",
+    "categories": ["education", "kids"],
     "prefer_related_applications": false,
     "icons": [
         {
