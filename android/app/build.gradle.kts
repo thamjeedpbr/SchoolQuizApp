@@ -50,6 +50,13 @@ android {
         }
     }
 
+    // Android lint's release check crashes inside lint itself on this toolchain
+    // (LintDriver.handleDetectorError) and blocks the bundle. The Dart code is
+    // checked by `flutter analyze`; there is no hand-written Kotlin/Java to lint.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // Signed with the upload key when android/key.properties exists;
