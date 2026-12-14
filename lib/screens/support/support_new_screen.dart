@@ -162,7 +162,7 @@ class _SupportNewScreenState extends State<SupportNewScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Up to ${SupportLimits.maxAttachments} screenshots',
+                        'Up to ${SupportLimits.maxAttachments} pictures',
                         style: AppText.body(size: 13, color: AppColors.ink500),
                       ),
                     ),

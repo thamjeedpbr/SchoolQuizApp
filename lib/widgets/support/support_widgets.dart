@@ -104,7 +104,7 @@ class AddPictureButton extends StatelessWidget {
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SheetOption(emoji: '🖼️', label: 'Choose a screenshot', onTap: () => Navigator.of(ctx).pop(false)),
+          _SheetOption(emoji: '🖼️', label: 'Choose a photo', onTap: () => Navigator.of(ctx).pop(false)),
           const SizedBox(height: 8),
           _SheetOption(emoji: '📷', label: 'Take a photo', onTap: () => Navigator.of(ctx).pop(true)),
         ],
