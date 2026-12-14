@@ -80,9 +80,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// Which exam - purely to scope the class list; never sent to the server.
   int? _examCategoryId;
 
-  /// The child's name follows the parent's until somebody edits it.
-  bool _childNameTouched = false;
-
   /// Required fields are only complained about once the form was submitted.
   bool _submitted = false;
 
@@ -97,9 +94,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
-    _name.addListener(() {
-      if (!_childNameTouched && _studentName.text != _name.text) _studentName.text = _name.text;
-    });
     _load();
   }
 
@@ -173,6 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_submitted) return errors;
 
     if (_name.text.trim().isEmpty) errors['name'] = 'Please enter your name.';
+    if (_studentName.text.trim().isEmpty) errors['student_name'] = "Please enter the student's name.";
     if (email.isEmpty && phone.isEmpty) {
       errors['email'] ??= 'Enter an email address or a WhatsApp number.';
       errors['phone'] ??= 'Enter a WhatsApp number or an email address.';
@@ -234,7 +229,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       await auth.register({
         'name': _name.text.trim(),
-        'student_name': orNull(_studentName.text),
+        'student_name': _studentName.text.trim(),
         'email': orNull(_emailCtl.text),
         'phone': orNull(_phone.text),
         'password': _password.text,
@@ -416,13 +411,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 UiField(
                   label: 'Student name',
                   error: errors['student_name'],
-                  hint: "Filled in from the name above — change it if the student's name is different.",
+                  hint: "The name that shows on the student's profile and leaderboards.",
+                  required: true,
                   child: UiInput(
                     controller: _studentName,
                     focusNode: _focus['student_name'],
                     invalid: errors['student_name'] != null,
                     textInputAction: TextInputAction.done,
-                    onChanged: (_) => _childNameTouched = true,
                   ),
                 ),
               ),
