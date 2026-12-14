@@ -916,6 +916,7 @@ class _PlayViewState extends State<_PlayView> {
                               scored: result.scored,
                               streak: result.streakCorrect,
                             ),
+                            _ReportLink(question: question),
                           ],
                         ),
                 ),
@@ -1015,6 +1016,38 @@ class _PlayViewState extends State<_PlayView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// "Something wrong with this question?" - opens the help desk with the
+/// question attached, so an editor sees exactly which one.
+class _ReportLink extends StatelessWidget {
+  const _ReportLink({required this.question});
+
+  final FeedQuestion question;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => context.push(Uri(path: '/app/help/new', queryParameters: {
+            'question_id': '${question.id}',
+            'subject_id': '${question.subjectId}',
+            'category': SupportCategory.questionError,
+          }).toString()),
+          style: TextButton.styleFrom(foregroundColor: AppColors.ink500, visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.flag_outlined, size: 16),
+          label: Text(
+            'Something wrong with this question?',
+            style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.ink500),
+          ),
+        ),
+      ),
     );
   }
 }

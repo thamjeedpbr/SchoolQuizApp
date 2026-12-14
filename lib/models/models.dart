@@ -1406,6 +1406,7 @@ class AppNotification {
     this.icon,
     this.studentId,
     this.studentName,
+    this.supportTicketId,
     this.isRead = false,
     this.readAt,
     required this.createdAt,
@@ -1418,6 +1419,9 @@ class AppNotification {
   final String? icon;
   final int? studentId;
   final String? studentName;
+
+  /// Set on help desk notifications, so tapping one opens the thread.
+  final int? supportTicketId;
   final bool isRead;
   final String? readAt;
   final String createdAt;
@@ -1430,6 +1434,7 @@ class AppNotification {
         icon: icon,
         studentId: studentId,
         studentName: studentName,
+        supportTicketId: supportTicketId,
         isRead: isRead ?? this.isRead,
         readAt: readAt ?? this.readAt,
         createdAt: createdAt,
@@ -1443,8 +1448,141 @@ class AppNotification {
         icon: asStr(j['icon']),
         studentId: asIntOrNull(j['student_id']),
         studentName: asStr(j['student_name']),
+        supportTicketId: asIntOrNull(j['support_ticket_id']),
         isRead: asBool(j['is_read']),
         readAt: asStr(j['read_at']),
         createdAt: asStr(j['created_at']) ?? '',
+      );
+}
+
+
+// ---------------------------------------------------------------------------
+// Help desk - backend docs/help-desk.md
+// ---------------------------------------------------------------------------
+
+/// Why a child is writing. The values are the backend's `SupportCategory`.
+abstract final class SupportCategory {
+  static const questionError = 'question_error';
+  static const doubt = 'doubt';
+  static const technical = 'technical';
+  static const other = 'other';
+
+  static const all = [questionError, doubt, technical, other];
+
+  static const labels = {
+    questionError: 'Mistake in a question',
+    doubt: 'I have a doubt',
+    technical: 'Something is not working',
+    other: 'Something else',
+  };
+
+  static const emojis = {
+    questionError: '📝',
+    doubt: '🤔',
+    technical: '🛠️',
+    other: '💬',
+  };
+
+  static String label(String c) => labels[c] ?? labels[other]!;
+  static String emoji(String c) => emojis[c] ?? emojis[other]!;
+}
+
+/// A screenshot. [url] is a signed link that expires - re-open the thread
+/// for fresh ones, never store it.
+class SupportAttachment {
+  SupportAttachment({required this.id, required this.url, this.name, this.mimeType, this.size = 0});
+
+  final int id;
+  final String url;
+  final String? name;
+  final String? mimeType;
+  final int size;
+
+  factory SupportAttachment.fromJson(Map<String, dynamic> j) => SupportAttachment(
+        id: asInt(j['id']),
+        url: asStr(j['url']) ?? '',
+        name: asStr(j['name']),
+        mimeType: asStr(j['mime_type']),
+        size: asInt(j['size']),
+      );
+}
+
+class SupportMessage {
+  SupportMessage({
+    required this.id,
+    required this.sender,
+    required this.isMine,
+    this.message,
+    this.attachments = const [],
+    required this.createdAt,
+  });
+
+  final int id;
+
+  /// `student` | `admin`.
+  final String sender;
+  final bool isMine;
+  final String? message;
+  final List<SupportAttachment> attachments;
+  final String createdAt;
+
+  factory SupportMessage.fromJson(Map<String, dynamic> j) => SupportMessage(
+        id: asInt(j['id']),
+        sender: asStr(j['sender']) ?? 'student',
+        isMine: asBool(j['is_mine']),
+        message: asStr(j['message']),
+        attachments: asList(j['attachments'], SupportAttachment.fromJson),
+        createdAt: asStr(j['created_at']) ?? '',
+      );
+}
+
+class SupportTicket {
+  SupportTicket({
+    required this.id,
+    required this.category,
+    required this.status,
+    required this.statusLabel,
+    required this.canReply,
+    this.questionId,
+    this.subject,
+    this.lastMessage,
+    this.lastMessageAt,
+    this.hasUnreadReply = false,
+    required this.createdAt,
+    this.messages,
+  });
+
+  final int id;
+  final String category;
+
+  /// `new` | `in_progress` | `resolved` | `closed`.
+  final String status;
+  final String statusLabel;
+
+  /// False once closed: the thread is read-only and a new one is offered.
+  final bool canReply;
+  final int? questionId;
+  final String? subject;
+  final String? lastMessage;
+  final String? lastMessageAt;
+  final bool hasUnreadReply;
+  final String createdAt;
+
+  /// Only on the single-ticket endpoints.
+  final List<SupportMessage>? messages;
+
+  factory SupportTicket.fromJson(Map<String, dynamic> j) => SupportTicket(
+        id: asInt(j['id']),
+        category: asStr(j['category']) ?? SupportCategory.other,
+        status: asStr(j['status']) ?? 'new',
+        statusLabel: asStr(j['status_label']) ?? '',
+        canReply: j['can_reply'] == null ? true : asBool(j['can_reply']),
+        questionId: asIntOrNull(j['question_id']),
+        subject: asStr(j['subject']),
+        lastMessage: asStr(j['last_message']),
+        lastMessageAt: asStr(j['last_message_at']),
+        hasUnreadReply: asBool(j['has_unread_reply']),
+        createdAt: asStr(j['created_at']) ?? '',
+        messages: j['messages'] is List ? asList(j['messages'], SupportMessage.fromJson) : null,
       );
 }

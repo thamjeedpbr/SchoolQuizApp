@@ -62,6 +62,10 @@
 			<string>UIInterfaceOrientationPortrait</string>
 			<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		</array>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Choose a screenshot to send to the Hywill help desk.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Take a photo to send to the Hywill help desk.</string>
 		<key>UIRequiresFullScreen</key>
 		<true/>
 		<key>UIStatusBarStyle</key>

@@ -2,6 +2,8 @@
 // family. Which child each one is about is in its payload; the filter narrows
 // the list for a parent who wants one child's.
 
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +70,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (_) {
       if (mounted) _replace(item.id, false);
     }
+  }
+
+  /// A help desk reply opens its conversation. The thread belongs to one
+  /// student, and the token decides who is asking - so a reply about a sibling
+  /// switches to that sibling first, or the thread would simply not be found.
+  Future<void> _tap(AppNotification item) async {
+    unawaited(_markRead(item));
+
+    final ticketId = item.supportTicketId;
+    if (ticketId == null) return;
+
+    // Captured first: switching student remounts this screen, so its own
+    // context is gone by the time the thread should open.
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthStore>();
+    final owner = item.studentId;
+
+    if (owner != null && owner != auth.student?.id) {
+      try {
+        final s = await context.read<AuthService>().switchStudent(owner);
+        messenger.showSnackBar(SnackBar(content: Text('Now answering as ${s.name}')));
+      } catch (_) {
+        messenger.showSnackBar(const SnackBar(content: Text('We could not switch student. Try again.')));
+        return;
+      }
+    }
+
+    router.push('/app/help/$ticketId');
   }
 
   Future<void> _markAllRead() async {
@@ -153,7 +184,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 children: [
                   for (final (i, item) in _items.indexed) ...[
                     if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
-                    _NotificationRow(item: item, when: _when(item.createdAt), onTap: () => _markRead(item)),
+                    _NotificationRow(item: item, when: _when(item.createdAt), onTap: () => _tap(item)),
                   ],
                 ],
               ),

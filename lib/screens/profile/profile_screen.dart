@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/support/support_widgets.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/profile/profile_child_hero.dart';
 import '../../widgets/profile/profile_link_tile.dart';
@@ -241,6 +242,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         // The account, last: a parent looks for it once.
         _heading('Account'),
+        // Not a plan feature: a lapsed family can still report a wrong question.
+        const HelpDeskTile(),
+        const SizedBox(height: 12),
         const ProfileLinkTile(
           to: '/app/subscription',
           emoji: '💳',

@@ -19,6 +19,9 @@ import 'screens/quizzes/quiz_type_screen.dart';
 import 'screens/quizzes/quizzes_screen.dart';
 import 'screens/rewards/rewards_screen.dart';
 import 'screens/subscription/subscription_screen.dart';
+import 'screens/support/support_list_screen.dart';
+import 'screens/support/support_new_screen.dart';
+import 'screens/support/support_thread_screen.dart';
 import 'services/features.dart';
 import 'state/auth_store.dart';
 import 'widgets/app/app_shell.dart';
@@ -116,6 +119,25 @@ GoRouter buildRouter(AuthStore auth) {
         ),
       ),
 
+      // The help desk's writing screens are outside the shell too: a chat
+      // needs its composer at the bottom, where the tab bar would be.
+      GoRoute(
+        path: '/app/help/new',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (c, s) => MaterialPage(
+          key: s.pageKey,
+          child: StudentScoped(child: SupportNewScreen(query: s.uri.queryParameters)),
+        ),
+      ),
+      GoRoute(
+        path: '/app/help/:id',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (c, s) => MaterialPage(
+          key: s.pageKey,
+          child: StudentScoped(child: SupportThreadScreen(id: int.tryParse(s.pathParameters['id'] ?? '') ?? 0)),
+        ),
+      ),
+
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
@@ -147,6 +169,7 @@ GoRouter buildRouter(AuthStore auth) {
             pageBuilder: (c, s) => page(s, SubscriptionScreen(unlock: s.uri.queryParameters['unlock'])),
           ),
           GoRoute(path: '/app/practice', pageBuilder: (c, s) => page(s, const PracticeScreen())),
+          GoRoute(path: '/app/help', pageBuilder: (c, s) => page(s, const SupportListScreen())),
         ],
       ),
     ],
@@ -167,4 +190,15 @@ void openPath(BuildContext context, String to) {
   } else {
     context.push(to);
   }
+}
+
+/// [openPath], but resolves when the pushed page is closed - for a list that
+/// should reload once the child comes back to it.
+Future<void> openPathAwait(BuildContext context, String to) async {
+  final uri = Uri.parse(to);
+  if (_tabs.contains(uri.path)) {
+    context.go(to);
+    return;
+  }
+  await context.push<void>(to);
 }

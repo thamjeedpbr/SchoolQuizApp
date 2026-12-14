@@ -12,15 +12,28 @@ import '../ui/ui.dart';
 class ProfileLinkTile extends StatelessWidget {
   const ProfileLinkTile({
     super.key,
-    required this.to,
+    required String this.to,
     this.icon,
     required this.emoji,
     required this.title,
     required this.description,
     this.badge,
-  });
+  }) : onTap = null;
 
-  final String to;
+  /// The same tile, doing [onTap] instead of opening a path - for a caller
+  /// that needs to know when the page it opens is closed.
+  const ProfileLinkTile.action({
+    super.key,
+    required VoidCallback this.onTap,
+    this.icon,
+    required this.emoji,
+    required this.title,
+    required this.description,
+    this.badge,
+  }) : to = null;
+
+  final String? to;
+  final VoidCallback? onTap;
 
   /// Basename in `assets/icons/`. Omit for a tile with no artwork yet.
   final String? icon;
@@ -38,7 +51,7 @@ class ProfileLinkTile extends StatelessWidget {
       label: '$title. $description',
       excludeSemantics: true,
       child: UiCard(
-        onTap: () => openPath(context, to),
+        onTap: onTap ?? () => openPath(context, to!),
         child: Row(
           children: [
             icon != null ? UiIcon(icon!, size: 44, fallback: Emoji(emoji, size: 30)) : Emoji(emoji, size: 30),

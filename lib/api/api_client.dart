@@ -55,6 +55,15 @@ class Paginated<T> {
 
 typedef Query = Map<String, Object?>;
 
+/// One file for [ApiClient.multipart].
+class UploadFile {
+  const UploadFile({required this.field, required this.bytes, required this.filename});
+
+  final String field;
+  final List<int> bytes;
+  final String filename;
+}
+
 /// The single door to the backend - the Flutter twin of the web app's `useApi()`.
 ///
 /// Nothing calls `http` directly. Everything goes through here, so the envelope
@@ -85,6 +94,18 @@ class ApiClient {
   Future<dynamic> patch(String path, {Object? body}) => _request('PATCH', path, body: body);
 
   Future<dynamic> del(String path, {Object? body}) => _request('DELETE', path, body: body);
+
+  /// A `multipart/form-data` POST, for requests that carry files (help desk
+  /// screenshots). Fields are sent as strings; [files] go under their own
+  /// field names, e.g. `attachments[]`.
+  Future<dynamic> multipart(
+    String path, {
+    Map<String, String> fields = const {},
+    List<UploadFile> files = const [],
+  }) async {
+    final envelope = await _send('POST', path, fields: fields, files: files);
+    return envelope['data'];
+  }
 
   /// Same as [get], but keeps the pagination meta alongside the rows.
   Future<Paginated<T>> list<T>(
@@ -124,6 +145,8 @@ class ApiClient {
     Query? query,
     Object? body,
     bool anonymous = false,
+    Map<String, String>? fields,
+    List<UploadFile>? files,
   }) async {
     final uri = _uri(path, query);
 
@@ -138,13 +161,25 @@ class ApiClient {
     http.Response response;
 
     try {
-      final request = http.Request(method, uri)..headers.addAll(headers);
-      if (body != null) {
-        request.headers['Content-Type'] = 'application/json';
-        request.body = jsonEncode(body);
+      final http.BaseRequest request;
+      if (fields != null || files != null) {
+        final form = http.MultipartRequest(method, uri)..headers.addAll(headers);
+        form.fields.addAll(fields ?? const {});
+        for (final f in files ?? const <UploadFile>[]) {
+          form.files.add(http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.filename));
+        }
+        request = form;
+      } else {
+        final plain = http.Request(method, uri)..headers.addAll(headers);
+        if (body != null) {
+          plain.headers['Content-Type'] = 'application/json';
+          plain.body = jsonEncode(body);
+        }
+        request = plain;
       }
 
-      final streamed = await _http.send(request).timeout(_timeout);
+      // Uploads get longer: a few phone screenshots on a slow connection.
+      final streamed = await _http.send(request).timeout(files == null ? _timeout : _timeout * 4);
       response = await http.Response.fromStream(streamed);
     } on SocketException {
       throw _network(0);
