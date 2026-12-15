@@ -1,11 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../router.dart';
 import '../../services/features.dart';
+import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/journey/journey_level_sheet.dart';
@@ -34,6 +36,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
   bool _failed = false;
   FixItCounts? _fixIt;
   bool _scrolled = false;
+
+  /// The last stage this child was seen on, on this device. Only the map's walk
+  /// reads it: lose it and the map simply opens where the child is.
+  late final SharedPreferences _prefs = context.read<SharedPreferences>();
+  late final String _stageKey = lastStageKey(context.read<AuthStore>().student?.id);
+  late final int? _walkFrom = _prefs.getInt(_stageKey);
 
   @override
   void initState() {
@@ -97,7 +105,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       _scrolled = true;
 
       final screen = MediaQuery.sizeOf(context).height;
-      final y = box.localToGlobal(Offset(0, JourneyMap.currentY(journey.levels))).dy;
+      final y = box.localToGlobal(Offset(0, JourneyMap.yOf(JourneyMap.startIndex(journey.levels, _walkFrom)))).dy;
       if (y - 32 >= 0 && y + 32 <= screen) return;
 
       final target = (_scroll.offset + y - screen / 2).clamp(0.0, _scroll.position.maxScrollExtent);
@@ -107,6 +115,19 @@ class _JourneyScreenState extends State<JourneyScreen> {
         _scroll.animateTo(target, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
       }
     });
+  }
+
+  /// Keep the milestone the child is walking to in the middle of the screen.
+  void _follow(double y) {
+    final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !_scroll.hasClients) return;
+    final top = box.localToGlobal(Offset(0, y)).dy;
+    final target = _scroll.offset + top - MediaQuery.sizeOf(context).height / 2;
+    _scroll.animateTo(
+      target.clamp(0.0, _scroll.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeInOut,
+    );
   }
 
   @override
@@ -147,6 +168,10 @@ class _JourneyScreenState extends State<JourneyScreen> {
                     child: JourneyMap(
                       key: _mapKey,
                       levels: journey.levels,
+                      student: context.watch<AuthStore>().student,
+                      walkFrom: _walkFrom,
+                      onStep: _follow,
+                      onArrived: (level) => _prefs.setInt(_stageKey, level),
                       onSelect: (level) => showJourneyLevelSheet(context, level, journey.level),
                     ),
                   ),

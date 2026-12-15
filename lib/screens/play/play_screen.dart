@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../config.dart';
@@ -21,6 +22,7 @@ import '../../router.dart';
 import '../../services/features.dart';
 import '../../services/play_modes.dart';
 import '../../services/sound.dart';
+import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/quiz/quiz.dart';
 import '../../widgets/shared.dart';
@@ -378,6 +380,7 @@ class _PlayViewState extends State<_PlayView> {
         _levelReached = result.level;
         _setLevel = result.level;
         _levelUpPending = true;
+        _rememberStage(result.level);
       }
     });
 
@@ -403,6 +406,14 @@ class _PlayViewState extends State<_PlayView> {
     if (!mounted) return;
     _startSet();
     _scrollToTop();
+  }
+
+  /// So the journey map has somewhere to walk them on from, even when they
+  /// level up before ever opening it.
+  void _rememberStage(LevelRef? level) {
+    final prefs = context.read<SharedPreferences>();
+    final key = lastStageKey(context.read<AuthStore>().student?.id);
+    if (level != null && level.number > 1 && prefs.getInt(key) == null) prefs.setInt(key, level.number - 1);
   }
 
   void _clearSet() {

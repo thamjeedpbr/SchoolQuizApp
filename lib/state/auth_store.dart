@@ -12,6 +12,9 @@ const _tokenKey = 'sq.token';
 const _studentKey = 'sq.student';
 const _accountKey = 'sq.account';
 
+/// Where the journey map remembers the last stage it showed a child on.
+String lastStageKey(int? studentId) => 'sq.stage.${studentId ?? 0}';
+
 /// The signed-in account, and which child the app is currently acting as.
 ///
 /// The rule from the backend: **the token carries the student**. Switching

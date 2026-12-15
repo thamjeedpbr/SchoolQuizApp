@@ -4,9 +4,12 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../services/sound.dart';
 import '../../theme/tokens.dart';
+import '../ui/ui.dart';
 import 'journey_art.dart';
 import 'journey_node.dart';
 import 'journey_scenery.dart';
@@ -26,10 +29,41 @@ import 'journey_scenery.dart';
 /// quarter-turn phase keeps every node off dead centre, so its tag always has
 /// the wider half of the column to hang in.
 class JourneyMap extends StatefulWidget {
-  const JourneyMap({super.key, required this.levels, required this.onSelect});
+  const JourneyMap({
+    super.key,
+    required this.levels,
+    required this.onSelect,
+    this.student,
+    this.walkFrom,
+    this.onStep,
+    this.onArrived,
+  });
 
   final List<JourneyLevel> levels;
   final ValueChanged<JourneyLevel> onSelect;
+
+  /// Whose avatar stands on the road.
+  final Student? student;
+
+  /// The level they were last seen on. Behind the current one, they walk it.
+  final int? walkFrom;
+
+  /// The walk is setting off for the milestone at this y, from the map's top.
+  final ValueChanged<double>? onStep;
+
+  /// Standing on the current level, whether or not there was a walk.
+  final ValueChanged<int>? onArrived;
+
+  /// A long absence should not be a long film: only the last few steps play.
+  static const int maxSteps = 4;
+
+  /// Where the pin starts: the last stage seen, or simply the current one.
+  static int startIndex(List<JourneyLevel> levels, int? walkFrom) {
+    final current = currentIndex(levels);
+    final from = levels.indexWhere((l) => l.number == walkFrom);
+    if (from == -1 || from >= current) return current;
+    return math.max(from, current - maxSteps);
+  }
 
   /// Viewbox units across. Node x positions are a fraction of this.
   static const double w = 320;
@@ -51,17 +85,121 @@ class JourneyMap extends StatefulWidget {
     return found == -1 ? 0 : found;
   }
 
-  /// The y of the current milestone's centre, from the top of the map.
-  static double currentY(List<JourneyLevel> levels) => padTop + currentIndex(levels) * row;
+  /// The y of a milestone's centre, from the top of the map.
+  static double yOf(int index) => padTop + index * row;
 
   @override
   State<JourneyMap> createState() => _JourneyMapState();
 }
 
-class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateMixin {
+class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
   /// One clock for every animation on the map, in seconds.
   final _time = ValueNotifier<double>(0);
   late final Ticker _ticker = createTicker((elapsed) => _time.value = elapsed.inMicroseconds / 1e6);
+
+  /// Where the child is on the road right now, in levels: 2 is standing on the
+  /// third milestone, 2.4 is on the way to the fourth. The gold, the discs and
+  /// the pin are all drawn from it, so they tell one story during the walk.
+  late final _position = ValueNotifier<double>(
+    JourneyMap.startIndex(widget.levels, widget.walkFrom).toDouble(),
+  );
+  late final _step = AnimationController(vsync: this);
+
+  /// The whole-number part of [_position], and whether the pin is between two.
+  late int _standing = _position.value.floor();
+  bool _moving = false;
+  bool _walking = false;
+
+  /// The milestone just reached, for its spring and its sparks.
+  int? _opened;
+
+  int get _current => JourneyMap.currentIndex(widget.levels);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _walk());
+  }
+
+  @override
+  void didUpdateWidget(JourneyMap old) {
+    super.didUpdateWidget(old);
+    if (old.levels == widget.levels || _walking) return;
+    if (_current < _standing || _standing >= widget.levels.length) {
+      _position.value = _current.toDouble();
+      _standing = _current;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _walk());
+    }
+  }
+
+  /// Hop along the road to the next milestone, let it spring open, and on to
+  /// the next until the child is standing where the server says they are.
+  Future<void> _walk() async {
+    if (!mounted || _walking || widget.levels.isEmpty) return;
+
+    if (_standing < _current) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        setState(() => _standing = _current);
+        _position.value = _current.toDouble();
+      } else {
+        _walking = true;
+        final quick = _current - _standing > 2;
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+
+        while (mounted && _standing < _current) {
+          final from = _standing;
+          widget.onStep?.call(JourneyMap.yOf(from + 1));
+          setState(() => _moving = true);
+
+          void move() => _position.value = from + Curves.easeInOut.transform(_step.value);
+          _step
+            ..duration = Duration(milliseconds: quick ? 1000 : 1600)
+            ..addListener(move);
+          try {
+            await _step.forward(from: 0).orCancel;
+          } on TickerCanceled {
+            return; // Left the screen mid-walk.
+          }
+          _step.removeListener(move);
+          if (!mounted) return;
+
+          setState(() {
+            _position.value = from + 1;
+            _standing = from + 1;
+            _moving = false;
+            _opened = from + 1;
+          });
+          if (_standing < _current) await Future<void>.delayed(const Duration(milliseconds: 450));
+        }
+        _walking = false;
+        if (!mounted) return;
+        context.read<Sound>().levelUp();
+      }
+    }
+
+    widget.onArrived?.call(widget.levels[_current].number);
+  }
+
+  /// A level as it looks from where the pin is.
+  JourneyLevel _shown(int i) {
+    final level = widget.levels[i];
+    if (!_moving && _standing >= _current) return level;
+    final state = i < _standing || (i == _standing && _moving)
+        ? 'done'
+        : i == _standing
+            ? 'current'
+            : 'locked';
+    if (state == level.state) return level;
+    return JourneyLevel(
+      number: level.number,
+      title: level.title,
+      xpRequired: level.xpRequired,
+      state: state,
+      xpToUnlock: level.xpToUnlock,
+      reward: level.reward,
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -79,6 +217,8 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
   @override
   void dispose() {
     _ticker.dispose();
+    _step.dispose();
+    _position.dispose();
     _time.dispose();
     super.dispose();
   }
@@ -100,7 +240,8 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
             JourneyMap.padTop + i * JourneyMap.row,
           ),
       ];
-      final current = JourneyMap.currentIndex(levels);
+      final student = widget.student;
+      final opened = _opened;
 
       return DecoratedBox(
         decoration: BoxDecoration(
@@ -132,7 +273,7 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
                   child: IgnorePointer(
                     child: RepaintBoundary(
                       child: CustomPaint(
-                        painter: _RoadPainter(points: points, current: current, sx: sx),
+                        painter: _RoadPainter(points: points, position: _position, sx: sx),
                       ),
                     ),
                   ),
@@ -142,16 +283,48 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
-                      painter: _MotePainter(motes: _motes(points, current, sx), time: _time),
+                      painter: _MotePainter(motes: _motes(points, _standing, sx), time: _time),
                     ),
                   ),
                 ),
 
-                if (points.isNotEmpty) _start(points.first.dx * sx),
+                if (points.isNotEmpty) _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx),
 
                 for (final sign in _signs(points)) _sign(sign, width),
 
-                for (var i = 0; i < points.length; i++) _node(levels[i], points[i], sx, i == points.length - 1),
+                for (var i = 0; i < points.length; i++) _node(i, points[i], sx, i == points.length - 1),
+
+                // The burst as a stage opens.
+                if (opened != null && opened < points.length)
+                  Positioned(
+                    left: points[opened].dx * sx,
+                    top: points[opened].dy,
+                    child: _OpenSparks(key: ValueKey(opened)),
+                  ),
+
+                // The child, on the road.
+                if (student != null && points.isNotEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _position,
+                        child: JourneyPin(student: student),
+                        builder: (_, position, child) {
+                          final at = _pinAt(points, position, sx);
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: at.dx - JourneyPin.width / 2,
+                                top: at.dy - JourneyPin.height,
+                                child: child!,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
 
                 if (points.isNotEmpty) _castle(points.last.dx * sx, height),
               ],
@@ -162,7 +335,18 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
     });
   }
 
-  Widget _node(JourneyLevel level, Offset point, double sx, bool isFinal) {
+  /// The pin's tip: on the disc's upper half, or mid-hop along the road.
+  Offset _pinAt(List<Offset> points, double position, double sx) {
+    final i = position.floor().clamp(0, points.length - 1);
+    final t = position - i;
+    final at = t > 0 && i + 1 < points.length ? _roadHead(points[i], points[i + 1], t).last : points[i];
+    // Three little hops a stage, on the ground at both ends.
+    final hop = math.sin(t * math.pi * 3).abs();
+    return Offset(at.dx * sx, at.dy - 22 - hop * 26);
+  }
+
+  Widget _node(int i, Offset point, double sx, bool isFinal) {
+    final level = _shown(i);
     // The tag hangs on the INSIDE - towards the middle, where there is room.
     final tagOnLeft = point.dx > JourneyMap.centre;
     final x = point.dx * sx;
@@ -175,7 +359,9 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
         tagOnLeft: tagOnLeft,
         isFinal: isFinal,
         time: _time,
-        onOpen: () => widget.onSelect(level),
+        occupied: widget.student != null && i == _standing && !_moving,
+        justOpened: i == _opened,
+        onOpen: () => widget.onSelect(widget.levels[i]),
       ),
     );
   }
@@ -229,6 +415,8 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
     final out = <({String text, double top, bool left})>[];
     for (final sign in [('You can do it! 💪', (n * 0.34).floor()), ('Keep going! ✨', (n * 0.72).floor())]) {
       if (sign.$2 + 1 >= points.length) continue;
+      // Where the pin stands just below a sign, the pin needs the space.
+      if (sign.$2 + 1 == _standing + (_moving ? 1 : 0)) continue;
       final from = points[sign.$2];
       final to = points[sign.$2 + 1];
 
@@ -355,6 +543,102 @@ class _JourneyMapState extends State<JourneyMap> with SingleTickerProviderStateM
   }
 }
 
+/// The first [t] of the road between two milestones, as a cubic of its own
+/// (de Casteljau): its two control points and where it ends.
+List<Offset> _roadHead(Offset a, Offset d, double t) {
+  final b = Offset(a.dx, a.dy + JourneyMap.row / 2);
+  final c = Offset(d.dx, d.dy - JourneyMap.row / 2);
+  final ab = Offset.lerp(a, b, t)!;
+  final bc = Offset.lerp(b, c, t)!;
+  final cd = Offset.lerp(c, d, t)!;
+  final abc = Offset.lerp(ab, bc, t)!;
+  return [ab, abc, Offset.lerp(abc, Offset.lerp(bc, cd, t), t)!];
+}
+
+/// The child on the road: their own avatar in a map pin, tip at the bottom.
+class JourneyPin extends StatelessWidget {
+  const JourneyPin({super.key, required this.student});
+  final Student student;
+
+  static const double width = 44;
+  static const double height = 50;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Positioned(
+              bottom: 2,
+              child: Transform.rotate(
+                angle: math.pi / 4,
+                child: Container(width: 12, height: 12, color: AppColors.accent400),
+              ),
+            ),
+            Container(
+              width: width,
+              height: width,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.white,
+                border: Border.all(color: AppColors.accent400, width: 2),
+                boxShadow: AppShadows.lift,
+              ),
+              child: UiAvatar(
+                name: student.name,
+                src: student.avatar,
+                gender: student.gender,
+                size: UiAvatarSize.sm,
+                ring: false,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Twelve sparks thrown out from the point this is placed on, once.
+class _OpenSparks extends StatelessWidget {
+  const _OpenSparks({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeOut,
+        builder: (_, t, _) => CustomPaint(painter: _SparkPainter(t)),
+      ),
+    );
+  }
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final paint = Paint()..color = AppColors.accent300.withValues(alpha: 1 - t);
+    for (var i = 0; i < 12; i++) {
+      canvas.drawCircle(Offset.fromDirection(i / 12 * 2 * math.pi, 74 * t), 5 * (1 - t), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter old) => old.t != t;
+}
+
 class _Mote {
   const _Mote({required this.x, required this.y, required this.delay});
   final double x;
@@ -390,9 +674,9 @@ class _MotePainter extends CustomPainter {
 /// Five strokes make a road rather than a line, widest first: the shadow it
 /// casts, a kerb, the surface, the walked stretch in gold, and centre dots.
 class _RoadPainter extends CustomPainter {
-  _RoadPainter({required this.points, required this.current, required this.sx});
+  _RoadPainter({required this.points, required this.position, required this.sx}) : super(repaint: position);
   final List<Offset> points;
-  final int current;
+  final ValueListenable<double> position;
   final double sx;
 
   Path? _road(int from, int to) {
@@ -411,6 +695,18 @@ class _RoadPainter extends CustomPainter {
       );
     }
     return path;
+  }
+
+  /// Up to the pin, part of a stretch included.
+  Path? _walked() {
+    final i = position.value.floor().clamp(0, points.length - 1);
+    final t = position.value - i;
+    final path = _road(0, i);
+    if (t <= 0 || i + 1 >= points.length) return path;
+
+    final [b, c, d] = _roadHead(points[i], points[i + 1], t);
+    return (path ?? (Path()..moveTo(points[i].dx * sx, points[i].dy)))
+      ..cubicTo(b.dx * sx, b.dy, c.dx * sx, c.dy, d.dx * sx, d.dy);
   }
 
   Paint _stroke(Color color, double width) => Paint()
@@ -433,7 +729,7 @@ class _RoadPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final whole = _road(0, points.length - 1);
     if (whole == null) return;
-    final walked = _road(0, current);
+    final walked = _walked();
 
     canvas
       ..drawPath(whole.shift(Offset(-2 * sx, 3)), _stroke(AppColors.brand900.withValues(alpha: 0.22), 30))
@@ -452,5 +748,5 @@ class _RoadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RoadPainter old) => old.points != points || old.current != current || old.sx != sx;
+  bool shouldRepaint(_RoadPainter old) => old.points != points || old.sx != sx;
 }
