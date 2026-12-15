@@ -923,7 +923,7 @@ class _PlayViewState extends State<_PlayView> {
         child: UiEmptyState(
           emoji: '⏱️',
           title: 'No more questions for these choices',
-          description: 'You have done all of these for now. Try another subject or another kind of question.',
+          description: 'You have done all of these for now. The ones you got wrong come back when they are due.',
           child: _buttons([
             UiButton(
               label: 'Choose again',
@@ -945,18 +945,17 @@ class _PlayViewState extends State<_PlayView> {
           title: type != null ? 'No ${type.title.toLowerCase()} left just now' : 'You have answered everything available',
           description: type != null
               ? 'You have done all of these for your class. The ones you got wrong come back when they are due — try another quiz type in the meantime.'
-              : 'Every question for your class in this subject is done. The ones you got wrong will come back when they are due — try another subject in the meantime.',
+              : 'You have done every question here for now. The ones you got wrong come back when they are due.',
           child: _buttons([
+            if (type != null)
+              UiButton(
+                label: 'Try any question type',
+                onPressed: () => _replay(_subjectId != null ? '/app/play?subject_id=$_subjectId' : '/app/play'),
+              ),
             UiButton(
-              label: type != null ? 'Try any question type' : 'Back to dashboard',
-              onPressed: type != null
-                  ? () => _replay(_subjectId != null ? '/app/play?subject_id=$_subjectId' : '/app/play')
-                  : _home,
-            ),
-            UiButton(
-              label: 'Pick another subject',
-              variant: UiButtonVariant.secondary,
-              onPressed: () => context.go('/app/practice'),
+              label: 'Back to home',
+              variant: type != null ? UiButtonVariant.secondary : UiButtonVariant.primary,
+              onPressed: _home,
             ),
           ]),
         ),
