@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
-import '../../router.dart';
-import '../../services/features.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
 
-/// One subject's standing: difficulty band, mastery and accuracy - the port of
-/// ProgressSubjectRow.vue.
+/// One subject's report: how much of it was right, the marks, and the score -
+/// the port of ProgressSubjectRow.vue.
 ///
-/// The band matters more than it looks: it is what the feed uses to decide how
-/// hard the next question is, so showing it explains why the questions changed.
+/// The percentage leads and the bar draws that same percentage, so the two can
+/// never seem to disagree.
 class ProgressSubjectRow extends StatelessWidget {
   const ProgressSubjectRow({super.key, required this.row, this.last = false});
   final SubjectProgress row;
@@ -20,84 +17,69 @@ class ProgressSubjectRow extends StatelessWidget {
   /// The last row has no rule under it (`last:border-0`).
   final bool last;
 
-  static const _bandTone = {'easy': UiTone.correct, 'medium': UiTone.accent, 'hard': UiTone.wrong};
-
   @override
   Widget build(BuildContext context) {
-    final features = context.watch<Features>();
-    final open = features.has(Feature.subjectPractice);
-    final band = row.currentDifficulty;
-    final bandLabel = band.isEmpty ? band : '${band[0].toUpperCase()}${band.substring(1)}';
-
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
         border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SubjectMark(subject: row.subject, size: 40, radius: 12),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        row.subject.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink800),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    UiChip(bandLabel, tone: _bandTone[band] ?? UiTone.neutral),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Semantics(
-                  label: '${row.subject.name} mastery',
-                  child: UiProgressBar(value: row.mastery, small: true),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${row.correct} right out of ${row.answered} · ${row.accuracy.round()}% accurate',
-                  style: AppText.body(size: 12, color: AppColors.ink500),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Semantics(
-            button: true,
-            label: open ? 'Practise ${row.subject.name}' : 'Unlock ${row.subject.name} practice',
-            child: ExcludeSemantics(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => openPath(
-                  context,
-                  features.linkFor(Feature.subjectPractice, '/app/play?subject_id=${row.subject.id}'),
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!open) ...[const UiLockBadge(small: true), const SizedBox(width: 6)],
-                      Text(
-                        open ? 'Practise' : 'Unlock',
-                        style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
-                      ),
-                    ],
-                  ),
+          Row(
+            children: [
+              SubjectMark(subject: row.subject, size: 40, radius: 12),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  row.subject.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink800),
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${row.accuracy.round()}%', style: AppText.display(size: 20, color: AppColors.brand700)),
+                  Text(
+                    'correct',
+                    style: AppText.body(size: 10.4, weight: FontWeight.w600, color: AppColors.ink500, height: 1),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          UiProgressBar(value: row.accuracy),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _box('Marks', '${fmtNum(row.correct)} / ${fmtNum(row.answered)}', AppColors.brand50)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _box('Score', '${fmtNum(row.points)} points', AppColors.accent300.withValues(alpha: 0.25)),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+
+  Widget _box(String label, String value, Color color) => Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          children: [
+            Text(label, style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.ink500)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: AppText.display(size: 16, color: AppColors.ink900)),
+            ),
+          ],
+        ),
+      );
 }

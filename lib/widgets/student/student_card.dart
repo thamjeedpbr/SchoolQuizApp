@@ -88,8 +88,6 @@ class StudentCard extends StatelessWidget {
                         Flexible(child: UiStatTile(value: fmtNum(s.progress.pointsTotal), label: 'Points', muted: true)),
                         const SizedBox(width: 16),
                         Flexible(child: UiStatTile(value: '${s.progress.level}', label: 'Level', muted: true)),
-                        const SizedBox(width: 16),
-                        Flexible(child: UiStatTile(value: '${s.progress.streakCurrent}', label: 'Streak', muted: true)),
                       ],
                     ),
                   ),

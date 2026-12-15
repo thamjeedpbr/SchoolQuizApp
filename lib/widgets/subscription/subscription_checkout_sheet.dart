@@ -41,7 +41,9 @@ class _CheckoutBody extends StatefulWidget {
 
 class _CheckoutBodyState extends State<_CheckoutBody> {
   /// Pre-filled to cover the children they already have - a default, not a floor.
-  late int _extra = (widget.children - widget.plan.includedStudents).clamp(0, 20);
+  /// Nothing to add when extra students are not sold.
+  late int _extra =
+      widget.plan.extraStudentsAvailable ? (widget.children - widget.plan.includedStudents).clamp(0, 20) : 0;
 
   void _step(int by) => setState(() => _extra = (_extra + by).clamp(0, 20));
 
@@ -88,43 +90,45 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // A stepper, not a number field: no keyboard for adding one child.
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.brand50, borderRadius: AppRadii.cardBorder),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Extra students', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
-                        Text(
-                          '${plan.includedStudents} included · ${price.extraStudentDisplay} each per cycle',
-                          style: AppText.body(size: 12, color: AppColors.ink500),
-                        ),
-                      ],
+        if (plan.extraStudentsAvailable) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: AppColors.brand50, borderRadius: AppRadii.cardBorder),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Extra students', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
+                          Text(
+                            '${plan.includedStudents} included · ${price.extraStudentDisplay} each per cycle',
+                            style: AppText.body(size: 12, color: AppColors.ink500),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  stepButton('−', 'One fewer extra student', _extra == 0 ? null : () => _step(-1)),
-                  SizedBox(
-                    width: 32,
-                    child: Text('$_extra', textAlign: TextAlign.center, style: AppText.display(size: 18, color: AppColors.ink900)),
-                  ),
-                  stepButton('+', 'One more extra student', _extra == 20 ? null : () => _step(1)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Covers $covered ${covered == 1 ? 'student' : 'students'}',
-                style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
-              ),
-            ],
+                    stepButton('−', 'One fewer extra student', _extra == 0 ? null : () => _step(-1)),
+                    SizedBox(
+                      width: 32,
+                      child: Text('$_extra', textAlign: TextAlign.center, style: AppText.display(size: 18, color: AppColors.ink900)),
+                    ),
+                    stepButton('+', 'One more extra student', _extra == 20 ? null : () => _step(1)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Covers $covered ${covered == 1 ? 'student' : 'students'}',
+                  style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
         // Itemised, so the total is never a number from nowhere.
         row(Text('${plan.name} · ${price.periodLabel}', style: label), Text(price.amountDisplay, style: value)),
         if (_extra > 0) ...[

@@ -85,7 +85,7 @@ class SubscriptionPlanCard extends StatelessWidget {
             const SizedBox(height: 6),
             line('👧', '${plan.includedStudents} ${plan.includedStudents == 1 ? 'student' : 'students'} included'),
             if (plan.includesPremium) line('⭐', 'Premium questions'),
-            line('➕', 'Add more students any time'),
+            if (plan.extraStudentsAvailable) line('➕', 'Add more students any time'),
             if (adds.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
@@ -117,7 +117,7 @@ class SubscriptionPlanCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (plan.prices.isNotEmpty)
+            if (plan.extraStudentsAvailable && plan.prices.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(

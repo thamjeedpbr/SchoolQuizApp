@@ -1,6 +1,6 @@
 // `components/profile/ProfileChildHero.vue` - who the app is answering as, at
 // the top of the profile: the child's face, name, the three facts that decide
-// what they are asked, and the three numbers they are playing for. Flat
+// what they are asked, and the numbers they are playing for. Flat
 // brand-600, the same treatment as AppHeroHeader.
 
 import 'package:material_ui/material_ui.dart';
@@ -110,8 +110,6 @@ class ProfileChildHero extends StatelessWidget {
                     child: Row(
                       children: [
                         Expanded(child: stat('Points', fmtNum(s.progress.pointsTotal))),
-                        VerticalDivider(width: 1, thickness: 1, color: white.withValues(alpha: 0.2)),
-                        Expanded(child: stat('Day streak', '${s.progress.streakCurrent}')),
                         VerticalDivider(width: 1, thickness: 1, color: white.withValues(alpha: 0.2)),
                         Expanded(child: stat('Level', '${s.progress.level}')),
                       ],

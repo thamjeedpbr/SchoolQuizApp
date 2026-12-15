@@ -24,6 +24,7 @@ import '../../services/sound.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/quiz/quiz.dart';
 import '../../widgets/shared.dart';
+import '../../widgets/ui/countdown.dart';
 import '../../widgets/ui/ui.dart';
 import 'play_source.dart';
 import 'play_timers.dart';
@@ -146,12 +147,21 @@ class _PlayViewState extends State<_PlayView> {
   LevelRef? _levelReached;
   bool _levelUpPending = false;
 
+  /// The badge-unlock moment: held for the end of the set like the level-up,
+  /// and played after it when a set earned both.
+  bool _badgeUnlockOpen = false;
+  List<EarnedBadge> _badgesToUnlock = [];
+  List<EarnedBadge> _badgesPending = [];
+
+  bool get _celebrating => _levelUpOpen || _badgeUnlockOpen;
+
   /// What this set has earned, shown together once it ends.
   List<bool> _setMarks = [];
   List<EarnedBadge> _setBadges = [];
   LevelRef? _setLevel;
 
   Timer? _reveal;
+  Timer? _nextDay;
 
   /// Non-null while the summary is on screen, which also pauses the feed.
   _Checkpoint? _checkpoint;
@@ -179,7 +189,14 @@ class _PlayViewState extends State<_PlayView> {
         ? GroupFeedSource(api, group)
         : _daily
             ? DailyQuizSource(api)
-            : FeedSource(api, timed: _timed, level: _replayLevel, fixIt: _fixIt);
+            : FeedSource(
+                api,
+                timed: _timed,
+                level: _replayLevel,
+                fixIt: _fixIt,
+                examCategoryId: _positive(_q['exam_category_id']),
+                difficulty: (_q['difficulty'] ?? '').isEmpty ? null : _q['difficulty'],
+              );
 
     _feed.addListener(_onFeed);
     _start();
@@ -194,6 +211,7 @@ class _PlayViewState extends State<_PlayView> {
   @override
   void dispose() {
     _clearReveal();
+    _nextDay?.cancel();
     _feed
       ..removeListener(_onFeed)
       ..dispose();
@@ -328,7 +346,7 @@ class _PlayViewState extends State<_PlayView> {
     // the bank running dry mid-set - so a level held back for it opens now.
     if (_feed.exhausted) {
       _timer.stop();
-      setState(_openPendingLevelUp);
+      setState(_openCelebrations);
     }
 
     _scrollToTop();
@@ -343,7 +361,9 @@ class _PlayViewState extends State<_PlayView> {
       _setAnswered += 1;
       _setMarks = [..._setMarks, result.isCorrect];
       for (final badge in result.badgesEarned) {
-        if (!_setBadges.any((b) => b.id == badge.id)) _setBadges = [..._setBadges, badge];
+        if (_setBadges.any((b) => b.id == badge.id)) continue;
+        _setBadges = [..._setBadges, badge];
+        _badgesPending = [..._badgesPending, badge];
       }
 
       if (result.isCorrect) {
@@ -376,18 +396,46 @@ class _PlayViewState extends State<_PlayView> {
   Future<void> _resume() async {
     setState(() {
       _checkpoint = null;
-      _setAnswered = 0;
-      _setCorrect = 0;
-      _setPoints = 0;
-      _setMarks = [];
-      _setBadges = [];
-      _setLevel = null;
+      _clearSet();
     });
 
     await _feed.loadNext(_subjectId, _typeFilter);
     if (!mounted) return;
     _startSet();
     _scrollToTop();
+  }
+
+  void _clearSet() {
+    _setAnswered = 0;
+    _setCorrect = 0;
+    _setPoints = 0;
+    _setMarks = [];
+    _setBadges = [];
+    _setLevel = null;
+  }
+
+  /// At midnight the next five open by themselves, on a screen left open.
+  ///
+  /// Asked again, less and less often, when the server says it is not tomorrow
+  /// yet - a phone whose clock runs fast reaches zero early.
+  Future<void> _openNextDay([int attempt = 0]) async {
+    final daily = _dailyFeed;
+    if (daily == null || !mounted || !_feed.exhausted) return;
+
+    if (await daily.openNextDay()) {
+      if (!mounted) return;
+      setState(() {
+        _clearSet();
+        _sessionPoints = 0;
+      });
+      _scrollToTop();
+      return;
+    }
+    if (!mounted) return;
+
+    final seconds = attempt >= 5 ? 60 : 3 * (1 << attempt);
+    _nextDay?.cancel();
+    _nextDay = Timer(Duration(seconds: seconds), () => unawaited(_openNextDay(attempt + 1)));
   }
 
   /// A minute on the clock - only once a question is actually on screen.
@@ -420,7 +468,7 @@ class _PlayViewState extends State<_PlayView> {
         level: _setLevel,
       );
 
-      _openPendingLevelUp();
+      _openCelebrations();
     });
 
     _scrollToTop();
@@ -458,15 +506,27 @@ class _PlayViewState extends State<_PlayView> {
     });
   }
 
-  /// The set is over: play the level-up it has been holding, if any. Call
-  /// inside setState.
-  void _openPendingLevelUp() {
-    if (!_levelUpPending) return;
-    _levelUpPending = false;
-    _levelUpOpen = true;
+  /// The set is over: play what it has been holding - the level, then the
+  /// badges. Call inside setState.
+  void _openCelebrations() {
+    if (_levelUpPending) {
+      _levelUpPending = false;
+      _levelUpOpen = true;
+    } else if (_badgesPending.isNotEmpty) {
+      _badgesToUnlock = _badgesPending;
+      _badgesPending = [];
+      _badgeUnlockOpen = true;
+    }
   }
 
-  void _closeLevelUp() => setState(() => _levelUpOpen = false);
+  void _closeCelebration() => setState(() {
+        if (_levelUpOpen) {
+          _levelUpOpen = false;
+          _openCelebrations();
+        } else {
+          _badgeUnlockOpen = false;
+        }
+      });
 
   void _back() => context.canPop() ? context.pop() : context.go('/app');
 
@@ -481,9 +541,9 @@ class _PlayViewState extends State<_PlayView> {
     final key = event.logicalKey;
     final enter = key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
 
-    if (_levelUpOpen) {
+    if (_celebrating) {
       if (key == LogicalKeyboardKey.escape || enter) {
-        _closeLevelUp();
+        _closeCelebration();
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -517,9 +577,9 @@ class _PlayViewState extends State<_PlayView> {
     final sound = context.watch<Sound>();
 
     return PopScope(
-      canPop: !_levelUpOpen,
+      canPop: !_celebrating,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _levelUpOpen) _closeLevelUp();
+        if (!didPop && _celebrating) _closeCelebration();
       },
       child: Focus(
         focusNode: _keyFocus,
@@ -564,8 +624,14 @@ class _PlayViewState extends State<_PlayView> {
                   switchInCurve: Curves.ease,
                   switchOutCurve: Curves.ease,
                   child: _levelUpOpen
-                      ? QuizLevelUp(key: const ValueKey('level-up'), reached: _levelReached, onClose: _closeLevelUp)
-                      : const SizedBox.shrink(key: ValueKey('no-level-up')),
+                      ? QuizLevelUp(key: const ValueKey('level-up'), reached: _levelReached, onClose: _closeCelebration)
+                      : _badgeUnlockOpen
+                          ? QuizBadgeUnlock(
+                              key: const ValueKey('badge-unlock'),
+                              badges: _badgesToUnlock,
+                              onClose: _closeCelebration,
+                            )
+                          : const SizedBox.shrink(key: ValueKey('no-celebration')),
                 ),
               ),
             ],
@@ -783,10 +849,10 @@ class _PlayViewState extends State<_PlayView> {
               child: QuizSetRewards(level: _setLevel, badges: _setBadges),
             ),
             const SizedBox(height: 20),
-            Text(
-              'A new set of questions opens tomorrow. Come back to keep your streak going!',
-              textAlign: TextAlign.center,
-              style: AppText.body(size: AppText.sm, color: AppColors.ink500),
+            _NextQuizCountdown(
+              key: ValueKey(daily.nextQuizAt),
+              endsAt: daily.nextQuizAt,
+              onEnded: () => unawaited(_openNextDay()),
             ),
             const SizedBox(height: 24),
             _buttons([
@@ -835,6 +901,24 @@ class _PlayViewState extends State<_PlayView> {
           child: _buttons([
             UiButton(label: 'Back to my level', onPressed: () => _replay('/app/play')),
             UiButton(label: 'My journey', variant: UiButtonVariant.secondary, onPressed: () => context.go('/app/journey')),
+          ]),
+        ),
+      );
+    }
+
+    // The choices made on the setup screen have run out: offer others.
+    if (_feed.exhausted && _timed) {
+      return UiCard(
+        child: UiEmptyState(
+          emoji: '⏱️',
+          title: 'No more questions for these choices',
+          description: 'You have done all of these for now. Try another subject or another kind of question.',
+          child: _buttons([
+            UiButton(
+              label: 'Choose again',
+              onPressed: () => context.canPop() ? context.pop() : context.go('/app/timed'),
+            ),
+            UiButton(label: 'Back to home', variant: UiButtonVariant.secondary, onPressed: _home),
           ]),
         ),
       );
@@ -917,7 +1001,6 @@ class _PlayViewState extends State<_PlayView> {
                               points: result.pointsAwarded,
                               attempt: result.attempt,
                               scored: result.scored,
-                              streak: result.streakCorrect,
                             ),
                             _ReportLink(question: question),
                           ],
@@ -1051,6 +1134,45 @@ class _ReportLink extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Time until the next daily set opens, at 12 midnight.
+class _NextQuizCountdown extends StatelessWidget {
+  const _NextQuizCountdown({super.key, required this.endsAt, required this.onEnded});
+  final String endsAt;
+  final VoidCallback onEnded;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = AppText.body(size: AppText.sm, color: AppColors.ink500);
+
+    return Countdown(
+      endsAt: endsAt,
+      onEnded: onEnded,
+      builder: (context, left) {
+        if (left == Duration.zero) {
+          return Text('Getting your new quiz ready…', textAlign: TextAlign.center, style: note);
+        }
+
+        return Column(
+          children: [
+            Text('Next quiz in', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink600)),
+            const SizedBox(height: 4),
+            Semantics(
+              label: '${left.inHours} hours and ${left.inMinutes % 60} minutes',
+              excludeSemantics: true,
+              child: Text(
+                '${twoDigits(left.inHours)}:${twoDigits(left.inMinutes % 60)}:${twoDigits(left.inSeconds % 60)}',
+                style: AppText.display(size: AppText.xl3, color: AppColors.brand700),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('Five new questions at 12 midnight!', textAlign: TextAlign.center, style: note),
+          ],
+        );
+      },
     );
   }
 }

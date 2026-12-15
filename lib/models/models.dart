@@ -879,6 +879,7 @@ class SubjectProgress {
     this.wrong = 0,
     this.accuracy = 0,
     this.mastery = 0,
+    this.points = 0,
     this.streakCorrect = 0,
   });
 
@@ -891,6 +892,9 @@ class SubjectProgress {
 
   /// 0-100.
   final double mastery;
+
+  /// Points earned in this subject.
+  final int points;
   final int streakCorrect;
 
   factory SubjectProgress.fromJson(Map<String, dynamic> j) => SubjectProgress(
@@ -901,6 +905,7 @@ class SubjectProgress {
         wrong: asInt(j['wrong']),
         accuracy: asDouble(j['accuracy']),
         mastery: asDouble(j['mastery']),
+        points: asInt(j['points']),
         streakCorrect: asInt(j['streak_correct']),
       );
 }
@@ -1098,11 +1103,12 @@ class Plan {
     required this.code,
     required this.name,
     this.description,
-    this.includedStudents = 2,
+    this.includedStudents = 1,
     this.includesPremium = false,
     this.trialDays = 0,
     this.isTrial = false,
     this.isFree = false,
+    this.extraStudentsAvailable = false,
     this.features = const [],
     this.prices = const [],
   });
@@ -1116,6 +1122,9 @@ class Plan {
   final int trialDays;
   final bool isTrial;
   final bool isFree;
+
+  /// Whether a place for another student is sold. Off: one account, one student.
+  final bool extraStudentsAvailable;
   final List<String> features;
   final List<PlanPrice> prices;
 
@@ -1124,11 +1133,12 @@ class Plan {
         code: asStr(j['code']) ?? '',
         name: asStr(j['name']) ?? '',
         description: asStr(j['description']),
-        includedStudents: asInt(j['included_students'], 2),
+        includedStudents: asInt(j['included_students'], 1),
         includesPremium: asBool(j['includes_premium']),
         trialDays: asInt(j['trial_days']),
         isTrial: asBool(j['is_trial']),
         isFree: asBool(j['is_free']),
+        extraStudentsAvailable: asBool(j['extra_students_available']),
         features: asStrList(j['features']),
         prices: asList(j['prices'], PlanPrice.fromJson),
       );
@@ -1252,6 +1262,8 @@ class BadgeProgress {
     this.progress = 0,
     this.target = 0,
     this.percent = 0,
+    this.afterLevel,
+    this.locked = false,
     this.earned = false,
     this.earnedAt,
   });
@@ -1264,6 +1276,12 @@ class BadgeProgress {
   final int progress;
   final int target;
   final double percent;
+
+  /// The level to finish before this badge can be won, for the big score badges.
+  final int? afterLevel;
+
+  /// Still behind that level.
+  final bool locked;
   final bool earned;
   final String? earnedAt;
 
@@ -1276,9 +1294,63 @@ class BadgeProgress {
         progress: asInt(j['progress']),
         target: asInt(j['target']),
         percent: asDouble(j['percent']),
+        afterLevel: asIntOrNull(j['after_level']),
+        locked: asBool(j['locked']),
         earned: asBool(j['earned']),
         earnedAt: asStr(j['earned_at']),
       );
+}
+
+/// One topic of the how-to guide, from `GET tutorial`. Both languages arrive
+/// together, keyed `ml` and `en`.
+class TutorialTopic {
+  TutorialTopic({required this.key, required this.emoji, required this.title, required this.steps});
+  final String key;
+  final String emoji;
+  final Map<String, String> title;
+  final Map<String, List<String>> steps;
+
+  factory TutorialTopic.fromJson(Map<String, dynamic> j) {
+    final title = asMap(j['title']) ?? const {};
+    final steps = asMap(j['steps']) ?? const {};
+    return TutorialTopic(
+      key: asStr(j['key']) ?? '',
+      emoji: asStr(j['emoji']) ?? '💡',
+      title: {for (final l in const ['ml', 'en']) l: asStr(title[l]) ?? ''},
+      steps: {for (final l in const ['ml', 'en']) l: asStrList(steps[l])},
+    );
+  }
+}
+
+/// What Timed Quiz can be narrowed to, from `GET feed/timed-options`.
+class TimedOptions {
+  TimedOptions({
+    this.subjects = const [],
+    this.examCategories = const [],
+    this.types = const [],
+    this.difficulties = const [],
+  });
+
+  final List<Subject> subjects;
+  final List<ExamCategory> examCategories;
+  final List<TimedChoice> types;
+  final List<TimedChoice> difficulties;
+
+  factory TimedOptions.fromJson(Map<String, dynamic> j) => TimedOptions(
+        subjects: asList(j['subjects'], Subject.fromJson),
+        examCategories: asList(j['exam_categories'], ExamCategory.fromJson),
+        types: asList(j['types'], TimedChoice.fromJson),
+        difficulties: asList(j['difficulties'], TimedChoice.fromJson),
+      );
+}
+
+class TimedChoice {
+  TimedChoice({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  factory TimedChoice.fromJson(Map<String, dynamic> j) =>
+      TimedChoice(value: asStr(j['value']) ?? '', label: asStr(j['label']) ?? '');
 }
 
 /// `overall` | `grade` | `school` | `sub_district` | `district` | `state`

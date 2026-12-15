@@ -16,6 +16,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/school/school_picker.dart';
 import '../../widgets/student/child_details.dart';
+import '../../widgets/ui/english_input.dart';
 import '../../widgets/ui/ui.dart';
 import 'auth_layout.dart';
 
@@ -282,7 +283,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return AuthLayout(
       child: AuthCard(
         title: 'Create your free account',
-        lead: 'One login covers every student in the family. You can add more later.',
+        lead: 'One account is for one student. Please type in English.',
         footer: AuthFooterLine(
           prefix: 'Already have an account?',
           link: 'Log in',
@@ -307,10 +308,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 'name',
                 UiField(
                   label: 'Parent name',
+                  hint: 'English capital letters. We change small letters for you.',
                   error: errors['name'],
                   required: true,
                   child: UiInput(
                     controller: _name,
+                    english: const EnglishFormatter(capitals: true),
                     focusNode: _focus['name'],
                     invalid: errors['name'] != null,
                     autofillHints: const [AutofillHints.name],
@@ -329,6 +332,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   hint: 'Either an email or a WhatsApp number. Only an email can reset a forgotten password.',
                   child: UiInput(
                     controller: _emailCtl,
+                    english: const EnglishFormatter(),
                     focusNode: _focus['email'],
                     invalid: errors['email'] != null,
                     keyboardType: TextInputType.emailAddress,
@@ -369,6 +373,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   required: true,
                   child: UiInput(
                     controller: _password,
+                    english: const EnglishFormatter(),
                     focusNode: _focus['password'],
                     invalid: errors['password'] != null,
                     obscure: true,
@@ -388,6 +393,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   required: true,
                   child: UiInput(
                     controller: _confirm,
+                    english: const EnglishFormatter(),
                     focusNode: _focus['password_confirmation'],
                     invalid: errors['password_confirmation'] != null,
                     obscure: true,
@@ -411,10 +417,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 UiField(
                   label: 'Student name',
                   error: errors['student_name'],
-                  hint: "The name that shows on the student's profile and leaderboards.",
+                  hint: 'English capital letters. This name shows on the profile and leaderboards.',
                   required: true,
                   child: UiInput(
                     controller: _studentName,
+                    english: const EnglishFormatter(capitals: true),
                     focusNode: _focus['student_name'],
                     invalid: errors['student_name'] != null,
                     textInputAction: TextInputAction.done,
@@ -479,6 +486,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     error: errors['school_id'] ?? errors['school_name_other'],
                     hint: 'Optional. Adding a school unlocks the school, sub-district and district leaderboards.',
                     child: SchoolPicker(
+                      capitals: true,
                       value: _schoolId,
                       otherName: _schoolNameOther,
                       invalid: (errors['school_id'] ?? errors['school_name_other']) != null,

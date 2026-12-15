@@ -14,6 +14,7 @@ import '../../models/models.dart';
 import '../../services/catalog.dart';
 import '../../theme/tokens.dart';
 import '../app/app_shell.dart';
+import '../ui/english_input.dart';
 import '../ui/ui.dart';
 import 'school_filter_sheet.dart';
 
@@ -28,6 +29,7 @@ class SchoolPicker extends StatefulWidget {
     this.onDistrictChanged,
     this.onSubDistrictChanged,
     this.invalid = false,
+    this.capitals = false,
   });
 
   final int? value;
@@ -45,6 +47,9 @@ class SchoolPicker extends StatefulWidget {
   final ValueChanged<int?>? onDistrictChanged;
   final ValueChanged<int?>? onSubDistrictChanged;
   final bool invalid;
+
+  /// Sign-up only: what is typed here is kept to English capitals.
+  final bool capitals;
 
   @override
   State<SchoolPicker> createState() => _SchoolPickerState();
@@ -183,6 +188,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
         else if (_manual)
           UiInput(
             controller: _other,
+            english: widget.capitals ? const EnglishFormatter(capitals: true) : null,
             invalid: widget.invalid,
             placeholder: "Type your school's name",
             textInputAction: TextInputAction.done,
@@ -194,6 +200,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
               Expanded(
                 child: UiInput(
                   controller: _term,
+                  english: widget.capitals ? const EnglishFormatter(capitals: true) : null,
                   invalid: widget.invalid,
                   placeholder: 'Search by school name or code',
                   textInputAction: TextInputAction.search,

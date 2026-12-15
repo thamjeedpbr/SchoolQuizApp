@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 
+import 'english_input.dart';
+
 // ---------------------------------------------------------------------------
 // UiButton
 // ---------------------------------------------------------------------------
@@ -512,8 +514,11 @@ class UiInput extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.style,
     this.focusNode,
+    this.english,
   });
 
+  /// Keeps the field to English letters: the sign-up form.
+  final EnglishFormatter? english;
   final TextEditingController? controller;
   final String? placeholder;
   final bool invalid;
@@ -548,6 +553,8 @@ class UiInput extends StatelessWidget {
       autofocus: autofocus,
       textAlign: textAlign,
       autocorrect: false,
+      inputFormatters: english == null ? null : [english!],
+      textCapitalization: (english?.capitals ?? false) ? TextCapitalization.characters : TextCapitalization.none,
       style: style ?? AppText.body(size: 16, color: AppColors.ink800),
       decoration: uiInputDecoration(placeholder: placeholder, invalid: invalid, suffix: suffix, prefix: prefix)
           .copyWith(counterText: '', fillColor: enabled ? AppColors.white : AppColors.ink100),
