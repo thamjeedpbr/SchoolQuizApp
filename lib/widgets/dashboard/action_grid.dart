@@ -81,7 +81,7 @@ class _DashboardActionGridState extends State<DashboardActionGrid> {
                 emoji: '📈',
                 ring: AppColors.brand500,
                 title: 'Progress',
-                note: 'Streaks & XP',
+                note: 'Your marks',
                 onTap: () => openPath(context, '/app/progress'),
               ),
               _Tile(

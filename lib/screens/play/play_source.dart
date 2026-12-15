@@ -80,11 +80,15 @@ abstract class PlaySource extends ChangeNotifier {
 
 /// `useFeed` - the endless feed, one question at a time.
 class FeedSource extends PlaySource {
-  FeedSource(super.api, {this.timed = false, this.level, this.fixIt = false});
+  FeedSource(super.api, {this.timed = false, this.level, this.fixIt = false, this.examCategoryId, this.difficulty});
 
   final bool timed;
   final int? level;
   final bool fixIt;
+
+  /// Chosen on the Timed Quiz setup screen.
+  final int? examCategoryId;
+  final String? difficulty;
 
   // Kept so the retry after a SERVE_EXPIRED asks for the same thing.
   int? _lastSubjectId;
@@ -105,6 +109,8 @@ class FeedSource extends PlaySource {
       final data = await api.get('feed/next', query: {
         'subject_id': subjectId,
         'type': type,
+        'exam_category_id': examCategoryId,
+        'difficulty': difficulty,
         // Timed is counted on the device, but the server locks it separately.
         'mode': timed ? 'timed' : null,
         // Replay and Fix-it: sent on every request, stored nowhere.
@@ -326,6 +332,29 @@ class DailyQuizSource extends PlaySource {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  /// Ask quietly whether a new day's set has opened, and start it if so.
+  ///
+  /// Called when the countdown reaches zero. No loading state and no error: the
+  /// finished card stays up until there is something to replace it with, and
+  /// the server - not this phone's clock - says when the day has turned.
+  Future<bool> openNextDay() async {
+    try {
+      final next = DailyQuiz.fromJson(asMap(await api.get('daily-quiz')) ?? const {});
+      if (_disposed || next.date.isEmpty || next.date == quiz?.date) return false;
+
+      quiz = next;
+      _queue
+        ..clear()
+        ..addAll(next.questions ?? const []);
+      result = null;
+      _take();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

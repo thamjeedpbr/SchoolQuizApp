@@ -18,10 +18,9 @@ import '../student/student_form.dart';
 import '../ui/ui.dart';
 
 class StudentSheetResult {
-  const StudentSheetResult({this.notice, this.error, this.limitReached = false});
+  const StudentSheetResult({this.notice, this.error});
   final String? notice;
   final String? error;
-  final bool limitReached;
 }
 
 Future<StudentSheetResult?> showStudentFormSheet(BuildContext context, {Student? student}) {
@@ -65,12 +64,12 @@ class _StudentFormSheetState extends State<_StudentFormSheet> {
       }
 
       await auth.refreshAccount();
-      nav.pop(StudentSheetResult(notice: editing != null ? 'Saved.' : 'Student added.'));
+      nav.pop(StudentSheetResult(notice: editing != null ? 'Saved.' : 'All set.'));
     } on ApiError catch (e) {
       if (!mounted) return;
-      // A limit is not a failure - it is a thing they can fix, so say how.
+      // One account is one student: nothing on this form can fix that.
       if (e.code == 'STUDENT_LIMIT_REACHED') {
-        nav.pop(StudentSheetResult(error: e.message, limitReached: true));
+        nav.pop(StudentSheetResult(error: e.message));
         return;
       }
       setState(() {
@@ -105,7 +104,7 @@ class _StudentFormSheetState extends State<_StudentFormSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      student != null ? 'Edit ${student.name}' : 'Add student',
+                      student != null ? 'Edit ${student.name}' : 'Set up the student',
                       style: AppText.display(size: 20, weight: FontWeight.w700),
                     ),
                   ),

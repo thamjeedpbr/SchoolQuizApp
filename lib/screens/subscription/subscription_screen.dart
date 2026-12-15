@@ -9,6 +9,7 @@
 //     to an outside purchase) - only a neutral note.
 
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/subscription/subscription_checkout_sheet.dart';
+import '../../widgets/subscription/subscription_countdown.dart';
 import '../../widgets/subscription/subscription_plan_card.dart';
 import '../../widgets/ui/ui.dart';
 
@@ -122,17 +124,20 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return s.statusLabel;
   }
 
-  String get _headline {
+  /// The moment access stops. Null when there is nothing to count down to.
+  String? get _ends => (_standing?.isEntitled ?? false) ? _standing!.endsAt : null;
+
+  /// Null when the countdown says it better.
+  String? get _headline {
     final s = _standing;
     if (s == null) return 'No plan';
     if (!s.isEntitled) return 'Your plan has ended';
-    if (s.isTrialing) return '${s.daysRemaining} days left in your free trial';
-    return '${s.daysRemaining} days left';
+    return _ends != null ? null : '${s.daysRemaining} days left';
   }
 
   String get _summary {
     final price = _standing?.price;
-    return [_headline, price?.amountDisplay, price?.periodLabel].where((s) => s != null && s.isNotEmpty).join(' · ');
+    return [_headline, price?.amountDisplay, price?.periodLabel].nonNulls.where((s) => s.isNotEmpty).join(' · ');
   }
 
   List<String> get _freeLabels =>
@@ -200,7 +205,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       onRefresh: _load,
       children: [
         const SizedBox(height: 16),
-        const AppHeroHeader(title: 'Your plan', subtitle: 'What your family is on right now.', back: true),
+        const AppHeroHeader(title: 'Your plan', subtitle: 'What you have, and how long is left.', back: true),
         gap,
         if (_paid != null) ...[UiAlert(_paid, tone: UiAlertTone.success), gap]
         else if (unlock != null) ...[_unlockBanner(unlock), gap],
@@ -268,20 +273,21 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               UiChip(_statusLabel, tone: _tone),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(_summary, style: AppText.body(size: 14, color: AppColors.ink500)),
-          Container(
-            margin: const EdgeInsets.only(top: 16),
-            padding: const EdgeInsets.only(top: 16),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))),
-            child: Row(
-              children: [
-                Expanded(child: UiStatTile(emoji: '👧', value: '${s?.slotsUsed ?? 0} / ${s?.slotsTotal ?? 0}', label: 'Students')),
-                Expanded(child: UiStatTile(emoji: '📅', value: '${s?.daysRemaining ?? 0}', label: 'Days left')),
-                Expanded(child: UiStatTile(emoji: '➕', value: '${s?.slotsFree ?? 0}', label: 'Free slots', muted: true)),
-              ],
+          if (_summary.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(_summary, style: AppText.body(size: 14, color: AppColors.ink500)),
+          ],
+          if (_ends != null) ...[
+            const SizedBox(height: 16),
+            Text('Time left', style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500)),
+            const SizedBox(height: 8),
+            SubscriptionCountdown(key: ValueKey(_ends), endsAt: _ends!, onEnded: _reload),
+            const SizedBox(height: 8),
+            Text(
+              'Active until ${DateFormat('d MMM y').format(DateTime.parse(_ends!).toLocal())}',
+              style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.ink500),
             ),
-          ),
+          ],
           // A lapsed family keeps the free features. Say which, plainly.
           if (s != null && !s.isEntitled) ...[
             const SizedBox(height: 20),
@@ -333,7 +339,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       Text('Plans', style: AppText.display(size: 18, color: AppColors.ink900)),
       const SizedBox(height: 4),
       Text(
-        'Every plan covers ${_plans.first.includedStudents} students. Add more whenever you need to.',
+        'One plan covers one student.',
         style: AppText.body(size: 14, color: AppColors.ink500),
       ),
       const SizedBox(height: 12),

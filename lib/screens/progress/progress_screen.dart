@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
-import '../../router.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
@@ -12,11 +11,11 @@ import '../../widgets/progress/progress_subject_row.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/ui/ui.dart';
 
-/// How this child is doing: streak, accuracy, per-subject mastery, and where
-/// they stand on each board - the port of pages/app/progress.vue.
+/// How this child is learning: questions tried, how many were right, the
+/// accuracy, and the same for every subject with its marks and score - the port
+/// of pages/app/progress.vue.
 ///
-/// Scopes the student is not part of come back absent and are shown as "Not on
-/// this board" rather than hidden, so the boards they could join are visible.
+/// No ranks here and no streak: ranks have their own tab.
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -24,20 +23,8 @@ class ProgressScreen extends StatefulWidget {
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
-/// The boards listed, in this order. `grade` is deliberately absent: a class
-/// rank moves when a classmate answers, not when this child does.
-const _scopeLabels = <String, String>{
-  'overall': 'Everyone',
-  'school': 'My school',
-  'sub_district': 'Sub-district',
-  'district': 'District',
-  'state': 'State',
-  'subject': 'Subject',
-};
-
 class _ProgressScreenState extends State<ProgressScreen> {
   ProgressSummary? _progress;
-  List<(String, RankStanding?)> _ranks = const [];
   bool _loading = true;
   bool _failed = false;
 
@@ -58,20 +45,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final api = context.read<ApiClient>();
 
     try {
-      final results = await Future.wait<dynamic>([
-        api.get('me/progress'),
-        api.get('me/rank', query: {'period': RankPeriod.weekly}).then<dynamic>((v) => v, onError: (_) => null),
-      ]);
+      final data = await api.get('me/progress');
       if (!mounted) return;
 
-      final rankMap = asMap(results[1]);
-      final ranks = rankMap == null ? null : MyRanks.fromJson(rankMap);
-
       setState(() {
-        _progress = ProgressSummary.fromJson(asMap(results[0]) ?? const {});
-        // Every scope, in a fixed order, including the ones this child is not
-        // part of - a missing school board is a prompt, not a secret.
-        _ranks = ranks == null ? const [] : [for (final s in _scopeLabels.keys) (s, ranks.ranks[s])];
+        _progress = ProgressSummary.fromJson(asMap(data) ?? const {});
         _failed = false;
       });
     } catch (_) {
@@ -105,26 +83,52 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ] else if (_failed)
           const UiAlert('We could not load your progress. Check your connection and try again.', tone: UiAlertTone.error)
         else if (progress != null) ...[
-          // One row of four: Points stays above the fold of its own card.
+          _heading('My learning'),
+          const SizedBox(height: 12),
+          // Accuracy leads, with the two counts it is made of below it.
           UiCard(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: UiStatTile(emoji: '🔥', value: '${progress.streakCurrent}', label: 'Day streak')),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: UiStatTile(
-                    icon: 'accuracy',
-                    emoji: '✅',
-                    value: '${progress.accuracy.round()}%',
-                    label: 'Accuracy',
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Overall accuracy',
+                        style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink800),
+                      ),
+                    ),
+                    Text('${progress.accuracy.round()}%', style: AppText.display(size: 36, color: AppColors.brand700)),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Expanded(child: UiStatTile(emoji: '📝', value: fmtNum(progress.answered), label: 'Answered')),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: UiStatTile(icon: 'points', emoji: '⭐', value: fmtNum(progress.pointsTotal), label: 'Points'),
+                const SizedBox(height: 8),
+                UiProgressBar(value: progress.accuracy),
+                const SizedBox(height: 20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: UiStatTile(emoji: '📝', value: fmtNum(progress.answered), label: 'Questions tried'),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: UiStatTile(
+                        icon: 'accuracy',
+                        emoji: '🎯',
+                        value: fmtNum(progress.correct),
+                        label: 'Correct answers',
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: UiStatTile(
+                        icon: 'points',
+                        emoji: '⭐',
+                        value: fmtNum(progress.pointsTotal),
+                        label: 'Total score',
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -152,46 +156,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: UiEmptyState(
                 emoji: '🌱',
                 title: 'Nothing here yet',
-                description: 'Answer a few questions and your subjects will appear, with how far you have got in each.',
+                description: 'Answer a few questions and your subjects will appear, with your marks in each.',
                 child: UiButton(label: 'Answer a question', onPressed: () => context.push('/app/play')),
               ),
             ),
-          if (_ranks.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(child: _heading('Your rank this week')),
-                const SizedBox(width: 12),
-                UiButton(
-                  label: 'See the boards',
-                  variant: UiButtonVariant.secondary,
-                  size: UiButtonSize.sm,
-                  onPressed: () => openPath(context, '/app/leaderboards'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            UiCard(
-              padded: false,
-              child: Column(
-                children: [
-                  for (var i = 0; i < _ranks.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
-                    _RankRow(label: _scopeLabels[_ranks[i].$1] ?? _ranks[i].$1, standing: _ranks[i].$2),
-                  ],
-                ],
-              ),
-            ),
-            // The weekly board is rebuilt overnight - say so, or a child who
-            // just answered ten questions wonders why nothing moved.
-            const SizedBox(height: 8),
-            const LeaderboardFreshnessNote(period: RankPeriod.weekly),
-            const SizedBox(height: 8),
-            Text(
-              'Add your school on your profile to appear on the school, sub-district and district boards.',
-              style: AppText.body(size: 12, color: AppColors.ink500),
-            ),
-          ],
         ],
       ],
     );
@@ -201,40 +169,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
         header: true,
         child: Text(text, style: AppText.display(size: 18, color: AppColors.ink900)),
       );
-}
-
-class _RankRow extends StatelessWidget {
-  const _RankRow({required this.label, required this.standing});
-  final String label;
-  final RankStanding? standing;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = standing;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: AppText.body(size: 16, weight: FontWeight.w600, color: AppColors.ink700)),
-          ),
-          if (s != null)
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: '#${s.rank}', style: AppText.display(size: 18, color: AppColors.brand700)),
-                  if (s.outOf != null) TextSpan(text: ' of ${fmtNum(s.outOf!)}'),
-                ],
-              ),
-              style: AppText.body(size: 14, color: AppColors.ink500),
-            )
-          else
-            // No school means no school board. Said plainly, not hidden.
-            Text('Not on this board', style: AppText.body(size: 14, color: AppColors.ink400)),
-        ],
-      ),
-    );
-  }
 }
 
 class _HeroLevel extends StatelessWidget {

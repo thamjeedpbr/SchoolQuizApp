@@ -22,6 +22,8 @@ import 'screens/subscription/subscription_screen.dart';
 import 'screens/support/support_list_screen.dart';
 import 'screens/support/support_new_screen.dart';
 import 'screens/support/support_thread_screen.dart';
+import 'screens/timed/timed_screen.dart';
+import 'screens/tutorial/tutorial_screen.dart';
 import 'services/features.dart';
 import 'state/auth_store.dart';
 import 'widgets/app/app_shell.dart';
@@ -36,11 +38,12 @@ const _pageFeatures = <String, String>{
   '/app/leaderboards': Feature.leaderboards,
   '/app/progress': Feature.progressStats,
   '/app/rewards': Feature.badges,
+  '/app/timed': Feature.timedQuiz,
 };
 
-/// The five tabs swap without an animation; everything else slides in the
+/// The six tabs swap without an animation; everything else slides in the
 /// platform's own way.
-const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/profile'};
+const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/tutorial', '/app/profile'};
 
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);
@@ -160,6 +163,8 @@ GoRouter buildRouter(AuthStore auth) {
             path: '/app/leaderboards',
             pageBuilder: (c, s) => page(s, LeaderboardsScreen(query: s.uri.queryParameters)),
           ),
+          GoRoute(path: '/app/timed', pageBuilder: (c, s) => page(s, const TimedScreen())),
+          GoRoute(path: '/app/tutorial', pageBuilder: (c, s) => page(s, const TutorialScreen())),
           GoRoute(path: '/app/profile', pageBuilder: (c, s) => page(s, const ProfileScreen())),
           GoRoute(path: '/app/progress', pageBuilder: (c, s) => page(s, const ProgressScreen())),
           GoRoute(path: '/app/rewards', pageBuilder: (c, s) => page(s, const RewardsScreen())),

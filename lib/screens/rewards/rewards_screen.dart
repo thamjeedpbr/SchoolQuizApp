@@ -106,7 +106,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               child: UiEmptyState(
                 emoji: '🏅',
                 title: 'No badges yet',
-                description: 'Badges arrive as you answer, keep a streak going and master a subject.',
+                description: 'Badges arrive as you answer, master a subject and reach big scores.',
                 child: UiButton(label: 'Start answering', onPressed: () => context.push('/app/play')),
               ),
             ),

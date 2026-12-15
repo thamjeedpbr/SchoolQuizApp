@@ -18,7 +18,6 @@ class QuizVerdict extends StatelessWidget {
     this.points,
     this.attempt,
     this.scored = true,
-    this.streak,
     this.child,
   });
 
@@ -31,7 +30,6 @@ class QuizVerdict extends StatelessWidget {
 
   /// False once the daily scoring cap is reached.
   final bool scored;
-  final int? streak;
   final Widget? child;
 
   static String _ordinal(int n) => '$n${n == 2 ? 'nd' : n == 3 ? 'rd' : 'th'}';
@@ -84,7 +82,6 @@ class QuizVerdict extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (isCorrect && (streak ?? 0) > 1) UiChip('🔥 $streak', tone: UiTone.accent),
                 ],
               ),
               if (explanation != null && explanation!.trim().isNotEmpty) ...[

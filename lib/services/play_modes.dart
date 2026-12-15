@@ -66,7 +66,7 @@ abstract final class PlayModes {
       key: 'timed',
       feature: Feature.timedQuiz,
       icon: 'timed-quiz',
-      to: '/app/play?timed=1',
+      to: '/app/timed',
       emoji: '⏱️',
       title: 'Timed Quiz',
       note: '5 in a minute',

@@ -1,11 +1,14 @@
-// `pages/app/profile.vue` - the hub: what this child has done, who else is on
-// the account, and the account itself. The one screen with the sign-off footer.
+// `pages/app/profile.vue` - the hub: what this child has done, and the account
+// itself. The one screen with the sign-off footer.
+//
+// One account is one student, so there is no "Add student". Two older cases
+// stay: a family that already had several still sees and switches between them,
+// and an account with no student at all can set its one up.
 //
 // This is also the only place ownership is checked - `PATCH /students/{id}`
 // verifies the child belongs to the caller. Everywhere else the student arrives
 // on the token.
 
-import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -35,9 +38,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int? _switchingId;
   String? _notice;
   String? _error;
-
-  /// Set when the refusal was "no room for another child", which has a way out.
-  bool _limitReached = false;
 
   @override
   void initState() {
@@ -79,7 +79,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _notice = result.notice;
       _error = result.error;
-      _limitReached = result.limitReached;
     });
   }
 
@@ -90,19 +89,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     router.go('/auth/login');
   }
 
-  Widget _heading(String text, {Widget? action}) {
-    final label = Text(
-      text.toUpperCase(),
-      style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
-    );
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: action == null
-          ? label
-          : Row(children: [Expanded(child: label), const SizedBox(width: 12), action]),
-    );
-  }
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          text.toUpperCase(),
+          style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -110,8 +103,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final student = auth.student;
     final students = auth.students;
     final account = auth.account;
-    final canAdd = (account?.studentSlotsFree ?? 1) > 0;
-    final slots = account?.studentSlots;
     const gap = SizedBox(height: 24);
 
     return AppPage(
@@ -131,26 +122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         if (_notice != null) ...[UiAlert(_notice, tone: UiAlertTone.success), gap],
         if (_error != null) ...[
-          UiAlert(
-            null,
-            tone: _limitReached ? UiAlertTone.warning : UiAlertTone.error,
-            child: _limitReached
-                ? Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('${_error!} ', style: AppText.body(size: 14, color: AppColors.accent600)),
-                      GestureDetector(
-                        onTap: () => context.push('/app/subscription'),
-                        child: Text(
-                          'See your plan',
-                          style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.accent600)
-                              .copyWith(decoration: TextDecoration.underline),
-                        ),
-                      ),
-                    ],
-                  )
-                : Text(_error!, style: AppText.body(size: 14, color: AppColors.wrong700)),
-          ),
+          UiAlert(_error, tone: UiAlertTone.error),
           gap,
         ],
 
@@ -161,8 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: 'progress',
             emoji: '📊',
             title: 'Progress',
-            description: 'Level, streak and every subject',
-            badge: student.progress.streakCurrent > 0 ? '🔥 ${student.progress.streakCurrent}' : null,
+            description: 'Accuracy, marks and every subject',
           ),
           const SizedBox(height: 12),
           const ProfileLinkTile(
@@ -183,32 +154,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           gap,
         ],
 
-        _heading(
-          'Students on this account',
-          // Secondary: adding a student is a once-a-year action. Hidden when
-          // the plan has no room left - a button that can only be refused is
-          // worse than none.
-          action: students.isEmpty || !canAdd
-              ? null
-              : UiButton(
-                  label: 'Add student',
-                  size: UiButtonSize.sm,
-                  variant: UiButtonVariant.secondary,
-                  onPressed: () => _openForm(),
-                ),
-        ),
-        if (students.isEmpty)
-          // An account with no children yet - a parent who just registered.
+        if (students.isEmpty) ...[
+          // An account with no student yet.
           UiCard(
             child: UiEmptyState(
               emoji: '👋',
-              title: 'Add your first student',
-              description:
-                  'Everything about learning belongs to a student — their class, their language, their points and their rank. Add one to begin.',
-              child: UiButton(label: 'Add student', onPressed: () => _openForm()),
+              title: 'Set up the student',
+              description: 'Tell us who is studying and which class they are in, and you can begin.',
+              child: UiButton(label: 'Start', onPressed: () => _openForm()),
             ),
-          )
-        else
+          ),
+          gap,
+        ] else if (auth.hasSeveralChildren) ...[
+          _heading('Students on this account'),
           for (final (i, s) in students.indexed) ...[
             if (i > 0) const SizedBox(height: 12),
             StudentCard(
@@ -219,28 +177,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onEdit: () => _openForm(s),
             ),
           ],
-        // No room on the plan: say so quietly, with the one way to get more.
-        if (students.isNotEmpty && !canAdd) ...[
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: slots == 1 ? 'Your plan covers one student. ' : 'Your plan covers ${slots ?? students.length} students. ',
-                ),
-                TextSpan(
-                  text: 'See plans',
-                  style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
-                  recognizer: TapGestureRecognizer()..onTap = () => context.go('/app/subscription'),
-                ),
-                const TextSpan(text: ' to add another.'),
-              ]),
-              style: AppText.body(size: AppText.sm, color: AppColors.ink500),
-            ),
-          ),
+          gap,
         ],
-        gap,
 
         // The account, last: a parent looks for it once.
         _heading('Account'),
@@ -251,7 +189,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           to: '/app/subscription',
           emoji: '💳',
           title: 'Your plan',
-          description: 'What your family is on, and what it covers',
+          description: 'Time left, and what it covers',
         ),
         const SizedBox(height: 12),
         UiCard(

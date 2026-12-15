@@ -33,6 +33,8 @@ class JourneyNode extends StatefulWidget {
     required this.isFinal,
     required this.time,
     required this.onOpen,
+    this.occupied = false,
+    this.justOpened = false,
   });
 
   final JourneyLevel level;
@@ -42,6 +44,12 @@ class JourneyNode extends StatefulWidget {
   final bool isFinal;
   final ValueListenable<double> time;
   final VoidCallback onOpen;
+
+  /// The child's pin is standing here, where the crown would be.
+  final bool occupied;
+
+  /// The walk has just reached this one: it springs open.
+  final bool justOpened;
 
   static const double disc = 64;
   static const double tagWidth = 136; // w-[8.5rem]
@@ -127,6 +135,18 @@ class _JourneyNodeState extends State<JourneyNode> {
       );
     }
 
+    if (widget.justOpened) {
+      discFace = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        child: discFace,
+        builder: (_, t, child) => Transform.scale(
+          scale: keyframes(t, const [0, 0.45, 0.7, 1], const [0.6, 1.35, 0.94, 1], Curves.easeOut),
+          child: child,
+        ),
+      );
+    }
+
     final discStack = SizedBox(
       width: JourneyNode.disc,
       height: JourneyNode.disc,
@@ -134,7 +154,7 @@ class _JourneyNodeState extends State<JourneyNode> {
         clipBehavior: Clip.none,
         children: [
           // The crown sits above the last disc, never over its number.
-          if (widget.isFinal)
+          if (widget.isFinal && !widget.occupied)
             const Positioned(
               top: -28,
               left: 0,
@@ -243,7 +263,7 @@ class _JourneyNodeState extends State<JourneyNode> {
             style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500, height: 1.35),
           ),
           // What the rung costs - the answer to "why is that grey".
-          if (level.state == 'locked')
+          if (level.state == 'locked' && level.xpToUnlock > 0)
             Container(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

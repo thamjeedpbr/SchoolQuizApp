@@ -1,6 +1,7 @@
 // The quiz components - one file per group of `components/quiz/*.vue`.
 
 export 'quiz_answer_panel.dart';
+export 'quiz_badge_unlock.dart';
 export 'quiz_blank_answer.dart';
 export 'quiz_checkpoint.dart';
 export 'quiz_level_up.dart';

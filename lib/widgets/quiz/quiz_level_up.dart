@@ -46,17 +46,6 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
   late final AnimationController _stage = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   late final AnimationController _rays = AnimationController(vsync: this, duration: const Duration(seconds: 24));
 
-  static final _confetti = List.generate(28, (i) {
-    return _Confetti(
-      ((i * 37) % 100) / 100,
-      900 + (i % 7) * 140,
-      (2600 + (i % 4) * 450),
-      ((i % 5) - 2) * 0.06,
-      i % 3 == 0,
-      const [AppColors.accent400, AppColors.pink400, AppColors.brand200, AppColors.accent300][i % 4],
-    );
-  });
-
   static final _sparks = List.generate(12, (i) {
     final a = (i / 12) * math.pi * 2;
     return Offset(math.cos(a) * 120, math.sin(a) * 120);
@@ -124,7 +113,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
                   turns: _rays,
                   child: SizedBox.square(
                     dimension: math.max(size.width, size.height) * 1.8,
-                    child: const CustomPaint(painter: _RaysPainter()),
+                    child: const CustomPaint(painter: CelebrationRays()),
                   ),
                 ),
               ),
@@ -140,44 +129,6 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
   }
 
   Widget _buildStage(BuildContext context, double ms, Size screen, LevelRef? level, int? finished) {
-    // Confetti, falling from above the screen (linear, twice, then held).
-    final confetti = <Widget>[
-      for (final c in _confetti)
-        Builder(builder: (_) {
-          final local = ms - c.delayMs;
-          double p;
-          if (local <= 0) {
-            p = 0;
-          } else if (local >= c.durationMs * 2) {
-            p = 1;
-          } else {
-            p = (local % c.durationMs) / c.durationMs;
-          }
-          return Positioned(
-            left: c.left * screen.width,
-            top: -24,
-            child: Opacity(
-              opacity: lerp(1, 0.9, p),
-              child: Transform.translate(
-                offset: Offset(c.drift * screen.width * p, screen.height * 1.1 * p),
-                child: Transform.rotate(
-                  angle: deg(540 * p),
-                  child: Container(
-                    width: c.round ? 10 : 8,
-                    height: c.round ? 10 : 14,
-                    decoration: BoxDecoration(
-                      color: c.color,
-                      shape: c.round ? BoxShape.circle : BoxShape.rectangle,
-                      borderRadius: c.round ? null : BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-    ];
-
     // 0 - 1.9s: the finished level pops in, gets its tick, then steps aside.
     final o = (ms / 1900).clamp(0.0, 1.0);
     double oldScale, oldOpacity, oldX = 0, oldRot = 0;
@@ -245,7 +196,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
     return Stack(
       fit: StackFit.expand,
       children: [
-        ...confetti,
+        CelebrationConfetti(ms: ms, screen: screen),
         SafeArea(
           child: Center(
             child: Padding(
@@ -442,8 +393,8 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
 }
 
 /// `repeating-conic-gradient`: 10° of soft yellow, 14° clear, all the way round.
-class _RaysPainter extends CustomPainter {
-  const _RaysPainter();
+class CelebrationRays extends CustomPainter {
+  const CelebrationRays();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -458,5 +409,67 @@ class _RaysPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RaysPainter oldDelegate) => false;
+  bool shouldRepaint(CelebrationRays oldDelegate) => false;
+}
+
+/// The shower behind both celebrations: falls from above the screen, twice,
+/// then holds. [ms] is the celebration's own clock.
+class CelebrationConfetti extends StatelessWidget {
+  const CelebrationConfetti({super.key, required this.ms, required this.screen});
+  final double ms;
+  final Size screen;
+
+  static final _confetti = List.generate(28, (i) {
+    return _Confetti(
+      ((i * 37) % 100) / 100,
+      900 + (i % 7) * 140,
+      (2600 + (i % 4) * 450),
+      ((i % 5) - 2) * 0.06,
+      i % 3 == 0,
+      const [AppColors.accent400, AppColors.pink400, AppColors.brand200, AppColors.accent300][i % 4],
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final c in _confetti)
+          Builder(builder: (_) {
+            final local = ms - c.delayMs;
+            double p;
+            if (local <= 0) {
+              p = 0;
+            } else if (local >= c.durationMs * 2) {
+              p = 1;
+            } else {
+              p = (local % c.durationMs) / c.durationMs;
+            }
+            return Positioned(
+              left: c.left * screen.width,
+              top: -24,
+              child: Opacity(
+                opacity: lerp(1, 0.9, p),
+                child: Transform.translate(
+                  offset: Offset(c.drift * screen.width * p, screen.height * 1.1 * p),
+                  child: Transform.rotate(
+                    angle: deg(540 * p),
+                    child: Container(
+                      width: c.round ? 10 : 8,
+                      height: c.round ? 10 : 14,
+                      decoration: BoxDecoration(
+                        color: c.color,
+                        shape: c.round ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius: c.round ? null : BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 }
