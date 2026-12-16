@@ -41,9 +41,9 @@ const _pageFeatures = <String, String>{
   '/app/timed': Feature.timedQuiz,
 };
 
-/// The six tabs swap without an animation; everything else slides in the
+/// The five tabs swap without an animation; everything else slides in the
 /// platform's own way.
-const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/tutorial', '/app/profile'};
+const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/profile'};
 
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);

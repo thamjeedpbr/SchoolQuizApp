@@ -21,8 +21,8 @@ class NavItem {
   final String icon;
 }
 
-/// The signed-in app's six destinations - Journey near the middle, the thumb's
-/// home position. Six is the ceiling: labels shrink below 400px to fit them.
+/// The signed-in app's five destinations - Journey in the middle, the thumb's
+/// home position. Tutorial lives in Profile.
 const appNav = <NavItem>[
   NavItem('Home', '/app', 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
   NavItem('Quizzes', '/app/quizzes',
@@ -30,8 +30,6 @@ const appNav = <NavItem>[
   NavItem('Journey', '/app/journey', 'M9 4 3 6.5v13L9 17m0-13 6 3m-6-3v13m6-10 6-2.5v13L15 20m0-13v13m-6-3 6 3'),
   NavItem('Ranks', '/app/leaderboards',
       'M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4Zm10 1h2.5a1.5 1.5 0 0 1 0 5H17M7 5H4.5a1.5 1.5 0 0 0 0 5H7'),
-  NavItem('Tutorial', '/app/tutorial',
-      'M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5m0-13.5c2-1.5 5-2 9-1.5v13.5c-4-.5-7 0-9 1.5m0-13.5V20'),
   NavItem('Profile', '/app/profile', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-7 2.2-7 5v1h14v-1c0-2.8-3-5-7-5Z'),
 ];
 
@@ -154,7 +152,7 @@ class _NavButton extends StatelessWidget {
               PathIcon(item.icon, size: 22, color: color),
               const SizedBox(height: 2),
               ExcludeSemantics(
-                // Shrinks rather than cuts: six labels on a small phone.
+                // Shrinks rather than cuts: the labels on a small phone.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(

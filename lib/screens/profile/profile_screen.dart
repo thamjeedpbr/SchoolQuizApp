@@ -182,6 +182,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         // The account, last: a parent looks for it once.
         _heading('Account'),
+        const ProfileLinkTile(
+          to: '/app/tutorial',
+          emoji: '📖',
+          title: 'Tutorial',
+          description: 'How to use the app, step by step',
+        ),
+        const SizedBox(height: 12),
         // Not a plan feature: a lapsed family can still report a wrong question.
         const HelpDeskTile(),
         const SizedBox(height: 12),
