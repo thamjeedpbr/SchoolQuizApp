@@ -13,6 +13,7 @@ import '../../models/models.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/tutorial/topic_icon.dart';
 import '../../widgets/ui/ui.dart';
 
 class TutorialScreen extends StatefulWidget {
@@ -80,6 +81,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
         const SizedBox(height: 16),
         AppHeroHeader(
           title: ml ? 'എങ്ങനെ ഉപയോഗിക്കാം?' : 'How to use the app',
+          back: true,
           subtitle: ml ? 'ഒരു വിഷയം അമർത്തി വായിക്കൂ' : 'Tap a topic to read it',
           child: Center(
             child: ConstrainedBox(
@@ -173,13 +175,7 @@ class _TopicCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: AppColors.brand100, borderRadius: BorderRadius.circular(16)),
-                      child: Emoji(topic.emoji, size: 24),
-                    ),
+                    TutorialTopicIcon(topicKey: topic.key, emoji: topic.emoji),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(

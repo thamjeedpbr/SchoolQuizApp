@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/app/welcome_guide.dart';
 import '../../widgets/app_header/app_header.dart';
 import '../../widgets/dashboard/action_grid.dart';
 import '../../widgets/dashboard/banners.dart';
@@ -41,6 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadAll();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowWelcomeGuide(context);
+    });
   }
 
   /// Fired together, settled independently.
