@@ -27,6 +27,7 @@ import 'screens/tutorial/tutorial_screen.dart';
 import 'services/features.dart';
 import 'state/auth_store.dart';
 import 'widgets/app/app_shell.dart';
+import 'widgets/profile/profile_completion_gate.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -118,7 +119,12 @@ GoRouter buildRouter(AuthStore auth) {
         pageBuilder: (c, s) => MaterialPage(
           key: s.pageKey,
           fullscreenDialog: false,
-          child: StudentScoped(child: PlayScreen(query: s.uri.queryParameters)),
+          // Above the shell, so it has its own gate: a PROFILE_INCOMPLETE from the
+          // feed must open the sheet here, not behind this screen.
+          child: ProfileCompletionGate(
+            refreshOnMount: false,
+            child: StudentScoped(child: PlayScreen(query: s.uri.queryParameters)),
+          ),
         ),
       ),
 
@@ -143,7 +149,8 @@ GoRouter buildRouter(AuthStore auth) {
 
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
-        builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
+        // An older account missing sign-up's newer details is stopped here.
+        builder: (context, state, child) => ProfileCompletionGate(child: AppShell(location: state.uri.path, child: child)),
         routes: [
           GoRoute(path: '/app', pageBuilder: (c, s) => page(s, const HomeScreen())),
           GoRoute(path: '/app/quizzes', pageBuilder: (c, s) => page(s, const QuizzesScreen())),

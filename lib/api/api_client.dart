@@ -73,13 +73,24 @@ class UploadFile {
 /// Returns the raw decoded `data` (a Map, a List or null); callers map it onto
 /// models with the `fromJson` factories in `models/models.dart`.
 class ApiClient {
-  ApiClient({required this.tokenProvider, this.onUnauthenticated, this.onFeatureLocked, this.localeProvider});
+  ApiClient({
+    required this.tokenProvider,
+    this.onUnauthenticated,
+    this.onFeatureLocked,
+    this.onProfileIncomplete,
+    this.localeProvider,
+  });
 
   /// Reads the current token - from AuthStore.
   final String? Function() tokenProvider;
   final String Function()? localeProvider;
   final void Function()? onUnauthenticated;
   final void Function()? onFeatureLocked;
+
+  /// PROFILE_INCOMPLETE: the account or student lacks what sign-up now asks
+  /// for. Handed the response's `missing` map (`{account: [...], student: [...]}`)
+  /// so the "Complete your profile" sheet can open without another request.
+  final void Function(Map<String, dynamic>? missing)? onProfileIncomplete;
 
   final http.Client _http = http.Client();
 
@@ -217,6 +228,12 @@ class ApiClient {
 
       // The app's feature list was out of date - re-read it in the background.
       if (code == 'FEATURE_LOCKED') onFeatureLocked?.call();
+
+      // Not an error to show: it opens the "Complete your profile" sheet.
+      if (code == 'PROFILE_INCOMPLETE') {
+        final missing = decoded['missing'];
+        onProfileIncomplete?.call(missing is Map<String, dynamic> ? missing : null);
+      }
 
       final errors = <String, List<String>>{};
       final rawErrors = decoded['errors'];

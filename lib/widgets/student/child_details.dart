@@ -110,3 +110,69 @@ class DobField extends StatelessWidget {
     );
   }
 }
+
+/// Girl / Boy as two buttons side by side - one tap, no sheet to open.
+class GenderChoice extends StatelessWidget {
+  const GenderChoice({super.key, required this.value, required this.onChanged, this.invalid = false});
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool invalid;
+
+  static const _options = [('female', 'Girl', '👧'), ('male', 'Boy', '👦')];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final (i, (key, label, emoji)) in _options.indexed) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: _option(key, label, emoji)),
+        ],
+      ],
+    );
+  }
+
+  Widget _option(String key, String label, String emoji) {
+    final selected = value == key;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      label: label,
+      child: Material(
+        color: selected ? AppColors.brand50 : AppColors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected ? AppColors.brand600 : (invalid ? AppColors.wrong500 : AppColors.ink200),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => onChanged(key),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Emoji(emoji, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: AppText.body(
+                      size: 16,
+                      weight: FontWeight.w700,
+                      color: selected ? AppColors.brand700 : AppColors.ink800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

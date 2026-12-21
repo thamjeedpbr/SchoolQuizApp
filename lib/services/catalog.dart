@@ -14,6 +14,7 @@ class Catalog {
   List<ExamCategory>? _examCategories;
   List<GeoOption>? _districts;
   final Map<int, List<GeoOption>> _subDistricts = {};
+  final Map<int, List<School>> _schools = {};
 
   Future<List<Grade>> grades() async =>
       _grades ??= asList(await api.get('catalog/grades', anonymous: true), Grade.fromJson);
@@ -32,6 +33,28 @@ class Catalog {
         await api.get('catalog/sub-districts', query: {'district_id': districtId}, anonymous: true),
         GeoOption.fromJson,
       );
+
+  /// Every school in one sub-district, A to Z - sign-up shows them as a list to
+  /// read rather than a search. A sub-district has at most ~140, so a few pages
+  /// of 100 cover it; the loop stops at the last page (and at ten, as a guard).
+  Future<List<School>> schoolsIn(int subDistrictId) async {
+    final cached = _schools[subDistrictId];
+    if (cached != null) return cached;
+
+    final schools = <School>[];
+    for (var page = 1; page <= 10; page++) {
+      final result = await api.list(
+        'catalog/schools',
+        School.fromJson,
+        query: {'sub_district_id': subDistrictId, 'per_page': 100, 'page': page, 'sort': 'name_en'},
+        anonymous: true,
+      );
+      schools.addAll(result.items);
+      if (page >= result.meta.lastPage) break;
+    }
+
+    return _schools[subDistrictId] = schools;
+  }
 
   /// Subjects for the signed-in student's class - not public, and not cached.
   Future<List<Subject>> subjects() async => asList(await api.get('catalog/subjects'), Subject.fromJson);
