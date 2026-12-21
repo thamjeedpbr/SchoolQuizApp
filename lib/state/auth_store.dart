@@ -76,6 +76,21 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// What a PROFILE_INCOMPLETE answer said is missing, applied at once so the
+  /// "Complete your profile" sheet opens before `auth/me` is read again.
+  void applyProfileMissing({List<String>? account, List<String>? student}) {
+    final a = this.account;
+    if (account != null && a != null) {
+      this.account = Account.fromJson({...a.toJson(), 'profile_missing': account});
+    }
+    final s = this.student;
+    if (student != null && s != null) {
+      this.student = Student.fromJson({...s.toJson(), 'profile_missing': student});
+    }
+    _persist();
+    notifyListeners();
+  }
+
   void setAccount(Account next) {
     account = next;
 
@@ -191,6 +206,28 @@ class AuthService {
   /// Re-reads the account, e.g. after adding or editing a child.
   Future<Account> refreshAccount() async {
     final account = Account.fromJson(asMap(await api.get('auth/me')) ?? const {});
+    store.setAccount(account);
+    return account;
+  }
+
+  /// Adds, changes or (with null) removes the account's email. Sign-up asks for
+  /// a WhatsApp number only; an email is something a parent adds later. The
+  /// current password is required, because an email can reset the password.
+  Future<Account> updateEmail({required String? email, required String currentPassword}) async {
+    final data = await api.patch('auth/me', body: {'email': email, 'current_password': currentPassword});
+    final account = Account.fromJson(asMap(data) ?? const {});
+    store.setAccount(account);
+    return account;
+  }
+
+  /// Adds the WhatsApp number to an older account that has none. [verification]
+  /// is a `register` proof when phone verification is switched on.
+  Future<Account> updatePhone({required String phone, required String currentPassword, String? verification}) async {
+    final data = await api.patch(
+      'auth/me',
+      body: {'phone': phone, 'current_password': currentPassword, 'phone_verification': verification},
+    );
+    final account = Account.fromJson(asMap(data) ?? const {});
     store.setAccount(account);
     return account;
   }

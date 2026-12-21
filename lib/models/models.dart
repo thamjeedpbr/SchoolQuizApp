@@ -340,6 +340,7 @@ class Account {
     this.features,
     this.studentSlots,
     this.studentSlotsFree,
+    this.profileMissing,
   });
 
   final int id;
@@ -358,6 +359,10 @@ class Account {
   final int? studentSlots;
   final int? studentSlotsFree;
 
+  /// What sign-up asks for today that this older account lacks: `['phone']`
+  /// or `[]`. Null = not reported yet (a cached account); never gate on that.
+  final List<String>? profileMissing;
+
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         id: asInt(j['id']),
         name: asStr(j['name']) ?? '',
@@ -368,6 +373,7 @@ class Account {
         features: j['features'] is List ? asStrList(j['features']) : null,
         studentSlots: j['student_slots'] == null ? null : asInt(j['student_slots']),
         studentSlotsFree: j['student_slots_free'] == null ? null : asInt(j['student_slots_free']),
+        profileMissing: j['profile_missing'] is List ? asStrList(j['profile_missing']) : null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -380,6 +386,7 @@ class Account {
         if (features != null) 'features': features,
         if (studentSlots != null) 'student_slots': studentSlots,
         if (studentSlotsFree != null) 'student_slots_free': studentSlotsFree,
+        if (profileMissing != null) 'profile_missing': profileMissing,
       };
 }
 
@@ -454,6 +461,9 @@ class Student {
     this.age,
     this.gender,
     this.avatar,
+    this.districtId,
+    this.subDistrictId,
+    this.profileMissing,
     StudentProgress? progress,
   }) : progress = progress ?? StudentProgress();
 
@@ -477,6 +487,13 @@ class Student {
   /// `male` | `female` | `other`
   final String? gender;
   final String? avatar;
+
+  /// Where the child studies - kept even without a school, for the district boards.
+  final int? districtId;
+  final int? subDistrictId;
+
+  /// A subset of `gender`, `district`, `school`. Null = not reported yet.
+  final List<String>? profileMissing;
   final StudentProgress progress;
 
   factory Student.fromJson(Map<String, dynamic> j) => Student(
@@ -494,6 +511,9 @@ class Student {
         age: asIntOrNull(j['age']),
         gender: asStr(j['gender']),
         avatar: asStr(j['avatar']),
+        districtId: asIntOrNull(j['district_id']),
+        subDistrictId: asIntOrNull(j['sub_district_id']),
+        profileMissing: j['profile_missing'] is List ? asStrList(j['profile_missing']) : null,
         progress: StudentProgress.fromJson(asMap(j['progress'])),
       );
 
@@ -512,6 +532,9 @@ class Student {
         'age': age,
         'gender': gender,
         'avatar': avatar,
+        'district_id': districtId,
+        'sub_district_id': subDistrictId,
+        if (profileMissing != null) 'profile_missing': profileMissing,
         'progress': progress.toJson(),
       };
 }

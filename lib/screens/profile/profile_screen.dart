@@ -20,6 +20,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/support/support_widgets.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/profile/account_email_sheet.dart';
 import '../../widgets/profile/profile_child_hero.dart';
 import '../../widgets/profile/profile_link_tile.dart';
 import '../../widgets/profile/student_form_sheet.dart';
@@ -79,6 +80,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _notice = result.notice;
       _error = result.error;
+    });
+  }
+
+  Future<void> _editEmail(String? current) async {
+    final notice = await showAccountEmailSheet(context, current: current);
+    if (notice == null || !mounted) return;
+    setState(() {
+      _notice = notice;
+      _error = null;
     });
   }
 
@@ -206,6 +216,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _row('Name', account?.name ?? '—'),
               const SizedBox(height: 12),
               _row('Email', account?.email ?? 'Not set'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: UiButton(
+                  variant: UiButtonVariant.ghost,
+                  onPressed: () => _editEmail(account?.email),
+                  child: Text(
+                    account?.email == null ? 'Add email' : 'Change email',
+                    style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               _row('Phone', account?.phone ?? 'Not set'),
               const SizedBox(height: 16),

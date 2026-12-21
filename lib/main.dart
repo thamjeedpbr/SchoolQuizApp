@@ -32,6 +32,12 @@ Future<void> main() async {
     tokenProvider: () => auth.token,
     onUnauthenticated: auth.clear,
     onFeatureLocked: () => authService.refreshAccount().ignore(),
+    // Opens the "Complete your profile" sheet, then confirms against auth/me.
+    onProfileIncomplete: (missing) {
+      List<String>? list(Object? v) => v is List ? v.map((e) => '$e').toList() : null;
+      auth.applyProfileMissing(account: list(missing?['account']), student: list(missing?['student']));
+      authService.refreshAccount().ignore();
+    },
   );
   authService = AuthService(api, auth);
 
