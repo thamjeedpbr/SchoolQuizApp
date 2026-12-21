@@ -175,6 +175,16 @@ class AuthService {
     _setSessionFrom(data);
   }
 
+  /// Spends a verified `login` phone verification: signed in, no password.
+  Future<void> loginWithPhone(String reference) async {
+    final data = await api.post(
+      'auth/phone/login',
+      body: {'reference': reference, 'device_name': _deviceName},
+      anonymous: true,
+    );
+    _setSessionFrom(data);
+  }
+
   Future<void> register(Map<String, dynamic> payload) async {
     final data = await api.post(
       'auth/register',

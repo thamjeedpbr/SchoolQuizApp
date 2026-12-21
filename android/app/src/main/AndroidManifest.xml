@@ -48,5 +48,9 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!-- Phone log-in: see whether WhatsApp and WhatsApp Business are installed,
+             to offer a choice when there are both (MainActivity, "hywill/whatsapp") -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
     </queries>
 </manifest>

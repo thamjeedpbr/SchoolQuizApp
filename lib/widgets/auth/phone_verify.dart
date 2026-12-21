@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../services/phone_verification.dart';
+import '../../services/whatsapp_apps.dart';
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
 
@@ -26,6 +27,9 @@ class PhoneVerifyStep extends StatefulWidget {
     required this.begin,
     required this.onVerified,
     required this.onBack,
+    this.initial,
+    this.launchNow = false,
+    this.apps = const WhatsAppApps(),
   });
 
   final String phone;
@@ -35,6 +39,17 @@ class PhoneVerifyStep extends StatefulWidget {
   final Future<PhoneVerificationStart> Function() begin;
   final ValueChanged<String> onVerified;
   final VoidCallback onBack;
+
+  /// One the caller already opened - log-in starts it and launches WhatsApp
+  /// in the same tap, so this step begins straight at "waiting".
+  final PhoneVerificationStart? initial;
+
+  /// Open WhatsApp straight away, without waiting for the button - log-in's
+  /// one tap. Only for a WhatsApp-method [initial].
+  final bool launchNow;
+
+  /// Which WhatsApp apps the phone has. Replaced in tests.
+  final WhatsAppApps apps;
 
   @override
   State<PhoneVerifyStep> createState() => _PhoneVerifyStepState();
@@ -49,6 +64,11 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
   bool _expired = false;
   bool _opened = false;
   String? _error;
+
+  /// The WhatsApp apps installed, when the phone can say (Android). Two means
+  /// a choice: the message must go from the one that uses the typed number.
+  List<WhatsAppApp> _apps = const [];
+  bool get _choose => _apps.length > 1;
 
   /// "Send again" stays greyed out for a minute, matching the server's cooldown.
   DateTime _resendAt = DateTime.now().add(const Duration(seconds: 60));
@@ -70,7 +90,26 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
       // Only while the countdown shows; after that there is nothing to redraw.
       if (mounted && _resendIn > 0) setState(() {});
     });
-    _open();
+    final initial = widget.initial;
+    if (initial != null) {
+      _verification = initial;
+      _schedulePoll();
+      _loadApps(launch: widget.launchNow && initial.method == 'whatsapp');
+    } else {
+      _loadApps();
+      _open();
+    }
+  }
+
+  /// With [launch], opens WhatsApp straight away - unless there are two to
+  /// choose between, which only the child can do.
+  Future<void> _loadApps({bool launch = false}) async {
+    final apps = await widget.apps.installed();
+    if (!mounted) return;
+    setState(() => _apps = apps);
+    final v = _verification;
+    if (!launch || v == null || _choose) return;
+    _launch(v, apps.isEmpty ? null : apps.single);
   }
 
   @override
@@ -101,6 +140,23 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  /// Sends the child to WhatsApp with the message already written. If it will
+  /// not open, the button and the number and text to send by hand are still
+  /// on screen, so a failure here is never fatal.
+  ///
+  /// [app] opens that one exactly; without it the phone picks.
+  Future<void> _launch(PhoneVerificationStart v, [WhatsAppApp? app]) async {
+    final url = v.waUrl;
+    if (url == null) return;
+    setState(() => _opened = true);
+    if (app != null && await widget.apps.open(app, number: v.waNumber, text: v.waText ?? '')) return;
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // See above: the manual route is right there.
     }
   }
 
@@ -238,8 +294,10 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
           ),
         ] else if (!_expired) ...[
           for (final (i, step) in [
-            'Tap the button. WhatsApp opens with a message already written.',
-            'Press send in WhatsApp, from $_masked.',
+            _choose
+                ? 'Choose the WhatsApp that uses $_masked. It opens with a message already written.'
+                : 'Tap the button. WhatsApp opens with a message already written.',
+            'Press send. It has to come from $_masked - if you have two WhatsApps, use the one with this number.',
             'Come back here. We will carry on by ourselves.',
           ].indexed)
             Padding(
@@ -265,17 +323,24 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
               ),
             ),
           const SizedBox(height: 8),
-          UiButton(
-            label: 'Open WhatsApp',
-            size: UiButtonSize.lg,
-            block: true,
-            onPressed: v.waUrl == null
-                ? null
-                : () {
-                    setState(() => _opened = true);
-                    launchUrl(Uri.parse(v.waUrl!), mode: LaunchMode.externalApplication);
-                  },
-          ),
+          if (_choose)
+            for (final (i, app) in _apps.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              UiButton(
+                label: 'Open ${app.label}',
+                size: UiButtonSize.lg,
+                block: true,
+                variant: i == 0 ? UiButtonVariant.primary : UiButtonVariant.secondary,
+                onPressed: v.waUrl == null ? null : () => _launch(v, app),
+              ),
+            ]
+          else
+            UiButton(
+              label: 'Open WhatsApp',
+              size: UiButtonSize.lg,
+              block: true,
+              onPressed: v.waUrl == null ? null : () => _launch(v, _apps.isEmpty ? null : _apps.single),
+            ),
           if (_opened) ...[
             const SizedBox(height: 12),
             Container(
@@ -286,9 +351,11 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
                 children: [
                   const UiSpinner(size: 16),
                   const SizedBox(width: 8),
-                  Text(
-                    'Waiting for your message…',
-                    style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.brand700),
+                  Flexible(
+                    child: Text(
+                      'Waiting for your message…',
+                      style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.brand700),
+                    ),
                   ),
                 ],
               ),
