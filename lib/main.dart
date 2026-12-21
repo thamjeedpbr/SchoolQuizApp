@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
 import 'router.dart';
+import 'services/app_update.dart';
 import 'services/catalog.dart';
 import 'services/features.dart';
 import 'services/sound.dart';
@@ -73,6 +74,22 @@ class HywillApp extends StatefulWidget {
 
 class _HywillAppState extends State<HywillApp> {
   late final GoRouter _router = buildRouter(widget.auth);
+  late final AppUpdate _update = AppUpdate(
+    widget.prefs,
+    canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _update.start();
+  }
+
+  @override
+  void dispose() {
+    _update.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +97,7 @@ class _HywillAppState extends State<HywillApp> {
       providers: [
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.sound),
+        ChangeNotifierProvider.value(value: _update),
         Provider.value(value: widget.api),
         Provider.value(value: widget.authService),
         Provider.value(value: widget.prefs),

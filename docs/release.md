@@ -24,6 +24,18 @@ uploads it to Play. It refuses a tag that is not on `main`.
 
 Store listing text and graphics live in `fastlane/metadata/android/en-US/`.
 
+## In-app updates
+
+The app offers a new version when it is opened (`lib/services/app_update.dart`,
+Google Play's flexible in-app update). Play shows its own "Update available"
+sheet, downloads while the child carries on, and the update installs when they
+next leave the app or tap **Restart**. It never asks during a quiz, and after a
+"no" waits a day before offering the same version again.
+
+Nothing to do per release: whatever Play serves to that person's track is
+offered. It only works in a copy installed from Play, so to try it, install one
+version from the testing link, release a higher one, then reopen the app.
+
 ## One-time setup
 
 ### Upload key
