@@ -23,6 +23,7 @@ class AppHeader extends StatelessWidget {
     this.unread = 0,
     this.compact = false,
     this.gender,
+    this.child,
   });
 
   final String name;
@@ -32,6 +33,9 @@ class AppHeader extends StatelessWidget {
 
   /// Chooses the greeting character. Null gets the house (boy) artwork.
   final String? gender;
+
+  /// Under the greeting, inside the header - the home screen's topper banner.
+  final Widget? child;
 
   static const _bell = 'M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0';
 
@@ -123,6 +127,7 @@ class AppHeader extends StatelessWidget {
                       ],
                     ],
                   ),
+                  if (child != null) ...[const SizedBox(height: 12), child!],
                 ],
               ),
             ),
