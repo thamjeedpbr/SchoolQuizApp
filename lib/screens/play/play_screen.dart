@@ -251,10 +251,20 @@ class _PlayViewState extends State<_PlayView> {
       });
     }
 
+    // Behind the plans popup: no clock running on.
+    if (_needsPlan) {
+      _timer.stop();
+      _auto.stop();
+      _clearReveal();
+    }
+
     setState(() {});
   }
 
   // --- Derived ---------------------------------------------------------------
+
+  /// SUBSCRIPTION_REQUIRED: a lapsed account may play the daily quiz only.
+  bool get _needsPlan => _feed.errorCode == 'SUBSCRIPTION_REQUIRED';
 
   bool get _graded => _feed.result != null;
   bool get _canSubmit => _pending != null && !_feed.submitting;
@@ -592,6 +602,7 @@ class _PlayViewState extends State<_PlayView> {
 
   bool get _showQuestion =>
       _checkpoint == null &&
+      !_needsPlan &&
       !_feed.loading &&
       !(_dailyFeed?.unavailable ?? false) &&
       !_feed.exhausted &&
@@ -682,7 +693,7 @@ class _PlayViewState extends State<_PlayView> {
       ),
 
       // Only while a question is actually up.
-      if (_timed && _checkpoint == null && !_feed.exhausted && _feed.question != null)
+      if (_timed && _checkpoint == null && !_needsPlan && !_feed.exhausted && _feed.question != null)
         ListenableBuilder(
           listenable: _timer,
           builder: (_, _) => QuizSetTimer(remaining: _timer.remaining, fraction: _timer.fraction, urgent: _timer.urgent),
@@ -748,30 +759,10 @@ class _PlayViewState extends State<_PlayView> {
           ),
         ),
 
-      if (_feed.error != null)
+      if (_feed.error != null && !_needsPlan)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          // A lapsed family past the free daily quiz. The global popup has
-          // already said so; this is the calm note left behind it - the same
-          // words, not a red error, with the way on still one tap away.
-          child: _feed.errorCode == 'SUBSCRIPTION_REQUIRED'
-              ? UiAlert(
-                  subscriptionRequiredBody,
-                  title: subscriptionRequiredTitle,
-                  tone: UiAlertTone.info,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: UiButton(
-                        label: 'See plans',
-                        size: UiButtonSize.sm,
-                        onPressed: () => openPath(context, subscriptionPath),
-                      ),
-                    ),
-                  ),
-                )
-              : UiAlert(_feed.error, tone: UiAlertTone.error),
+          child: UiAlert(_feed.error, tone: UiAlertTone.error),
         ),
 
       _main(),
@@ -802,6 +793,23 @@ class _PlayViewState extends State<_PlayView> {
         onContinue: () => unawaited(_resume()),
         onBreak: _home,
         onRevise: () => _replay('/app/play?fix_it=1'),
+      );
+    }
+
+    // The popup says it first; this is what is left behind it, so closing the
+    // popup is never a dead end.
+    if (_needsPlan) {
+      return UiCard(
+        child: UiEmptyState(
+          emoji: '🎟️',
+          title: 'Subscribe to keep playing',
+          description:
+              'Without a plan you get one Daily Quiz a day. A plan unlocks every question, level and quiz.',
+          child: _buttons([
+            UiButton(label: 'See plans', onPressed: () => openPath(context, subscriptionPath)),
+            UiButton(label: 'Back to home', variant: UiButtonVariant.secondary, onPressed: _home),
+          ]),
+        ),
       );
     }
 

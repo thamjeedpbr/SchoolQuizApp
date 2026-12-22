@@ -99,16 +99,36 @@ Future<(String, String)?> showLeaderboardFilterSheet(
   required List<LeaderboardOption> periods,
   required String scope,
   required String period,
+  String defaultScope = RankScope.state,
+  String defaultPeriod = RankPeriod.allTime,
 }) {
   return showUiSheet<(String, String)>(
     context,
     title: 'Filter the board',
-    builder: (sheet) => _FilterSheetBody(scopes: scopes, periods: periods, scope: scope, period: period),
+    builder: (sheet) => _FilterSheetBody(
+      scopes: scopes,
+      periods: periods,
+      scope: scope,
+      period: period,
+      defaultScope: defaultScope,
+      defaultPeriod: defaultPeriod,
+    ),
   );
 }
 
 class _FilterSheetBody extends StatefulWidget {
-  const _FilterSheetBody({required this.scopes, required this.periods, required this.scope, required this.period});
+  const _FilterSheetBody({
+    required this.scopes,
+    required this.periods,
+    required this.scope,
+    required this.period,
+    required this.defaultScope,
+    required this.defaultPeriod,
+  });
+
+  /// What "Reset" goes back to.
+  final String defaultScope;
+  final String defaultPeriod;
 
   final List<LeaderboardOption> scopes;
   final List<LeaderboardOption> periods;
@@ -143,11 +163,27 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           onChanged: (v) => setState(() => _period = v),
         ),
         const SizedBox(height: 24),
-        UiButton(
-          label: 'Apply',
-          size: UiButtonSize.lg,
-          block: true,
-          onPressed: () => Navigator.of(context).pop((_scope, _period)),
+        Row(
+          children: [
+            UiButton(
+              label: 'Reset',
+              variant: UiButtonVariant.ghost,
+              disabled: _scope == widget.defaultScope && _period == widget.defaultPeriod,
+              onPressed: () => setState(() {
+                _scope = widget.defaultScope;
+                _period = widget.defaultPeriod;
+              }),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: UiButton(
+                label: 'Apply',
+                size: UiButtonSize.lg,
+                block: true,
+                onPressed: () => Navigator.of(context).pop((_scope, _period)),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -291,7 +327,11 @@ class LeaderboardPodium extends StatelessWidget {
                 for (final s in slots)
                   Expanded(
                     child: s.entry == null
-                        ? const SizedBox()
+                        ? _EmptyPlace(
+                            place: s.place,
+                            pedestal: s.height,
+                            rise: _slice(t, s.start, s.start + 0.36, Curves.easeOutBack),
+                          )
                         : _PodiumPlace(
                             entry: s.entry!,
                             place: s.place,
@@ -303,6 +343,65 @@ class LeaderboardPodium extends StatelessWidget {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// A step nobody stands on yet: an invitation, not a gap.
+class _EmptyPlace extends StatelessWidget {
+  const _EmptyPlace({required this.place, required this.pedestal, required this.rise});
+
+  final int place;
+  final double pedestal;
+  final double rise;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = place == 1 ? 64.0 : 48.0;
+    final faint = AppColors.white.withValues(alpha: 0.7);
+
+    return Semantics(
+      label: 'Place $place: could be you',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Container(
+                width: size,
+                height: size,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.white.withValues(alpha: 0.5), width: 2),
+                ),
+                child: Text('?', style: AppText.display(size: 20, color: faint)),
+              ),
+              const SizedBox(height: 8),
+              Text('Could be you!', textAlign: TextAlign.center, style: AppText.body(size: 12, weight: FontWeight.w700, color: faint)),
+              const SizedBox(height: 8),
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: rise.clamp(0.0, 1.08),
+                  child: Container(
+                    height: pedestal,
+                    width: double.infinity,
+                    alignment: Alignment.topCenter,
+                    padding: const EdgeInsets.only(top: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.white.withValues(alpha: 0.35),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    ),
+                    child: Text('$place', style: AppText.display(size: 24, color: AppColors.white)),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
