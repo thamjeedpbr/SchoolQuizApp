@@ -16,6 +16,7 @@ import '../../widgets/app_header/app_header.dart';
 import '../../widgets/dashboard/action_grid.dart';
 import '../../widgets/dashboard/banners.dart';
 import '../../widgets/dashboard/common.dart';
+import '../../widgets/dashboard/daily_card.dart';
 import '../../widgets/dashboard/start_grid.dart';
 import '../../widgets/dashboard/stats_row.dart';
 import '../../widgets/dashboard/topper_certificate.dart';
@@ -47,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The one certificate the home screen offers - the API sends best first.
   TopperTitle? _bestTitle;
   bool _loadingProgress = true;
+  final _daily = GlobalKey<DailyStatusState>();
 
   ApiClient get _api => context.read<ApiClient>();
   late final ValueNotifier<int> _received = context.read<PushService>().received;
@@ -202,13 +204,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final blocks = <Widget>[
       stats,
       if (_banners.isNotEmpty) DashboardBanners(banners: _banners),
+      // Open to every child, paid or not, once a day - so it comes first.
+      DashboardDailyCard(statusKey: _daily),
       const DashboardStartGrid(),
       DashboardActionGrid(unread: _unread),
     ];
 
     return AppPage(
       padTop: false,
-      onRefresh: _loadAll,
+      onRefresh: () => Future.wait([_loadAll(), ?_daily.currentState?.reload()]),
       children: [
         FullBleed(
           child: AppHeader(

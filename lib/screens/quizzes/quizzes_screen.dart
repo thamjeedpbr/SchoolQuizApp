@@ -9,6 +9,7 @@ import '../../services/play_modes.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/dashboard/common.dart';
+import '../../widgets/dashboard/daily_card.dart';
 import '../../widgets/dashboard/section.dart';
 import '../../widgets/dashboard/subject_row.dart';
 import '../../widgets/quiz_pick/group_categories.dart';
@@ -88,7 +89,15 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
         EqualGrid(
           columns: 2,
           gap: 10,
-          children: [for (final mode in PlayModes.modes()) QuizModeCard(mode: mode)],
+          children: [
+            for (final mode in PlayModes.modes())
+              if (mode.key == 'daily')
+                DailyStatus(
+                  builder: (context, quiz, _) => QuizModeCard(mode: mode, nextIn: nextDailyQuizIn(quiz)),
+                )
+              else
+                QuizModeCard(mode: mode),
+          ],
         ),
 
         if (_failed) ...[

@@ -18,17 +18,23 @@ import '../ui/ui.dart';
 /// Fills the height it is given, so a row of these (see `EqualRow`) keeps
 /// every Start pill on one line.
 class QuizModeCard extends StatelessWidget {
-  const QuizModeCard({super.key, required this.mode});
+  const QuizModeCard({super.key, required this.mode, this.nextIn});
   final PlayMode mode;
+
+  /// The daily quiz, once today's is done: "05:20:11" until the next one. Shown
+  /// in place of Start; the tile still opens today's result.
+  final String? nextIn;
 
   @override
   Widget build(BuildContext context) {
     final features = context.watch<Features>();
     final locked = !features.has(mode.feature);
+    final nextIn = locked ? null : this.nextIn;
+    final note = nextIn == null ? mode.note : 'Done! Next one in';
 
     return Semantics(
       button: true,
-      label: locked ? '${mode.title} - locked. Choose a plan to unlock it.' : '${mode.title}. ${mode.note}',
+      label: locked ? '${mode.title} - locked. Choose a plan to unlock it.' : nextIn == null ? '${mode.title}. ${mode.note}' : '${mode.title} - done for today. See your score and when the next one opens.',
       excludeSemantics: true,
       child: Pressable(
         onTap: () => openPath(context, locked ? Features.unlockPath(mode.feature) : mode.to),
@@ -54,7 +60,7 @@ class QuizModeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    mode.note,
+                    note,
                     textAlign: TextAlign.center,
                     style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500, height: 1.2),
                   ),
@@ -66,18 +72,18 @@ class QuizModeCard extends StatelessWidget {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
-                      color: locked ? AppColors.pink500 : mode.buttonBg,
+                      color: locked ? AppColors.pink500 : (nextIn != null ? AppColors.white : mode.buttonBg),
                       borderRadius: AppRadii.pillBorder,
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        locked ? 'Unlock' : 'Start Now',
+                        locked ? 'Unlock' : (nextIn ?? 'Start Now'),
                         maxLines: 1,
                         style: AppText.body(
                           size: AppText.xs,
                           weight: FontWeight.w700,
-                          color: locked ? AppColors.white : mode.buttonFg,
+                          color: locked ? AppColors.white : (nextIn != null ? AppColors.brand700 : mode.buttonFg),
                           height: 1,
                         ),
                       ),
