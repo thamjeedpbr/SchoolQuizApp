@@ -24,6 +24,23 @@ uploads it to Play. It refuses a tag that is not on `main`.
 
 Store listing text and graphics live in `fastlane/metadata/android/en-US/`.
 
+## Promoting a tested release
+
+Once a build has been tried on the testing track, move that same bundle to
+production - nothing is rebuilt:
+
+```bash
+gh workflow run promote-android.yml -f version=1.0.5
+```
+
+or Actions → **Promote Android** → Run workflow. Inputs: `version`, `from`
+(default `alpha`), `to` (default `production`) and an optional `rollout`
+fraction (`0.1` = a staged rollout to 10%, raised later in Play Console).
+
+Production needs production access on the Play account (see *Personal
+developer accounts* below) and the service account's *Release to production*
+permission; without either, Play refuses and the run fails with its message.
+
 ## In-app updates
 
 The app offers a new version when it is opened (`lib/services/app_update.dart`,
