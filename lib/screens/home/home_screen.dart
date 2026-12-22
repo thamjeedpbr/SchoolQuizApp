@@ -6,9 +6,11 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../models/topper.dart';
 import '../../services/features.dart';
+import '../../services/push_service.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/app/push_card.dart';
 import '../../widgets/app/welcome_guide.dart';
 import '../../widgets/app_header/app_header.dart';
 import '../../widgets/dashboard/action_grid.dart';
@@ -47,14 +49,23 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingProgress = true;
 
   ApiClient get _api => context.read<ApiClient>();
+  late final ValueNotifier<int> _received = context.read<PushService>().received;
 
   @override
   void initState() {
     super.initState();
     _loadAll();
+    // The bell lights up while the screen is open, not only on the next visit.
+    _received.addListener(_loadUnread);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) maybeShowWelcomeGuide(context);
     });
+  }
+
+  @override
+  void dispose() {
+    _received.removeListener(_loadUnread);
+    super.dispose();
   }
 
   /// Fired together, settled independently.
@@ -210,6 +221,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         for (final block in blocks) ...[const SizedBox(height: 12), block],
+        // Last, under the fold: an invitation, never in the way of practising.
+        const PushCard(margin: EdgeInsets.only(top: 12)),
       ],
     );
   }

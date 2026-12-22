@@ -11,9 +11,11 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
+import '../../services/push_service.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/app/push_card.dart';
 import '../../widgets/ui/ui.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -26,6 +28,8 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late final ApiClient _api = context.read<ApiClient>();
 
+  late final ValueNotifier<int> _received = context.read<PushService>().received;
+
   List<AppNotification> _items = [];
   bool _loading = true;
   int _filterStudent = 0;
@@ -35,11 +39,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _load();
+    _received.addListener(_loadQuietly);
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _received.removeListener(_loadQuietly);
+    super.dispose();
+  }
+
+  /// A push landed: the new row slides in without the list blinking away.
+  void _loadQuietly() => _load(quiet: true);
+
+  Future<void> _load({bool quiet = false}) async {
     final seq = ++_seq;
-    setState(() => _loading = true);
+    if (!quiet) setState(() => _loading = true);
 
     try {
       final page = await _api.list(
@@ -49,7 +63,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
       if (mounted && seq == _seq) setState(() => _items = page.items);
     } catch (_) {
-      if (mounted && seq == _seq) setState(() => _items = []);
+      if (mounted && seq == _seq && !quiet) setState(() => _items = []);
     } finally {
       if (mounted && seq == _seq) setState(() => _loading = false);
     }
@@ -127,6 +141,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         const SizedBox(height: 16),
         const AppHeroHeader(title: 'Notifications', back: true),
         const SizedBox(height: 16),
+        const PushCard(margin: EdgeInsets.only(bottom: 16)),
 
         // "Whose notifications · clear them" belongs with the list it acts on.
         if (auth.hasSeveralChildren || hasUnread) ...[

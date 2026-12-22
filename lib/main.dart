@@ -9,6 +9,8 @@ import 'router.dart';
 import 'services/app_update.dart';
 import 'services/catalog.dart';
 import 'services/features.dart';
+import 'services/push_client.dart';
+import 'services/push_service.dart';
 import 'services/sound.dart';
 import 'state/auth_store.dart';
 import 'theme/tokens.dart';
@@ -101,12 +103,32 @@ class _HywillAppState extends State<HywillApp> {
     canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
   );
 
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
+    ..banner = _showPush
+    ..openInbox = _openInbox;
+
+  /// Android shows nothing itself for a push that lands with the app open. Not
+  /// over a question or a half-written message: it is in the inbox either way.
+  void _showPush(PushText text) {
+    if (!canInterruptForUpdate(_router.state.uri.path)) return;
+    _messenger.currentState?.showSnackBar(SnackBar(
+      content: Text([text.title, text.body].where((t) => t.isNotEmpty).join('\n')),
+      action: SnackBarAction(label: 'Open', onPressed: _openInbox),
+    ));
+  }
+
+  void _openInbox() {
+    if (_router.state.uri.path != '/app/notifications') _router.push('/app/notifications');
+  }
+
   /// Re-reads the account when the family comes back to the app, at most once
   /// a minute. A plan ends at an exact moment, usually while the app sits in
   /// the background, and one bought on the website should drop its padlocks
   /// without a restart. The router listens to the store, so a screen whose
   /// feature is gone moves to the plans page on its own.
   late final AppLifecycleListener _planOnResume = AppLifecycleListener(onResume: () {
+    _push.resumed().ignore();
     if (!widget.auth.isSignedIn) return;
     final now = DateTime.now();
     if (now.difference(_lastPlanRead) < const Duration(minutes: 1)) return;
@@ -120,6 +142,9 @@ class _HywillAppState extends State<HywillApp> {
     super.initState();
     WidgetsBinding.instance.addObserver(_homeLinks);
     _update.start();
+    widget.authService.onSigningOut = _push.unregister;
+    // After the first frame, so a tapped notification has a router to open in.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _push.start().ignore());
     _planOnResume;
   }
 
@@ -128,6 +153,7 @@ class _HywillAppState extends State<HywillApp> {
     WidgetsBinding.instance.removeObserver(_homeLinks);
     _planOnResume.dispose();
     _update.dispose();
+    _push.dispose();
     super.dispose();
   }
 
@@ -138,6 +164,7 @@ class _HywillAppState extends State<HywillApp> {
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.sound),
         ChangeNotifierProvider.value(value: _update),
+        ChangeNotifierProvider.value(value: _push),
         Provider.value(value: widget.api),
         Provider.value(value: widget.authService),
         Provider.value(value: widget.prefs),
@@ -149,6 +176,7 @@ class _HywillAppState extends State<HywillApp> {
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         routerConfig: _router,
+        scaffoldMessengerKey: _messenger,
         builder: (context, child) {
           // A children's app: honour a moderate system font increase, but never
           // let a huge one break a layout.

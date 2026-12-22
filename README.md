@@ -18,7 +18,7 @@ lib/
   api/api_client.dart  the one door to the backend (envelope, token, 401, error_code)
   models/models.dart   the API contract (mirrors the web app's shared/types/api.ts)
   state/auth_store.dart  token + account + acting child; AuthService (login, switch child…)
-  services/            Catalog, Features, PlayModes/QuizTypes, Sound
+  services/            Catalog, Features, PlayModes/QuizTypes, Sound, push notifications
   theme/tokens.dart    design tokens - the web app's main.css @theme, one for one
   widgets/ui/          the Ui* kit (UiButton, UiCard, UiSelect…)
   widgets/app/         shell: bottom nav, drifting backdrop, page headers, footer
@@ -103,5 +103,5 @@ app on its next start, because the account is re-read every launch.
 
 - The public marketing site and the free taster (`/`, `/about`).
 - The PWA install prompt and the desktop sidebar.
-- Push notifications: devices are not registered yet (the backend does not send
-  pushes either).
+- Push on iOS. Android has it once `google-services.json` is added - see
+  [`docs/push-notifications.md`](docs/push-notifications.md).

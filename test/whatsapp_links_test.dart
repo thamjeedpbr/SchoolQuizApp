@@ -14,6 +14,8 @@ import 'package:hywill/screens/auth/whatsapp_sign_in_screen.dart';
 import 'package:hywill/services/app_update.dart';
 import 'package:hywill/services/catalog.dart';
 import 'package:hywill/services/features.dart';
+import 'package:hywill/services/push_client.dart';
+import 'package:hywill/services/push_service.dart';
 import 'package:hywill/services/sound.dart';
 import 'package:hywill/state/auth_store.dart';
 import 'package:hywill/widgets/dashboard/topper_certificate.dart';
@@ -82,6 +84,7 @@ Future<(GoRouter, AuthStore, _FakeApi)> _open(WidgetTester tester, String link) 
         Provider.value(value: AuthService(api, store)),
         Provider.value(value: prefs),
         ChangeNotifierProvider(create: (_) => AppUpdate(prefs, canInterrupt: () => false)),
+        ChangeNotifierProvider(create: (_) => PushService(prefs, api, store, FirebasePushClient())),
         Provider(create: (_) => Catalog(api)),
         ProxyProvider<AuthStore, Features>(update: (_, auth, _) => Features(auth)),
       ],
