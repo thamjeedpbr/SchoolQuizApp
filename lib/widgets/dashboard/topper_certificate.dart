@@ -461,7 +461,10 @@ class TopperCertificateSheet extends StatefulWidget {
 class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
   int _selected = 0;
   CertificateImages? _images;
-  bool _busy = false;
+
+  /// What is being made right now: 'share', 'png' or 'pdf'. One at a time, and
+  /// only that button shows the spinner.
+  String? _busy;
   String? _note;
   final _issuedOn = DateTime.now();
 
@@ -487,9 +490,9 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
 
   Future<void> _share() async {
     final images = _images;
-    if (images == null || _busy) return;
+    if (images == null || _busy != null) return;
     setState(() {
-      _busy = true;
+      _busy = 'share';
       _note = null;
     });
     try {
@@ -511,7 +514,7 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
     } catch (_) {
       if (mounted) setState(() => _note = 'The certificate could not be shared just now. Please try again.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -519,9 +522,9 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
   /// sheet so it can be saved - the app's version of the web's two buttons.
   Future<void> _download({required bool pdf}) async {
     final images = _images;
-    if (images == null || _busy) return;
+    if (images == null || _busy != null) return;
     setState(() {
-      _busy = true;
+      _busy = pdf ? 'pdf' : 'png';
       _note = null;
     });
     try {
@@ -544,7 +547,7 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
     } catch (_) {
       if (mounted) setState(() => _note = 'The certificate could not be saved just now. Please try again.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -618,7 +621,12 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
         ],
         if (_note != null) ...[const SizedBox(height: 16), UiAlert(_note, tone: UiAlertTone.info)],
         const SizedBox(height: 16),
-        UiButton(label: 'Share on WhatsApp', block: true, loading: _busy, onPressed: images == null ? null : _share),
+        UiButton(
+          label: 'Share on WhatsApp',
+          block: true,
+          loading: _busy == 'share',
+          onPressed: images == null ? null : _share,
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -627,6 +635,7 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
                 label: 'Download PNG',
                 variant: UiButtonVariant.secondary,
                 block: true,
+                loading: _busy == 'png',
                 onPressed: images == null ? null : () => _download(pdf: false),
               ),
             ),
@@ -636,6 +645,7 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
                 label: 'Download PDF',
                 variant: UiButtonVariant.secondary,
                 block: true,
+                loading: _busy == 'pdf',
                 onPressed: images == null ? null : () => _download(pdf: true),
               ),
             ),
