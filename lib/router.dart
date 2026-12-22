@@ -50,6 +50,28 @@ const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/ap
 /// Whether a path is one of the five tabs, which are switched to, not pushed.
 bool isTab(String path) => _tabs.contains(path);
 
+/// A link without the website's address in front: the part that names a screen.
+String pathOf(Uri uri) => uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
+
+/// Opens an in-app path that came from outside - a notification or a link -
+/// over whatever the child has on screen.
+void openFromOutside(GoRouter router, String path) {
+  final here = router.state.uri;
+  if (pathOf(here) == path) return;
+
+  final to = Uri.parse(path).path;
+  if (isTab(to)) {
+    router.go(path);
+  } else if (to == '/app/play' && here.path == to) {
+    // One quiz at a time: a timed one must not run on underneath.
+    router.pushReplacement(path);
+  } else {
+    // Pushed, so back returns to where they were, and a second quiz set does
+    // not keep showing the first.
+    router.push(path);
+  }
+}
+
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);
 
@@ -78,7 +100,7 @@ GoRouter buildRouter(AuthStore auth) {
 
       if (inApp && !auth.isSignedIn) {
         // Remember where they were heading, and send them back after log-in.
-        return Uri(path: '/auth/login', queryParameters: {'next': state.uri.toString()}).toString();
+        return Uri(path: '/auth/login', queryParameters: {'next': pathOf(state.uri)}).toString();
       }
 
       if (onEntry && auth.isSignedIn) return '/app';

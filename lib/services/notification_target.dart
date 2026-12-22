@@ -112,11 +112,11 @@ class NotificationOpener {
       } catch (_) {
         // Not somebody else's quiz under the wrong name: the message itself.
         say('We could not switch student. Try again.');
-        return _go(NotificationTarget.inbox);
+        return openFromOutside(router, NotificationTarget.inbox);
       }
     }
 
-    _go(target.path);
+    openFromOutside(router, target.path);
   }
 
   /// The child to switch to, or null to stay as we are.
@@ -129,20 +129,5 @@ class NotificationOpener {
     if (onAccount() == null) await auth.settled();
 
     return onAccount();
-  }
-
-  void _go(String path) {
-    final here = router.state.uri;
-    if (here.toString() == path) return;
-
-    final to = Uri.parse(path).path;
-    if (isTab(to)) {
-      router.go(path);
-    } else if (to == '/app/play' && here.path == to) {
-      // One quiz at a time: a timed one must not run on underneath.
-      router.pushReplacement(path);
-    } else {
-      router.push(path);
-    }
   }
 }

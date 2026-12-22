@@ -28,9 +28,11 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- The links our WhatsApp chat sends: "Open app", sign-in and reset.
-                 Only these: the app itself opens other pages of the site (plans,
-                 privacy, delete account) and they must reach the browser.
+            <!-- The website's pages that have a screen here, and the links our
+                 WhatsApp chat sends. Listed one by one, never all of /app: the
+                 app itself opens /app/subscription, privacy, about and delete
+                 account on the site, and those must reach the browser.
+                 A new screen that people may link to is added here.
                  Verified against hywill.in/.well-known/assetlinks.json. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
@@ -40,6 +42,20 @@
                 <data android:host="hywill.in"/>
                 <data android:path="/"/>
                 <data android:path="/app"/>
+                <data android:path="/app/quizzes"/>
+                <data android:pathPrefix="/app/quizzes/"/>
+                <data android:path="/app/groups"/>
+                <data android:pathPrefix="/app/groups/"/>
+                <data android:path="/app/journey"/>
+                <data android:path="/app/leaderboards"/>
+                <data android:path="/app/notifications"/>
+                <data android:path="/app/play"/>
+                <data android:path="/app/practice"/>
+                <data android:path="/app/profile"/>
+                <data android:path="/app/progress"/>
+                <data android:path="/app/rewards"/>
+                <data android:path="/app/timed"/>
+                <data android:path="/app/tutorial"/>
                 <data android:path="/auth/whatsapp"/>
                 <data android:path="/auth/reset-password"/>
             </intent-filter>
