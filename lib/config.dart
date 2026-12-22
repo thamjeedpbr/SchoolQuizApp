@@ -23,9 +23,11 @@ abstract final class AppConfig {
   /// exactly as the web app ships (`NUXT_PUBLIC_AUTO_SUBMIT_MS`).
   static const autoSubmitMs = int.fromEnvironment('AUTO_SUBMIT_MS', defaultValue: 0);
 
-  /// Whether the app may take payment itself (Razorpay checkout on the plans
-  /// screen). Off by default: Apple and Google both require their own billing
-  /// for digital subscriptions sold inside an app, so the store builds show
-  /// the plans and send the family to the website to buy instead.
-  static const inAppCheckout = bool.fromEnvironment('IN_APP_CHECKOUT', defaultValue: false);
+  /// Whether the Android app takes payment itself: Razorpay's native checkout
+  /// opens on the plans screen and the app confirms the payment with the server.
+  /// On by default. Build with `--dart-define=IN_APP_CHECKOUT=false` to send
+  /// Android families to the website to buy instead. iOS never takes payment in
+  /// the app (Apple requires its own billing for digital subscriptions), and
+  /// the web build has the website's own checkout.
+  static const inAppCheckout = bool.fromEnvironment('IN_APP_CHECKOUT', defaultValue: true);
 }
