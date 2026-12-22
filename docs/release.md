@@ -19,27 +19,29 @@ uploads it to Play. It refuses a tag that is not on `main`.
   The first, hand-uploaded build was `1.0.0` / code `1`.
 - **What's new** text comes from `distribution/whatsnew/whatsnew-en-US`
   (max 500 characters) - edit it before tagging.
-- **Track**: the repository variable `PLAY_TRACK` (default `alpha` = closed
-  testing). Set it to `production` once Play has granted production access.
+- **Tracks**: every release goes to **closed testing** (`alpha`) and
+  **internal testing** - uploaded to closed testing, then copied to internal
+  (Play refuses the same version code twice). Never to production.
 
 Store listing text and graphics live in `fastlane/metadata/android/en-US/`.
 
-## Promoting a tested release
+## Promoting a release
 
-Once a build has been tried on the testing track, move that same bundle to
-production - nothing is rebuilt:
+Releases stop at the two testing tracks. To copy one to another track by hand,
+nothing rebuilt:
 
 ```bash
-gh workflow run promote-android.yml -f version=1.0.5
+gh workflow run promote-android.yml -f version=1.0.7 -f to=beta
 ```
 
 or Actions → **Promote Android** → Run workflow. Inputs: `version`, `from`
-(default `alpha`), `to` (default `production`) and an optional `rollout`
-fraction (`0.1` = a staged rollout to 10%, raised later in Play Console).
+(default `alpha`), `to` (default `internal`) and an optional `rollout`
+fraction (`0.1` = a staged rollout to 10%).
 
-Production needs production access on the Play account (see *Personal
-developer accounts* below) and the service account's *Release to production*
-permission; without either, Play refuses and the run fails with its message.
+`production` is only ever chosen on purpose. It needs production access on the
+Play account (see *Personal developer accounts* below) and the service
+account's *Release to production* permission; without either, Play refuses
+and the run fails with its message.
 
 ## In-app updates
 
@@ -72,7 +74,7 @@ a lost upload key can be reset through Play support - but that takes days.
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `PLAY_SERVICE_ACCOUNT_JSON` | the service-account JSON key (below) |
 
-Optional variables: `PLAY_TRACK`, `API_BASE` (default
+Optional variables: `API_BASE` (default
 `https://quiz.quikpair.com/api/v1`), `SITE_URL` (default `https://hywill.in`).
 
 ### Play service account
@@ -91,5 +93,5 @@ uploaded by hand in Play Console.
 ## Personal developer accounts
 
 Play requires a closed test with at least 12 testers opted in for 14 days before
-it grants production access to a personal account. Until then, releases go to
-the closed testing (`alpha`) track.
+it grants production access to a personal account. Releases go to the
+internal and closed testing tracks either way.

@@ -26,9 +26,9 @@ on:
         type: choice
         options: [internal, alpha, beta]
       to:
-        description: Track to move it to
+        description: Track to copy it to (production only when chosen on purpose)
         required: true
-        default: production
+        default: internal
         type: choice
         options: [internal, alpha, beta, production]
       rollout:
