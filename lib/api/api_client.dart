@@ -116,7 +116,9 @@ class ApiClient {
     this.onProfileIncomplete,
     this.onSubscriptionRequired,
     this.localeProvider,
-  });
+    this.deviceHeaders,
+    http.Client? httpClient,
+  }) : _http = httpClient ?? http.Client();
 
   /// Reads the current token - from AuthStore.
   final String? Function() tokenProvider;
@@ -134,7 +136,12 @@ class ApiClient {
   /// the error is still thrown, so the screen can settle into its own state.
   final void Function()? onSubscriptionRequired;
 
-  final http.Client _http = http.Client();
+  /// What `readDeviceHeaders` found, sent on every request. Read once at startup;
+  /// the first requests wait for it, since they are the ones that sign in or
+  /// re-read the account.
+  final Future<Map<String, String>>? deviceHeaders;
+
+  final http.Client _http;
 
   static const _timeout = Duration(seconds: 25);
 
@@ -228,6 +235,15 @@ class ApiClient {
 
     final token = tokenProvider();
     if (!anonymous && token != null) headers['Authorization'] = 'Bearer $token';
+
+    // After the token: signing out must not empty it while this waits.
+    if (deviceHeaders != null) {
+      try {
+        headers.addAll(await deviceHeaders!);
+      } catch (_) {
+        // Support loses a detail; the family's request still goes.
+      }
+    }
 
     http.Response response;
 

@@ -8,6 +8,7 @@ import 'api/api_client.dart';
 import 'router.dart';
 import 'services/app_update.dart';
 import 'services/catalog.dart';
+import 'services/device_headers.dart';
 import 'services/features.dart';
 import 'services/push_client.dart';
 import 'services/push_service.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
   late final AuthService authService;
   final api = ApiClient(
     tokenProvider: () => auth.token,
+    deviceHeaders: readDeviceHeaders(),
     onUnauthenticated: auth.clear,
     onFeatureLocked: () => authService.refreshAccount().ignore(),
     // Opens the "Complete your profile" sheet, then confirms against auth/me.
