@@ -1,0 +1,96 @@
+# Moves a release already on Google Play from one track to another - by
+# default from closed testing (alpha) to production - without rebuilding.
+# The bundle Play serves is the exact one testers tried.
+#
+# Run it from Actions -> Promote Android -> Run workflow, or:
+#
+#   gh workflow run promote-android.yml -f version=1.0.5
+#
+# The version code is worked out from the version the same way
+# release-android.yml does (major*10000 + minor*100 + patch), so it promotes
+# exactly the build that tag produced. Needs the PLAY_SERVICE_ACCOUNT_JSON
+# secret, with "Release to production" permission for a production promotion.
+name: Promote Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to promote, e.g. 1.0.5
+        required: true
+      from:
+        description: Track it is on now
+        required: true
+        default: alpha
+        type: choice
+        options: [internal, alpha, beta]
+      to:
+        description: Track to move it to
+        required: true
+        default: production
+        type: choice
+        options: [alpha, beta, production]
+      rollout:
+        description: Share of users for a staged rollout (0.1 = 10%). Empty = everyone.
+        required: false
+        default: ''
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Version code from version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          ROLLOUT: ${{ inputs.rollout }}
+        run: |
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Version must look like 1.2.3 (got $VERSION)"; exit 1
+          fi
+          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          echo "code=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))" >> "$GITHUB_OUTPUT"
+          if [[ -n "$ROLLOUT" ]] && ! [[ "$ROLLOUT" =~ ^0?\.[0-9]+$ ]]; then
+            echo "::error::Rollout must be a fraction below 1, like 0.1 (got $ROLLOUT)"; exit 1
+          fi
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - run: gem install fastlane --no-document
+
+      - name: Promote on Google Play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          CODE: ${{ steps.version.outputs.code }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          ROLLOUT: ${{ inputs.rollout }}
+        run: |
+          STATUS=completed
+          EXTRA=()
+          if [[ -n "$ROLLOUT" ]]; then
+            STATUS=inProgress
+            EXTRA+=("rollout:$ROLLOUT")
+          fi
+          fastlane run upload_to_play_store \
+            package_name:com.hywill.learning \
+            json_key_data:"$PLAY_JSON" \
+            track:"$FROM" \
+            track_promote_to:"$TO" \
+            track_promote_release_status:"$STATUS" \
+            version_code:"$CODE" \
+            skip_upload_apk:true \
+            skip_upload_aab:true \
+            skip_upload_metadata:true \
+            skip_upload_changelogs:true \
+            skip_upload_images:true \
+            skip_upload_screenshots:true \
+            "${EXTRA[@]}"
