@@ -19,7 +19,7 @@ import '../../widgets/ui/ui.dart';
 ///
 /// The other progress screens answer "how am I doing" with numbers. This one
 /// answers "how far have I come, and how far is left" with a picture. One
-/// screen, one question, one call (`me/journey`), plus the Fix-it Box count.
+/// screen, one question, one call (`me/journey`), plus the Smart Revision count.
 class JourneyScreen extends StatefulWidget {
   const JourneyScreen({super.key});
 
@@ -81,7 +81,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
     }
   }
 
-  /// The Fix-it Box count. Decoration on this screen, never a reason to show
+  /// The Smart Revision count. Decoration on this screen, never a reason to show
   /// an error - and not asked for at all when the plan has no revision.
   Future<void> _loadFixIt() async {
     if (!context.read<Features>().has(Feature.review)) return;
@@ -215,7 +215,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                   ),
                 ),
             ],
-            // Room under the map for the floating Fix-it button.
+            // Room under the map for the floating Smart Revision button.
             if (showFixIt) const SizedBox(height: 72),
           ],
         ),
@@ -339,7 +339,7 @@ class _NewQuestionsBanner extends StatelessWidget {
   }
 }
 
-/// The floating Fix-it Box button: pink because it is the thing to tap, the
+/// The floating Smart Revision button: pink because it is the thing to tap, the
 /// count gold because it is a pile of points still waiting to be earned.
 class _FixItButton extends StatelessWidget {
   const _FixItButton({required this.locked, required this.total});
@@ -365,7 +365,7 @@ class _FixItButton extends StatelessWidget {
       },
       child: Semantics(
         button: true,
-        label: locked ? 'Fix-it Box: unlock with a plan' : 'Fix-it Box: $total questions to fix',
+        label: locked ? 'Smart Revision: unlock with a plan' : 'Smart Revision: $total questions to revise',
         child: ExcludeSemantics(
           child: Pressable(
             onTap: () => locked
@@ -387,10 +387,10 @@ class _FixItButton extends StatelessWidget {
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: AppColors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
-                    child: const Emoji('🛠️', size: 20),
+                    child: const Emoji('🧠', size: 20),
                   ),
                   const SizedBox(width: 8),
-                  Text('Fix-it Box', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.white)),
+                  Text('Smart Revision', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.white)),
                   const SizedBox(width: 8),
                   if (locked)
                     const UiLockBadge(small: true)
@@ -402,7 +402,7 @@ class _FixItButton extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
                       child: Text(
-                        total > 99 ? '99+' : '$total',
+                        '$total',
                         style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.ink900),
                       ),
                     ),
