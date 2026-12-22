@@ -1,4 +1,5 @@
-# Builds the Android App Bundle and uploads it to Google Play whenever a
+# Builds the Android App Bundle and publishes it to Google Play's internal and
+# closed testing tracks (never production) whenever a
 # version tag (v1.2.3) is pushed for a commit on main.
 #
 #   git tag v1.0.1 && git push origin v1.0.1
@@ -97,11 +98,40 @@ jobs:
           packageName: com.hywill.learning
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           releaseName: ${{ steps.version.outputs.name }}
-          # internal | alpha (closed testing) | beta (open testing) | production
-          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          # Closed testing. Releases go to the two testing tracks only - this
+          # step and the next - never to production.
+          track: alpha
           status: completed
           whatsNewDirectory: distribution/whatsnew
           mappingFile: build/app/outputs/mapping/release/mapping.txt
+
+      # The same bundle onto internal testing too. Play will not take one
+      # version code twice, so it is copied from closed testing rather than
+      # uploaded again; it stays on closed testing as well.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - run: gem install fastlane --no-document
+
+      - name: Copy to internal testing
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          fastlane run upload_to_play_store \
+            package_name:com.hywill.learning \
+            json_key_data:"$PLAY_JSON" \
+            track:alpha \
+            track_promote_to:internal \
+            track_promote_release_status:completed \
+            version_code:"$CODE" \
+            skip_upload_apk:true \
+            skip_upload_aab:true \
+            skip_upload_metadata:true \
+            skip_upload_changelogs:true \
+            skip_upload_images:true \
+            skip_upload_screenshots:true
 
       - name: Clean up signing key
         if: always()
