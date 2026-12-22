@@ -1595,6 +1595,9 @@ class AppNotification {
     this.studentId,
     this.studentName,
     this.supportTicketId,
+    this.destination,
+    this.destinationId,
+    this.studentIds = const [],
     this.isRead = false,
     this.readAt,
     required this.createdAt,
@@ -1610,6 +1613,14 @@ class AppNotification {
 
   /// Set on help desk notifications, so tapping one opens the thread.
   final int? supportTicketId;
+
+  /// Where tapping it leads, and the id that needs - `NotificationTarget`.
+  /// Null from a server that predates it.
+  final String? destination;
+  final String? destinationId;
+
+  /// The children it is about; empty for the whole family.
+  final List<int> studentIds;
   final bool isRead;
   final String? readAt;
   final String createdAt;
@@ -1623,6 +1634,9 @@ class AppNotification {
         studentId: studentId,
         studentName: studentName,
         supportTicketId: supportTicketId,
+        destination: destination,
+        destinationId: destinationId,
+        studentIds: studentIds,
         isRead: isRead ?? this.isRead,
         readAt: readAt ?? this.readAt,
         createdAt: createdAt,
@@ -1637,6 +1651,12 @@ class AppNotification {
         studentId: asIntOrNull(j['student_id']),
         studentName: asStr(j['student_name']),
         supportTicketId: asIntOrNull(j['support_ticket_id']),
+        destination: asStr(j['destination']),
+        destinationId: asStr(j['destination_id']),
+        studentIds: [
+          if (j['student_ids'] case final List<dynamic> ids)
+            for (final id in ids) ?asIntOrNull(id),
+        ],
         isRead: asBool(j['is_read']),
         readAt: asStr(j['read_at']),
         createdAt: asStr(j['created_at']) ?? '',

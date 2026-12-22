@@ -3,8 +3,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// What a push says, for the moment it lands with the app open.
-typedef PushText = ({String title, String body});
+import 'notification_target.dart';
+
+/// What a push says and where it leads, for the moment it lands with the app open.
+typedef PushText = ({String title, String body, NotificationTarget target});
 
 /// The phone's side of push notifications. An interface so [PushService] can be
 /// tested without Firebase.
@@ -27,10 +29,10 @@ abstract interface class PushClient {
   Stream<PushText> get onForeground;
 
   /// A tapped notification, with the app in the background.
-  Stream<void> get onTap;
+  Stream<NotificationTarget> get onTap;
 
-  /// Whether a tapped notification is what started the app. True once.
-  Future<bool> openedByTap();
+  /// The tapped notification that started the app, if one did. Given once.
+  Future<NotificationTarget?> openedByTap();
 }
 
 /// Firebase Cloud Messaging. Android only until the iOS app has an APNs key.
@@ -79,12 +81,20 @@ class FirebasePushClient implements PushClient {
 
   @override
   Stream<PushText> get onForeground => FirebaseMessaging.onMessage.map(
-    (m) => (title: m.notification?.title ?? 'Hywill', body: m.notification?.body ?? ''),
+    (m) => (
+      title: m.notification?.title ?? 'Hywill',
+      body: m.notification?.body ?? '',
+      target: NotificationTarget.fromPush(m.data),
+    ),
   );
 
   @override
-  Stream<void> get onTap => FirebaseMessaging.onMessageOpenedApp.map((_) {});
+  Stream<NotificationTarget> get onTap =>
+      FirebaseMessaging.onMessageOpenedApp.map((m) => NotificationTarget.fromPush(m.data));
 
   @override
-  Future<bool> openedByTap() async => await _fcm.getInitialMessage() != null;
+  Future<NotificationTarget?> openedByTap() async {
+    final message = await _fcm.getInitialMessage();
+    return message == null ? null : NotificationTarget.fromPush(message.data);
+  }
 }

@@ -24,14 +24,25 @@ offered anywhere.
 |---|---|
 | `lib/services/push_client.dart` | The only code that touches Firebase, behind an interface for the tests. |
 | `lib/services/push_service.dart` | On, off, registering with `POST /devices`, and what a push or a tap does. |
+| `lib/services/notification_target.dart` | Which screen each destination key means, and opening it. |
+| `HywillMessagingService.kt` | Adds the logo in colour to what Firebase shows. |
 | `lib/widgets/app/push_card.dart` | The invitation (home, inbox) and the on/off control (profile). |
 | `MainActivity.kt` | The notification channel, and opening the phone's settings. |
 
 - **Android 13+ asks for permission**, only after a tap on our own card. Once refused,
   the profile card leads to the phone's settings.
-- **App closed or in the background:** Android shows the notification; a tap opens the
-  inbox. **App open:** a short message with *Open*, and the bell and inbox refresh. Not
+- **App closed or in the background:** Android shows the notification; a tap opens
+  what it is about. **App open:** a short message with *Open*, and the bell and inbox refresh. Not
   during a question, a help-desk message or sign-up.
+- **Where a tap goes** is a key in the message (`daily_quiz`, `question_group` + id), never
+  an address. A key this version does not know opens the inbox. A row in the inbox opens
+  the same way.
+- **About another child on the account?** It switches to them first and says "Now
+  answering as …". If that fails it opens the inbox, never a quiz under the wrong name.
+- **The logo.** Android paints the small icon (`ic_notification`) in one colour, whatever
+  it is given. The logo in colour is the *large* icon, which Firebase cannot set: once it
+  has shown a notification, `HywillMessagingService` shows the same one again with the logo
+  on it. Phone makers choose where it goes; if it fails, the plain one stays.
 - **Signing out** removes the device from the account, and so does a session that ends
   by itself.
 - The device is registered by **token**, which the plugin marks deprecated. Its

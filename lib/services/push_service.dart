@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../state/auth_store.dart';
+import 'notification_target.dart';
 import 'push_client.dart';
 
 enum PushStatus {
@@ -49,8 +50,8 @@ class PushService extends ChangeNotifier {
   /// Set by the app: shows a push that landed with the app open.
   void Function(PushText text)? banner;
 
-  /// Set by the app: opens the inbox.
-  VoidCallback? openInbox;
+  /// Set by the app: goes where a tapped notification leads.
+  void Function(NotificationTarget target)? open;
 
   bool _ready = false;
   bool _wasSignedIn = false;
@@ -75,7 +76,7 @@ class PushService extends ChangeNotifier {
         received.value++;
         banner?.call(text);
       }),
-      _client.onTap.listen((_) => _tapped()),
+      _client.onTap.listen(tapped),
     ]);
 
     _wasSignedIn = _auth.isSignedIn;
@@ -83,13 +84,22 @@ class PushService extends ChangeNotifier {
 
     // A failure is retried on the next launch; nothing on screen waits on it.
     _sync().ignore();
-    if (await _client.openedByTap()) _tapped();
+    final launch = await _client.openedByTap();
+    if (launch != null) tapped(launch);
   }
 
-  void _tapped() {
+  /// A notification was tapped: on the phone, or "Open" on [banner].
+  void tapped(NotificationTarget target) {
     if (!_auth.isSignedIn || _disposed) return;
     received.value++;
-    openInbox?.call();
+    _markRead(target.notificationId).ignore();
+    open?.call(target);
+  }
+
+  Future<void> _markRead(String? id) async {
+    if (id == null) return;
+    await _api.post('notifications/${Uri.encodeComponent(id)}/read');
+    if (!_disposed) received.value++;
   }
 
   void _authChanged() {

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hywill/api/api_client.dart';
 import 'package:hywill/models/models.dart';
+import 'package:hywill/services/notification_target.dart';
 import 'package:hywill/services/push_client.dart';
 import 'package:hywill/services/push_service.dart';
 import 'package:hywill/state/auth_store.dart';
@@ -18,7 +19,7 @@ class FakeClient implements PushClient {
 
   /// What the family answers when Android asks.
   bool answer = true;
-  bool launchedByTap = false;
+  NotificationTarget? launchedByTap;
   int tokens = 0;
   int asked = 0;
   int settingsOpened = 0;
@@ -26,7 +27,7 @@ class FakeClient implements PushClient {
 
   final token = StreamController<String>.broadcast(sync: true);
   final foreground = StreamController<PushText>.broadcast(sync: true);
-  final tap = StreamController<void>.broadcast(sync: true);
+  final tap = StreamController<NotificationTarget>.broadcast(sync: true);
 
   @override
   Future<bool> init() async => configured;
@@ -49,9 +50,9 @@ class FakeClient implements PushClient {
   @override
   Stream<PushText> get onForeground => foreground.stream;
   @override
-  Stream<void> get onTap => tap.stream;
+  Stream<NotificationTarget> get onTap => tap.stream;
   @override
-  Future<bool> openedByTap() async => launchedByTap;
+  Future<NotificationTarget?> openedByTap() async => launchedByTap;
 }
 
 class _FakeApi extends ApiClient {
@@ -198,27 +199,33 @@ void main() {
     PushText? shown;
     push.banner = (t) => shown = t;
     await push.start();
-    client.foreground.add((title: 'New badge', body: 'Well done'));
+    client.foreground.add((title: 'New badge', body: 'Well done', target: const NotificationTarget(destination: 'badges')));
     expect(shown?.title, 'New badge');
+    expect(shown?.target.path, '/app/rewards');
     expect(push.received.value, 1);
   });
 
-  test('a tap opens the inbox, whether or not the app was running', () async {
-    client.launchedByTap = true;
+  test('a tap opens its destination, whether or not the app was running', () async {
+    client.launchedByTap = const NotificationTarget(destination: 'daily_quiz', notificationId: 'n1');
     await setUpWith();
-    var opened = 0;
-    push.openInbox = () => opened++;
+    final opened = <String>[];
+    push.open = (t) => opened.add(t.path);
     await push.start();
-    expect(opened, 1);
-    client.tap.add(null);
-    expect(opened, 2);
+    expect(opened, ['/app/play?daily=1']);
+    client.tap.add(const NotificationTarget(destination: 'leaderboards'));
+    expect(opened.last, '/app/leaderboards');
+
+    // Opening it is reading it, and the bell hears about that.
+    await settle();
+    expect(api.calls, contains('POST notifications/n1/read'));
+    expect(push.received.value, 3);
   });
 
   test('a tap while signed out opens nothing', () async {
-    client.launchedByTap = true;
+    client.launchedByTap = const NotificationTarget(destination: 'daily_quiz');
     await setUpWith(signedIn: false);
     var opened = 0;
-    push.openInbox = () => opened++;
+    push.open = (_) => opened++;
     await push.start();
     expect(opened, 0);
   });
