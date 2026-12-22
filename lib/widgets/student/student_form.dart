@@ -45,7 +45,8 @@ class _StudentFormState extends State<StudentForm> {
   late int? _gradeId = widget.student?.grade?.id;
   late String _medium = widget.student?.mediumPreference ?? 'ml';
   late String _dob = widget.student?.dob ?? '';
-  late String _gender = widget.student?.gender ?? '';
+  /// Only what the API accepts: an older "other" reads as not given.
+  late String _gender = switch (widget.student?.gender) { 'female' => 'female', 'male' => 'male', _ => '' };
   late int? _schoolId = widget.student?.school?.id;
   late String? _schoolNameOther = widget.student?.schoolNameOther;
   int? _districtId;
