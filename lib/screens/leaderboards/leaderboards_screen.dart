@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../models/topper.dart';
 import '../../state/auth_store.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/leaderboard/leaderboard_widgets.dart';
@@ -52,6 +53,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   /// The child is not among the rows on screen: pin where they stand.
   LeaderboardOutside? _outside;
 
+  /// Their certificate for the board on screen, for the pinned card's button.
+  TopperTitle? _certificate;
+
   /// When the board on screen was worked out - reported by the card once it loads.
   LeaderboardFreshness _freshness = const LeaderboardFreshness();
 
@@ -74,6 +78,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       _scope = scope;
       _period = period;
       _outside = null;
+      _certificate = null;
       _freshness = const LeaderboardFreshness();
     });
   }
@@ -117,12 +122,15 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
               onFreshness: (f) {
                 if (mounted) setState(() => _freshness = f);
               },
+              onCertificate: (t) {
+                if (mounted) setState(() => _certificate = t);
+              },
             ),
             // Under the board: a footnote to that card, pulled tight to it.
             const SizedBox(height: 12),
             LeaderboardFreshnessNote(period: _period, freshness: _freshness),
             // Room under the note for the pinned "You" card.
-            if (outside != null) const SizedBox(height: 84),
+            if (outside != null) SizedBox(height: _certificate == null ? 84 : 120),
           ],
         ),
         if (outside != null)
@@ -137,6 +145,10 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                   key: ValueKey('$_scope/$_period'),
                   outside: outside,
                   student: student,
+                  onCertificate: switch (_certificate) {
+                    final title? => () => showBoardCertificate(context, title),
+                    null => null,
+                  },
                 ),
               ),
             ),

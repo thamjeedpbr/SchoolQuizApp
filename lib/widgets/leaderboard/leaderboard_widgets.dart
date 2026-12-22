@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
+import '../../models/topper.dart';
 import '../../router.dart';
+import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
+import '../dashboard/topper_certificate.dart';
 import '../ui/ui.dart';
 import '../../services/features.dart';
 
@@ -460,8 +465,11 @@ class _PodiumPlace extends StatelessWidget {
 /// One place below the podium. The child's own row is highlighted - on a board
 /// of five hundred, finding yourself is the point.
 class LeaderboardRow extends StatelessWidget {
-  const LeaderboardRow({super.key, required this.entry});
+  const LeaderboardRow({super.key, required this.entry, this.onCertificate});
   final LeaderboardEntry entry;
+
+  /// Set on the child's own row when a certificate is on offer for this board.
+  final VoidCallback? onCertificate;
 
   @override
   Widget build(BuildContext context) {
@@ -472,7 +480,7 @@ class LeaderboardRow extends StatelessWidget {
       if (s.school != null && s.school!.isNotEmpty) s.school!,
     ].join(' · ');
 
-    return Semantics(
+    final row = Semantics(
       label: 'Rank ${entry.rank}: ${s.name}${me ? ' (you)' : ''}, ${fmtNum(entry.points)} points',
       child: ExcludeSemantics(
         child: Container(
@@ -544,7 +552,77 @@ class LeaderboardRow extends StatelessWidget {
         ),
       ),
     );
+
+    final certificate = onCertificate;
+    if (certificate == null) return row;
+
+    // Outside the row's own Semantics, which would swallow the button.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: LeaderboardCertificateButton(onPressed: certificate),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// "🏆 Certificate", the small pink pill on the child's own place.
+class LeaderboardCertificateButton extends StatelessWidget {
+  const LeaderboardCertificateButton({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Semantics(
+        button: true,
+        label: 'Get your certificate',
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: Pressable(
+          onTap: onPressed,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: AppColors.pink500,
+              borderRadius: AppRadii.pillBorder,
+              boxShadow: AppShadows.lift,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Emoji('🏆', size: 13),
+                const SizedBox(width: 6),
+                Text('Certificate', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The certificate sheet for the child's own place on one board.
+void showBoardCertificate(BuildContext context, TopperTitle title) {
+  final student = context.read<AuthStore>().student;
+  showTopperCertificate(
+    context,
+    name: student?.name ?? '',
+    titles: [title],
+    school: student?.school?.nameEn ?? student?.schoolNameOther,
+    gender: student?.gender,
+    exam: student?.examCategory?.code,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -561,10 +639,13 @@ class LeaderboardOutside {
 /// Where the child stands when they are not in the rows on screen - pinned at
 /// the bottom so "where am I?" never needs a scroll.
 class LeaderboardYouCard extends StatelessWidget {
-  const LeaderboardYouCard({super.key, required this.outside, this.student});
+  const LeaderboardYouCard({super.key, required this.outside, this.student, this.onCertificate});
 
   final LeaderboardOutside outside;
   final Student? student;
+
+  /// Set when a certificate is on offer for this board.
+  final VoidCallback? onCertificate;
 
   @override
   Widget build(BuildContext context) {
@@ -616,7 +697,15 @@ class LeaderboardYouCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (st != null)
-            Text('⭐ ${fmtNum(st.points)}', style: AppText.display(size: 16, color: AppColors.accent300, height: 1.2))
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('⭐ ${fmtNum(st.points)}',
+                    style: AppText.display(size: 16, color: AppColors.accent300, height: 1.2)),
+                if (onCertificate != null) LeaderboardCertificateButton(onPressed: onCertificate!),
+              ],
+            )
           else
             UiButton(label: 'Play', size: UiButtonSize.sm, onPressed: () => context.push('/app/play')),
         ],
@@ -625,6 +714,7 @@ class LeaderboardYouCard extends StatelessWidget {
 
     return Semantics(
       container: true,
+      explicitChildNodes: onCertificate != null,
       label: st == null ? 'You are not on this board yet' : 'Your place: ${st.rank}, ${fmtNum(st.points)} points',
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
@@ -661,6 +751,7 @@ class LeaderboardBoardCard extends StatefulWidget {
     this.limit = 10,
     this.onOutside,
     this.onFreshness,
+    this.onCertificate,
   });
 
   final String scope;
@@ -681,6 +772,10 @@ class LeaderboardBoardCard extends StatefulWidget {
   /// worked out, for [LeaderboardFreshnessNote].
   final ValueChanged<LeaderboardFreshness>? onFreshness;
 
+  /// The child's certificate for this board, at any rank; null when they are
+  /// not on it or certificates are switched off.
+  final ValueChanged<TopperTitle?>? onCertificate;
+
   @override
   State<LeaderboardBoardCard> createState() => LeaderboardBoardCardState();
 }
@@ -693,6 +788,8 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
   /// True when the child has no school, district and so on - not an error.
   bool _unavailable = false;
   bool _failed = false;
+
+  TopperTitle? _certificate;
 
   /// Drops a response that lands after the filters have moved on.
   int _request = 0;
@@ -724,6 +821,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       // heading.
       _entries = const [];
       _total = 0;
+      _certificate = null;
       load();
     }
   }
@@ -743,6 +841,9 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       'subject_id': widget.subjectId,
       'exam_category_id': widget.examCategoryId,
     };
+
+    // Settled on its own: a board without a certificate is still a board.
+    unawaited(_loadCertificate(api, query, id));
 
     try {
       final page = await api.list(
@@ -784,6 +885,19 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
     }
   }
 
+  Future<void> _loadCertificate(ApiClient api, Map<String, Object?> query, int id) async {
+    TopperTitle? title;
+    try {
+      final data = asMap(asMap(await api.get('me/certificate', query: query))?['title']);
+      title = data == null ? null : TopperTitle.fromJson(data);
+    } catch (_) {
+      title = null;
+    }
+    if (!mounted || id != _request) return;
+    setState(() => _certificate = title);
+    widget.onCertificate?.call(title);
+  }
+
   /// The child is not in the rows: the board says where they stand in `meta.me`
   /// (null: not on it). Only an API older than the ten-place cap sends no `me`,
   /// and then their standing on this board is asked for separately.
@@ -814,7 +928,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
   Widget build(BuildContext context) {
     // Board found and has rows: the stage and the list.
     if (!_loading && !_unavailable && !_failed && _entries.isNotEmpty) {
-      return _board(_entries.where((e) => e.isMe).map((e) => e.rank).firstOrNull);
+      return _board(_entries.where((e) => e.isMe).map((e) => e.rank).firstOrNull ?? _certificate?.rank);
     }
 
     const pad = EdgeInsets.fromLTRB(16, 0, 16, 24);
@@ -954,6 +1068,16 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: LeaderboardPodium(entries: top, intro: _intro),
                         ),
+                        // On the podium there is no row to carry the button.
+                        if (_certificate != null && top.any((e) => e.isMe))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(
+                              child: LeaderboardCertificateButton(
+                                onPressed: () => showBoardCertificate(context, _certificate!),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -966,7 +1090,12 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
                   intro: _intro,
                   // Rows follow the podium a beat apart.
                   start: 0.45 + i * 0.045,
-                  child: LeaderboardRow(entry: rest[i]),
+                  child: LeaderboardRow(
+                    entry: rest[i],
+                    onCertificate: rest[i].isMe && _certificate != null
+                        ? () => showBoardCertificate(context, _certificate!)
+                        : null,
+                  ),
                 ),
               const SizedBox(height: 8),
             ],

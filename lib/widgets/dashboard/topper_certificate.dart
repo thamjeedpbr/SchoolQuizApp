@@ -1,5 +1,6 @@
-// The certificate for a top-ten place - `useCertificate.ts` and
-// `DashboardTopperCertificate.vue`.
+// The certificate for a place on a board - `useCertificate.ts` and
+// `DashboardTopperCertificate.vue`. The home screen offers the best top-ten
+// one; the leaderboard offers the child's own place at any rank.
 //
 // Drawn by one painter, used twice: on screen as the preview, and onto a
 // 1080x1350 picture that is shared. What the child sees is exactly what they
@@ -45,13 +46,13 @@ class CertificateData {
   final String? exam;
   final DateTime issuedOn;
 
-  /// "hywill-topper-anu.png"
+  /// "hywill-certificate-anu.png"
   String get fileName {
     final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
-    return 'hywill-topper-${slug.isEmpty ? 'topper' : slug}.png';
+    return 'hywill-certificate-${slug.isEmpty ? 'topper' : slug}.png';
   }
 
-  /// "hywill-topper-anu.pdf"
+  /// "hywill-certificate-anu.pdf"
   String get pdfFileName => fileName.replaceFirst(RegExp(r'\.png$'), '.pdf');
 
   /// What goes with the picture when it is shared.
@@ -208,9 +209,15 @@ class CertificatePainter extends CustomPainter {
     _text(canvas, date, dateStyle, w / 2, y + 50);
 
     // Under the card, on the purple: the invitation.
+    // The leaderboard offers a certificate at any place, so only claim what is true.
+    final boast = data.title.isTopper
+        ? "I'm a topper on Hywill!"
+        : data.title.rank <= 10
+            ? "I'm in the top 10 on Hywill!"
+            : "I'm on the Hywill leaderboard!";
     _text(
       canvas,
-      data.title.isTopper ? "I'm a topper on Hywill!" : "I'm in the top 10 on Hywill!",
+      boast,
       _display(44, AppColors.white),
       w / 2,
       1228,
@@ -343,10 +350,15 @@ class CertificatePainter extends CustomPainter {
     }
 
     // The place: a big number and a small raised suffix, centred together.
-    // Two digits ("10") step the number down so it stays inside the gold.
+    // Two digits ("10") step the number down so it stays inside the gold; three
+    // ("123rd", a leaderboard place) step it down again.
     final number = '$rank';
     final suffix = ordinal(rank).substring(number.length);
-    final size = number.length > 1 ? 104.0 : 136.0;
+    final size = number.length > 2
+        ? 76.0
+        : number.length > 1
+            ? 104.0
+            : 136.0;
     final numberTp = _layout(number, _display(size, AppColors.brand800));
     final suffixTp = _layout(suffix, _display(40, AppColors.brand800));
     final x = cx - (numberTp.width + suffixTp.width + 4) / 2;
