@@ -37,8 +37,11 @@ import '../../widgets/ui/ui.dart';
 enum _BuyMode { inApp, website, none }
 
 class SubscriptionScreen extends StatefulWidget {
-  const SubscriptionScreen({super.key, this.unlock});
+  const SubscriptionScreen({super.key, this.unlock, this.studentId});
   final String? unlock;
+
+  /// `?student=12` - a Subscribe link from WhatsApp names the child to pay for.
+  final int? studentId;
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -84,7 +87,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     super.initState();
     // _reload, not _load: re-read the account too, so the padlocks agree with
     // what this screen says (a plan bought or ended while the app was open).
-    _reload();
+    if (widget.studentId == null) {
+      _reload();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followStudent());
+    }
     // Back from the website: re-read what the family is on, and the padlocks.
     _lifecycle = AppLifecycleListener(onResume: () {
       if (_mode == _BuyMode.website) _reload();
@@ -97,6 +104,29 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     _checkout.dispose();
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  /// Switches to the child the link names; the screen then remounts as them.
+  /// Only a child on this account, and the server checks that again. The child
+  /// is dropped from the address either way, or picking a sibling afterwards
+  /// would be switched straight back.
+  Future<void> _followStudent() async {
+    if (!mounted) return;
+    final id = widget.studentId!;
+    final store = context.read<AuthStore>();
+    final router = GoRouter.of(context);
+    final here = Uri(path: '/app/subscription', queryParameters: widget.unlock == null ? null : {'unlock': widget.unlock});
+
+    if (id != store.student?.id && store.students.any((s) => s.id == id)) {
+      try {
+        await context.read<AuthService>().switchStudent(id);
+      } catch (_) {
+        // Still a plans page, for the child already selected - and it says who.
+      }
+    }
+    // Not if they have gone elsewhere while the switch was on its way.
+    if (router.state.uri.path == here.path) router.go(here.toString());
+    if (mounted) await _reload();
   }
 
   Future<void> _reload() async {

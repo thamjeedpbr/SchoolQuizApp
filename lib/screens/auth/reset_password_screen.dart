@@ -16,12 +16,15 @@ import '../../widgets/ui/ui.dart';
 import 'auth_layout.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key, this.login, this.verification});
+  const ResetPasswordScreen({super.key, this.login, this.verification, this.fromWhatsapp = false});
   final String? login;
 
   /// Arrived from "Verify with WhatsApp": the number is already proven, so
   /// there is no code to type - only the new password.
   final String? verification;
+
+  /// Opened from the "Reset password" button in our WhatsApp chat.
+  final bool fromWhatsapp;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -81,7 +84,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _error = _verification != null && e.code == 'INVALID_RESET_CODE'
-            ? 'That check has expired. Please start again.'
+            ? (widget.fromWhatsapp
+                ? 'This link has expired. Send "menu" to us on WhatsApp for a new one.'
+                : 'That check has expired. Please start again.')
             : e.message;
         _fieldErrors = apiFieldErrors(e);
       });

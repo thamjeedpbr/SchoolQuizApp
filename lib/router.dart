@@ -6,6 +6,7 @@ import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/auth/reset_password_screen.dart';
+import 'screens/auth/whatsapp_sign_in_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/journey/journey_screen.dart';
 import 'screens/leaderboards/leaderboards_screen.dart';
@@ -110,8 +111,19 @@ GoRouter buildRouter(AuthStore auth) {
       GoRoute(
         path: '/auth/reset-password',
         builder: (c, s) => ResetPasswordScreen(
+          // A second link opened over the first is a new proof, so a new form.
+          key: ValueKey(s.uri.queryParameters['verification']),
           login: s.uri.queryParameters['login'],
           verification: s.uri.queryParameters['verification'],
+          fromWhatsapp: s.uri.queryParameters['via'] == 'whatsapp',
+        ),
+      ),
+      GoRoute(
+        path: '/auth/whatsapp',
+        builder: (c, s) => WhatsappSignInScreen(
+          key: ValueKey(s.uri.queryParameters['r']),
+          reference: s.uri.queryParameters['r'],
+          next: s.uri.queryParameters['next'],
         ),
       ),
 
@@ -155,7 +167,7 @@ GoRouter buildRouter(AuthStore auth) {
         // An older account missing sign-up's newer details is stopped here.
         builder: (context, state, child) => ProfileCompletionGate(child: AppShell(location: state.uri.path, child: child)),
         routes: [
-          GoRoute(path: '/app', pageBuilder: (c, s) => page(s, const HomeScreen())),
+          GoRoute(path: '/app', pageBuilder: (c, s) => page(s, HomeScreen(openCertificate: s.uri.queryParameters['certificate'] == '1'))),
           GoRoute(path: '/app/quizzes', pageBuilder: (c, s) => page(s, const QuizzesScreen())),
           GoRoute(
             path: '/app/quizzes/type/:type',
@@ -181,7 +193,13 @@ GoRouter buildRouter(AuthStore auth) {
           GoRoute(path: '/app/notifications', pageBuilder: (c, s) => page(s, const NotificationsScreen())),
           GoRoute(
             path: '/app/subscription',
-            pageBuilder: (c, s) => page(s, SubscriptionScreen(unlock: s.uri.queryParameters['unlock'])),
+            pageBuilder: (c, s) => page(
+              s,
+              SubscriptionScreen(
+                unlock: s.uri.queryParameters['unlock'],
+                studentId: int.tryParse(s.uri.queryParameters['student'] ?? ''),
+              ),
+            ),
           ),
           GoRoute(path: '/app/practice', pageBuilder: (c, s) => page(s, const PracticeScreen())),
           GoRoute(path: '/app/help', pageBuilder: (c, s) => page(s, const SupportListScreen())),

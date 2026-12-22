@@ -26,6 +26,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The links our WhatsApp chat sends: "Open app", sign-in and reset.
+                 Only these: the app itself opens other pages of the site (plans,
+                 privacy, delete account) and they must reach the browser.
+                 Verified against hywill.in/.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="hywill.in"/>
+                <data android:path="/"/>
+                <data android:path="/auth/whatsapp"/>
+                <data android:path="/auth/reset-password"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
