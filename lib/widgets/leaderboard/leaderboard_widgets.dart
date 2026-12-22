@@ -9,8 +9,7 @@ import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
 
-/// One option on a pill row: what is sent, what is read, and (for scopes) the
-/// emoji the board card wears.
+/// One filter choice: what is sent, what is read, and the emoji it wears.
 class LeaderboardOption {
   const LeaderboardOption(this.value, this.label, [this.emoji = '']);
   final String value;
@@ -19,86 +18,213 @@ class LeaderboardOption {
 }
 
 // ---------------------------------------------------------------------------
-// LeaderboardTabs
+// LeaderboardFilterButton + sheet
 // ---------------------------------------------------------------------------
 
-/// A scrollable row of pill tabs - LeaderboardTabs.vue. Scrollable rather than
-/// a dropdown: worth seeing at a glance, one tap to change. No scrollbar - the
-/// half-cut pill at the edge already says there is more. The row bleeds to the
-/// page edges (`-mx-4 px-4`).
-class LeaderboardTabs extends StatelessWidget {
-  const LeaderboardTabs({
-    super.key,
-    required this.options,
-    required this.value,
-    required this.label,
-    required this.onChanged,
-    this.bleed = 16,
-  });
+/// The one control above the board: what it is showing, said as a sentence
+/// ("State · All time"), and a tap to change it. The choices themselves live in
+/// a bottom sheet - the board, not the controls, is what the screen is for.
+class LeaderboardFilterButton extends StatelessWidget {
+  const LeaderboardFilterButton({super.key, required this.summary, required this.onTap});
 
-  final List<LeaderboardOption> options;
-  final String value;
-  final String label;
-  final ValueChanged<String> onChanged;
-
-  /// How far the row reaches past the column on each side.
-  final double bleed;
+  final String summary;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: label,
-      container: true,
-      child: LayoutBuilder(
-        builder: (context, box) => SizedBox(
-          height: 48,
-          child: OverflowBox(
-            maxWidth: box.maxWidth + bleed * 2,
-            minWidth: box.maxWidth + bleed * 2,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.symmetric(horizontal: bleed),
-              itemCount: options.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final option = options[i];
-                final active = option.value == value;
-                return Semantics(
-                  selected: active,
-                  button: true,
-                  label: option.label,
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(option.value),
-                      child: SizedBox(
-                        height: 44,
-                        child: Center(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: active ? AppColors.brand600 : AppColors.white,
-                              borderRadius: AppRadii.pillBorder,
-                              boxShadow: active ? AppShadows.lift : AppShadows.card,
-                            ),
-                            child: Text(
-                              option.label,
-                              style: AppText.body(
-                                size: 14,
-                                weight: FontWeight.w700,
-                                color: active ? AppColors.white : AppColors.ink600,
-                                height: 1.43,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+      button: true,
+      label: 'Filter: $summary. Change who you are ranked against and the time period.',
+      child: ExcludeSemantics(
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.only(left: 6, right: 16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: AppRadii.pillBorder,
+              boxShadow: AppShadows.card,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: AppColors.brand100, shape: BoxShape.circle),
+                  child: const Icon(Icons.tune_rounded, size: 20, color: AppColors.brand700),
+                ),
+                const SizedBox(width: 12),
+                Text('Filter', style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink900)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: motionMs(context, 200),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [...previous, ?current],
+                    ),
+                    child: Text(
+                      summary,
+                      key: ValueKey(summary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
                     ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: AppColors.ink500),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the filter sheet. Resolves to the chosen (scope, period), or null when
+/// it was closed without Apply.
+Future<(String, String)?> showLeaderboardFilterSheet(
+  BuildContext context, {
+  required List<LeaderboardOption> scopes,
+  required List<LeaderboardOption> periods,
+  required String scope,
+  required String period,
+}) {
+  return showUiSheet<(String, String)>(
+    context,
+    title: 'Filter the board',
+    builder: (sheet) => _FilterSheetBody(scopes: scopes, periods: periods, scope: scope, period: period),
+  );
+}
+
+class _FilterSheetBody extends StatefulWidget {
+  const _FilterSheetBody({required this.scopes, required this.periods, required this.scope, required this.period});
+
+  final List<LeaderboardOption> scopes;
+  final List<LeaderboardOption> periods;
+  final String scope;
+  final String period;
+
+  @override
+  State<_FilterSheetBody> createState() => _FilterSheetBodyState();
+}
+
+class _FilterSheetBodyState extends State<_FilterSheetBody> {
+  late String _scope = widget.scope;
+  late String _period = widget.period;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FilterGroup(
+          label: 'Who to rank against',
+          options: widget.scopes,
+          value: _scope,
+          onChanged: (v) => setState(() => _scope = v),
+        ),
+        const SizedBox(height: 20),
+        _FilterGroup(
+          label: 'Time period',
+          options: widget.periods,
+          value: _period,
+          onChanged: (v) => setState(() => _period = v),
+        ),
+        const SizedBox(height: 24),
+        UiButton(
+          label: 'Apply',
+          size: UiButtonSize.lg,
+          block: true,
+          onPressed: () => Navigator.of(context).pop((_scope, _period)),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled 2-column grid of big choice tiles - one tap each, no scrolling.
+class _FilterGroup extends StatelessWidget {
+  const _FilterGroup({required this.label, required this.options, required this.value, required this.onChanged});
+
+  final String label;
+  final List<LeaderboardOption> options;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < options.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 10));
+      rows.add(Row(
+        children: [
+          Expanded(child: _tile(context, options[i])),
+          const SizedBox(width: 10),
+          Expanded(child: i + 1 < options.length ? _tile(context, options[i + 1]) : const SizedBox()),
+        ],
+      ));
+    }
+
+    return Semantics(
+      container: true,
+      label: label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.ink500, height: 1.2),
+          ),
+          const SizedBox(height: 10),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, LeaderboardOption option) {
+    final active = option.value == value;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: option.label,
+      child: ExcludeSemantics(
+        child: Pressable(
+          onTap: () => onChanged(option.value),
+          child: AnimatedContainer(
+            duration: motionMs(context, 180),
+            curve: kTwEase,
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: active ? AppColors.brand600 : AppColors.brand50,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: active ? AppColors.brand600 : AppColors.brand100, width: 2),
+              boxShadow: active ? AppShadows.lift : null,
+            ),
+            child: Row(
+              children: [
+                if (option.emoji.isNotEmpty) ...[Emoji(option.emoji, size: 20), const SizedBox(width: 8)],
+                Expanded(
+                  child: Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: active ? AppColors.white : AppColors.ink800,
+                    ),
+                  ),
+                ),
+                if (active) const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.white),
+              ],
             ),
           ),
         ),
@@ -108,38 +234,220 @@ class LeaderboardTabs extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// LeaderboardFilters
+// Motion helper
 // ---------------------------------------------------------------------------
 
-/// Who you are ranked against, and over what period - LeaderboardFilters.vue.
-/// The exam is not a control: it is the child's own category, from the profile.
-class LeaderboardFilters extends StatelessWidget {
-  const LeaderboardFilters({
-    super.key,
-    required this.scopes,
-    required this.periods,
-    required this.scope,
-    required this.period,
-    required this.onScope,
-    required this.onPeriod,
-  });
+/// The slice [start]..[end] of a 0..1 intro, eased. Lets one controller drive a
+/// whole staggered entrance instead of one controller per element.
+double _slice(double t, double start, double end, [Curve curve = Curves.easeOutCubic]) {
+  if (t <= start) return 0;
+  if (t >= end) return 1;
+  return curve.transform((t - start) / (end - start));
+}
 
-  final List<LeaderboardOption> scopes;
-  final List<LeaderboardOption> periods;
-  final String scope;
-  final String period;
-  final ValueChanged<String> onScope;
-  final ValueChanged<String> onPeriod;
+// ---------------------------------------------------------------------------
+// LeaderboardPodium
+// ---------------------------------------------------------------------------
+
+/// The top three on a stage: 2nd - 1st - 3rd, each on a pedestal as tall as
+/// their place. Pedestals rise one after another (third, second, then first,
+/// so the winner lands last), and the avatars drop onto them.
+class LeaderboardPodium extends StatelessWidget {
+  const LeaderboardPodium({super.key, required this.entries, required this.intro});
+
+  /// The first rows of the board, in rank order. One or two is fine.
+  final List<LeaderboardEntry> entries;
+
+  /// 0..1 through the entrance; 1 when animations are off.
+  final Animation<double> intro;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    LeaderboardEntry? at(int i) => i < entries.length ? entries[i] : null;
+
+    // Visual order 2-1-3, each with its own pedestal and entrance slot.
+    final slots = [
+      (entry: at(1), place: 2, height: 78.0, start: 0.18),
+      (entry: at(0), place: 1, height: 108.0, start: 0.36),
+      (entry: at(2), place: 3, height: 58.0, start: 0.0),
+    ];
+
+    return RepaintBoundary(
+      child: SizedBox(
+        height: 300,
+        child: AnimatedBuilder(
+          animation: intro,
+          builder: (context, _) {
+            final t = intro.value;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final s in slots)
+                  Expanded(
+                    child: s.entry == null
+                        ? const SizedBox()
+                        : _PodiumPlace(
+                            entry: s.entry!,
+                            place: s.place,
+                            pedestal: s.height,
+                            rise: _slice(t, s.start, s.start + 0.36, Curves.easeOutBack),
+                            land: _slice(t, s.start + 0.24, s.start + 0.56, Curves.easeOutBack),
+                          ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PodiumPlace extends StatelessWidget {
+  const _PodiumPlace({
+    required this.entry,
+    required this.place,
+    required this.pedestal,
+    required this.rise,
+    required this.land,
+  });
+
+  final LeaderboardEntry entry;
+  final int place;
+  final double pedestal;
+
+  /// 0..1 (with overshoot) - how far the pedestal has grown.
+  final double rise;
+
+  /// 0..1 (with overshoot) - the avatar dropping into place.
+  final double land;
+
+  static const _medals = {1: '🥇', 2: '🥈', 3: '🥉'};
+
+  @override
+  Widget build(BuildContext context) {
+    final first = place == 1;
+    final avatarSize = first ? 72.0 : 56.0;
+    final s = entry.student;
+
+    final avatar = Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
       children: [
-        LeaderboardTabs(options: scopes, value: scope, label: 'Who to rank against', onChanged: onScope),
-        const SizedBox(height: 4), // gap-3 less the pills' 44px tap room
-        LeaderboardTabs(options: periods, value: period, label: 'Time period', onChanged: onPeriod),
+        Container(
+          width: avatarSize,
+          height: avatarSize,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            // Gold for the winner; white for the others; a brand ring for you.
+            gradient: first ? AppGradients.warm : null,
+            color: first ? null : (entry.isMe ? AppColors.brand200 : AppColors.white),
+            boxShadow: AppShadows.lift,
+          ),
+          child: FittedBox(
+            child: UiAvatar(name: s.name, src: s.avatar, size: UiAvatarSize.lg, ring: false),
+          ),
+        ),
+        if (first) const Positioned(top: -26, child: Emoji('👑', size: 26)),
+        Positioned(
+          bottom: -8,
+          child: Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: first ? AppColors.accent400 : AppColors.white,
+              border: Border.all(color: AppColors.brand600, width: 2),
+            ),
+            child: Text('$place', style: AppText.display(size: 12, color: AppColors.ink900, height: 1)),
+          ),
+        ),
       ],
+    );
+
+    final Decoration pedestalLook = first
+        ? const BoxDecoration(
+            gradient: AppGradients.warm,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          )
+        : BoxDecoration(
+            color: AppColors.white.withValues(alpha: place == 2 ? 0.92 : 0.78),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          );
+
+    return Semantics(
+      label: 'Place $place: ${s.name}${entry.isMe ? ' (you)' : ''}, ${fmtNum(entry.points)} points',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Opacity(
+                opacity: land.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, -24 * (1 - land)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      avatar,
+                      const SizedBox(height: 14),
+                      Text(
+                        s.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppText.body(size: 13, weight: FontWeight.w800, color: AppColors.white, height: 1.25),
+                      ),
+                      const SizedBox(height: 4),
+                      if (entry.isMe)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                          decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadii.pillBorder),
+                          child: Text(
+                            'You',
+                            style: AppText.body(size: 11, weight: FontWeight.w800, color: AppColors.brand700),
+                          ),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.brand900.withValues(alpha: 0.35),
+                          borderRadius: AppRadii.pillBorder,
+                        ),
+                        child: Text(
+                          '⭐ ${fmtNum(entry.points)}',
+                          maxLines: 1,
+                          style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.accent300),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+              // The pedestal grows up from the floor.
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: rise.clamp(0.0, 1.08),
+                  child: Container(
+                    height: pedestal,
+                    width: double.infinity,
+                    alignment: Alignment.topCenter,
+                    padding: const EdgeInsets.only(top: 10),
+                    decoration: pedestalLook,
+                    child: Emoji(_medals[place]!, size: first ? 30 : 24),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -148,83 +456,184 @@ class LeaderboardFilters extends StatelessWidget {
 // LeaderboardRow
 // ---------------------------------------------------------------------------
 
-/// One place on a board. The top three get a medal; the child's own row is
-/// highlighted - on a board of five hundred, finding yourself is the point.
+/// One place below the podium. The child's own row is highlighted - on a board
+/// of five hundred, finding yourself is the point.
 class LeaderboardRow extends StatelessWidget {
-  const LeaderboardRow({super.key, required this.entry, this.compact = false});
+  const LeaderboardRow({super.key, required this.entry});
   final LeaderboardEntry entry;
-  final bool compact;
-
-  static const _medals = {1: '🥇', 2: '🥈', 3: '🥉'};
 
   @override
   Widget build(BuildContext context) {
-    final medal = _medals[entry.rank];
     final s = entry.student;
+    final me = entry.isMe;
     final sub = [
       if (s.grade != null) 'Class ${s.grade}',
       if (s.school != null && s.school!.isNotEmpty) s.school!,
     ].join(' · ');
 
-    return Container(
-      color: entry.isMe ? AppColors.brand50 : null,
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 8 : 12),
+    return Semantics(
+      label: 'Rank ${entry.rank}: ${s.name}${me ? ' (you)' : ''}, ${fmtNum(entry.points)} points',
+      child: ExcludeSemantics(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: me ? AppColors.brand50 : AppColors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: me ? AppColors.brand400 : AppColors.ink100, width: me ? 2 : 1),
+            boxShadow: me ? AppShadows.lift : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: me ? AppColors.brand600 : AppColors.ink100),
+                child: FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      '${entry.rank}',
+                      style: AppText.display(size: 15, color: me ? AppColors.white : AppColors.ink600, height: 1),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              UiAvatar(name: s.name, src: s.avatar, size: UiAvatarSize.sm, ring: false),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            s.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.ink800),
+                          ),
+                        ),
+                        if (me) ...[const SizedBox(width: 6), const UiChip('You', tone: UiTone.brand)],
+                      ],
+                    ),
+                    if (sub.isNotEmpty)
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.body(size: 12, color: AppColors.ink500),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(fmtNum(entry.points), style: AppText.display(size: 16, color: AppColors.ink900, height: 1.4)),
+                  Text('${entry.accuracy.round()}% right', style: AppText.body(size: 11, color: AppColors.ink500)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// LeaderboardYouCard
+// ---------------------------------------------------------------------------
+
+/// The child is not among the rows on screen. [standing] null: not ranked on
+/// this board at all.
+class LeaderboardOutside {
+  const LeaderboardOutside(this.standing);
+  final RankStanding? standing;
+}
+
+/// Where the child stands when they are not in the rows on screen - pinned at
+/// the bottom so "where am I?" never needs a scroll.
+class LeaderboardYouCard extends StatelessWidget {
+  const LeaderboardYouCard({super.key, required this.outside, this.student});
+
+  final LeaderboardOutside outside;
+  final Student? student;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = outside.standing;
+    final name = student?.name ?? 'You';
+
+    final card = Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: AppColors.brand600,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.white.withValues(alpha: 0.6), width: 2),
+        boxShadow: AppShadows.lift,
+      ),
       child: Row(
         children: [
-          SizedBox(
-            width: 36,
-            child: Center(
-              child: medal != null
-                  ? Semantics(label: 'Rank ${entry.rank}', child: Emoji(medal, size: 20))
-                  : Text(
-                      '${entry.rank}',
-                      style: AppText.display(size: 18, color: AppColors.ink400, height: 1.4),
-                    ),
+          Container(
+            constraints: const BoxConstraints(minWidth: 44),
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadii.pillBorder),
+            child: Text(
+              st == null ? '–' : '#${fmtNum(st.rank)}',
+              style: AppText.display(size: 16, color: AppColors.brand700, height: 1),
             ),
           ),
-          const SizedBox(width: 12),
-          if (!compact) ...[
-            UiAvatar(name: s.name, size: UiAvatarSize.sm),
-            const SizedBox(width: 12),
-          ],
+          const SizedBox(width: 10),
+          UiAvatar(name: name, src: student?.avatar, gender: student?.gender, size: UiAvatarSize.sm),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text.rich(
-                  TextSpan(
-                    text: s.name,
-                    style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink800),
-                    children: [
-                      if (entry.isMe)
-                        TextSpan(
-                          text: ' (you)',
-                          style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.brand700),
-                        ),
-                    ],
-                  ),
+                Text('You', style: AppText.body(size: 15, weight: FontWeight.w800, color: AppColors.white, height: 1.25)),
+                Text(
+                  st == null
+                      ? 'Not on this board yet - answer to join!'
+                      : st.outOf != null
+                          ? 'of ${fmtNum(st.outOf!)} · keep climbing!'
+                          : 'Keep climbing!',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.white.withValues(alpha: 0.8)),
                 ),
-                if (sub.isNotEmpty)
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.body(size: 12, color: AppColors.ink500),
-                  ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(fmtNum(entry.points), style: AppText.display(size: 16, color: AppColors.ink900, height: 1.5)),
-              Text('${entry.accuracy.round()}% right', style: AppText.body(size: 12, color: AppColors.ink500)),
-            ],
-          ),
+          const SizedBox(width: 8),
+          if (st != null)
+            Text('⭐ ${fmtNum(st.points)}', style: AppText.display(size: 16, color: AppColors.accent300, height: 1.2))
+          else
+            UiButton(label: 'Play', size: UiButtonSize.sm, onPressed: () => context.push('/app/play')),
         ],
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      label: st == null ? 'You are not on this board yet' : 'Your place: ${st.rank}, ${fmtNum(st.points)} points',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+        duration: const Duration(milliseconds: 420),
+        curve: kPopEase,
+        child: card,
+        builder: (_, k, child) => Opacity(
+          opacity: k.clamp(0.0, 1.0),
+          child: Transform.translate(offset: Offset(0, 28 * (1 - k)), child: child),
+        ),
       ),
     );
   }
@@ -234,8 +643,10 @@ class LeaderboardRow extends StatelessWidget {
 // LeaderboardBoardCard
 // ---------------------------------------------------------------------------
 
-/// One board - LeaderboardBoardCard.vue. Fetches its own rows from the filters
-/// it is given, shows the top few, and expands on request.
+/// One board. Fetches its own rows from the filters it is given: the top three
+/// on a podium, the rest as rows, and "show all" on request. When the child is
+/// not among the rows it says so through [onOutside], so the screen can pin a
+/// "You" card where it is always visible.
 class LeaderboardBoardCard extends StatefulWidget {
   const LeaderboardBoardCard({
     super.key,
@@ -246,6 +657,7 @@ class LeaderboardBoardCard extends StatefulWidget {
     required this.title,
     required this.emoji,
     this.limit = 10,
+    this.onOutside,
   });
 
   final String scope;
@@ -258,11 +670,15 @@ class LeaderboardBoardCard extends StatefulWidget {
   /// Places shown before "show all".
   final int limit;
 
+  /// Called after every load: null whenever the child is on screen, or the
+  /// board has nothing to show. Never called synchronously from a build.
+  final ValueChanged<LeaderboardOutside?>? onOutside;
+
   @override
   State<LeaderboardBoardCard> createState() => LeaderboardBoardCardState();
 }
 
-class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
+class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleTickerProviderStateMixin {
   List<LeaderboardEntry> _entries = const [];
   int _total = 0;
   bool _loading = true;
@@ -275,10 +691,20 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
   /// Drops a response that lands after the filters have moved on.
   int _request = 0;
 
+  /// One clock for the whole entrance: podium, then rows.
+  late final AnimationController _intro =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+
   @override
   void initState() {
     super.initState();
     load();
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
   }
 
   @override
@@ -305,23 +731,33 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
       _failed = false;
     });
 
+    final api = context.read<ApiClient>();
+    final query = <String, Object?>{
+      'scope': widget.scope,
+      'period': widget.period,
+      'subject_id': widget.subjectId,
+      'exam_category_id': widget.examCategoryId,
+    };
+
     try {
-      final page = await context.read<ApiClient>().list(
+      final page = await api.list(
         'leaderboards',
         LeaderboardEntry.fromJson,
-        query: {
-          'scope': widget.scope,
-          'period': widget.period,
-          'subject_id': widget.subjectId,
-          'exam_category_id': widget.examCategoryId,
-          'per_page': _expanded ? 100 : widget.limit,
-        },
+        query: {...query, 'per_page': _expanded ? 100 : widget.limit},
       );
       if (!mounted || id != _request) return;
+      final animate = !silent && !MediaQuery.disableAnimationsOf(context);
       setState(() {
         _entries = page.items;
         _total = page.meta.total;
+        _loading = false;
       });
+      if (animate) {
+        _intro.forward(from: 0);
+      } else {
+        _intro.value = 1;
+      }
+      await _findMe(api, query, id);
     } catch (e) {
       if (!mounted || id != _request) return;
       setState(() {
@@ -332,31 +768,55 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
           _failed = true;
         }
       });
+      widget.onOutside?.call(null);
     } finally {
       if (mounted && id == _request) setState(() => _loading = false);
     }
   }
 
+  /// The child is not in the rows: ask for their own standing on this board.
+  Future<void> _findMe(ApiClient api, Map<String, Object?> query, int id) async {
+    if (_entries.isEmpty || _entries.any((e) => e.isMe)) {
+      widget.onOutside?.call(null);
+      return;
+    }
+    RankStanding? standing;
+    try {
+      final data = asMap(await api.get('me/rank', query: query));
+      standing = data == null ? null : MyRanks.fromJson(data).ranks[widget.scope];
+    } catch (_) {
+      standing = null;
+    }
+    if (!mounted || id != _request) return;
+    widget.onOutside?.call(LeaderboardOutside(standing));
+  }
+
   Future<void> _showAll() async {
     _expanded = true;
-    await load();
+    await load(silent: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final myRank = _entries.where((e) => e.isMe).map((e) => e.rank).firstOrNull;
-    const pad = EdgeInsets.fromLTRB(16, 0, 16, 24);
+    // Board found and has rows: the stage and the list.
+    if (!_loading && !_unavailable && !_failed && _entries.isNotEmpty) {
+      return _board(_entries.where((e) => e.isMe).map((e) => e.rank).firstOrNull);
+    }
 
+    const pad = EdgeInsets.fromLTRB(16, 0, 16, 24);
     Widget body;
     if (_loading) {
-      body = Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      body = const Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           children: [
-            for (var n = 0; n < 6; n++) ...[
-              if (n > 0) const SizedBox(height: 8),
-              const UiSkeleton(height: 44),
-            ],
+            UiSkeleton(height: 200, radius: AppRadii.card),
+            SizedBox(height: 8),
+            UiSkeleton(height: 52, radius: 16),
+            SizedBox(height: 8),
+            UiSkeleton(height: 52, radius: 16),
+            SizedBox(height: 8),
+            UiSkeleton(height: 52, radius: 16),
           ],
         ),
       );
@@ -390,7 +850,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
           ),
         ),
       );
-    } else if (_entries.isEmpty) {
+    } else {
       body = Padding(
         padding: pad,
         child: UiEmptyState(
@@ -404,36 +864,57 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
           ),
         ),
       );
-    } else {
-      const divider = Divider(height: 1, thickness: 1, color: AppColors.ink100);
-      body = Column(
+    }
+
+    return UiCard(
+      padded: false,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_heading(onDark: false, myRank: null), body],
+      ),
+    );
+  }
+
+  Widget _heading({required bool onDark, required int? myRank}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Row(
         children: [
-          divider,
-          for (var i = 0; i < _entries.length; i++) ...[
-            if (i > 0) divider,
-            LeaderboardRow(key: ValueKey(_entries[i].student.id), entry: _entries[i]),
-          ],
-          if (!_expanded && _total > _entries.length) ...[
-            divider,
-            Semantics(
-              button: true,
-              child: InkWell(
-                onTap: _showAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Text(
-                    'Show all ${fmtNum(_total)}',
-                    textAlign: TextAlign.center,
-                    style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
-                  ),
-                ),
+          Emoji(widget.emoji, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                widget.title,
+                style: AppText.display(size: 17, color: onDark ? AppColors.white : AppColors.ink900),
               ),
             ),
-          ],
+          ),
+          if (myRank != null)
+            _pill('You: #$myRank', onDark)
+          else if (_total > 0)
+            _pill('${fmtNum(_total)} ranked', onDark),
         ],
+      ),
+    );
+  }
+
+  Widget _pill(String text, bool onDark) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: onDark ? AppColors.white.withValues(alpha: 0.18) : AppColors.brand100,
+          borderRadius: AppRadii.pillBorder,
+        ),
+        child: Text(
+          text,
+          style: AppText.body(size: 12, weight: FontWeight.w700, color: onDark ? AppColors.white : AppColors.brand700),
+        ),
       );
-    }
+
+  Widget _board(int? myRank) {
+    final top = _entries.take(3).toList();
+    final rest = _entries.skip(3).toList();
 
     return UiCard(
       padded: false,
@@ -444,30 +925,90 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Row(
+              // The stage: flat brand purple, the podium standing on it.
+              ColoredBox(
+                color: AppColors.brand600,
+                child: Stack(
                   children: [
-                    Emoji(widget.emoji, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(widget.title, style: AppText.display(size: 16, color: AppColors.ink900)),
-                      ),
+                    Positioned(top: -40, right: -30, child: _bloom(140)),
+                    Positioned(bottom: 10, left: -40, child: _bloom(110)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _heading(onDark: true, myRank: myRank),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: LeaderboardPodium(entries: top, intro: _intro),
+                        ),
+                      ],
                     ),
-                    if (myRank != null)
-                      UiChip('You: #$myRank', tone: UiTone.brand)
-                    else if (_total > 0)
-                      UiChip('${fmtNum(_total)} ranked'),
                   ],
                 ),
               ),
-              body,
+              if (rest.isNotEmpty) const SizedBox(height: 8),
+              for (var i = 0; i < rest.length; i++)
+                _RowEntrance(
+                  key: ValueKey(rest[i].student.id),
+                  intro: _intro,
+                  // Rows follow the podium a beat apart; past the tenth they
+                  // are below the fold anyway and simply appear.
+                  start: i < 10 ? 0.45 + i * 0.045 : 0,
+                  child: LeaderboardRow(entry: rest[i]),
+                ),
+              if (!_expanded && _total > _entries.length)
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: _showAll,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Text(
+                        'Show all ${fmtNum(_total)}',
+                        textAlign: TextAlign.center,
+                        style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 8),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _bloom(double size) => IgnorePointer(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.white.withValues(alpha: 0.08)),
+        ),
+      );
+}
+
+/// A row sliding up into place on the board's shared intro clock.
+class _RowEntrance extends StatelessWidget {
+  const _RowEntrance({super.key, required this.intro, required this.start, required this.child});
+
+  final Animation<double> intro;
+  final double start;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: intro,
+      child: child,
+      builder: (_, child) {
+        final k = _slice(intro.value, start, start + 0.3);
+        if (k >= 1) return child!;
+        return Opacity(
+          opacity: k,
+          child: Transform.translate(offset: Offset(0, 16 * (1 - k)), child: child),
+        );
+      },
     );
   }
 }

@@ -26,6 +26,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/quiz/quiz.dart';
 import '../../widgets/shared.dart';
+import '../../widgets/subscription/subscription_required_prompt.dart';
 import '../../widgets/ui/countdown.dart';
 import '../../widgets/ui/ui.dart';
 import 'play_source.dart';
@@ -733,24 +734,27 @@ class _PlayViewState extends State<_PlayView> {
       if (_feed.error != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: UiAlert(
-            _feed.error,
-            tone: UiAlertTone.error,
-            // A lapsed family's daily allowance is used up: show the way on.
-            child: _feed.errorCode == 'SUBSCRIPTION_REQUIRED'
-                ? Padding(
+          // A lapsed family past the free daily quiz. The global popup has
+          // already said so; this is the calm note left behind it - the same
+          // words, not a red error, with the way on still one tap away.
+          child: _feed.errorCode == 'SUBSCRIPTION_REQUIRED'
+              ? UiAlert(
+                  subscriptionRequiredBody,
+                  title: subscriptionRequiredTitle,
+                  tone: UiAlertTone.info,
+                  child: Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: UiButton(
                         label: 'See plans',
                         size: UiButtonSize.sm,
-                        onPressed: () => openPath(context, '/app/subscription'),
+                        onPressed: () => openPath(context, subscriptionPath),
                       ),
                     ),
-                  )
-                : null,
-          ),
+                  ),
+                )
+              : UiAlert(_feed.error, tone: UiAlertTone.error),
         ),
 
       _main(),

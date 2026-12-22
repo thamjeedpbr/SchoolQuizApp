@@ -171,6 +171,42 @@ class _JourneyNodeState extends State<JourneyNode> {
               ),
             ),
 
+          // A soft glow breathing behind the current disc - "this one".
+          if (isCurrent)
+            Positioned(
+              left: -22,
+              top: -22,
+              right: -22,
+              bottom: -22,
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: widget.time,
+                    builder: (_, t, _) {
+                      // Frozen under reduced motion: a steady, gentle halo.
+                      final k = t == 0 ? 0.5 : pingPong(loopAt(t, 2.6));
+                      return Transform.scale(
+                        scale: 0.9 + 0.15 * k,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.accent300.withValues(alpha: 0.55 + 0.3 * k),
+                                AppColors.pink300.withValues(alpha: 0.35 + 0.25 * k),
+                                AppColors.pink300.withValues(alpha: 0),
+                              ],
+                              stops: const [0.35, 0.6, 1],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+
           // The ping is a sibling of the disc, so the tap target never grows.
           if (isCurrent)
             Positioned.fill(
