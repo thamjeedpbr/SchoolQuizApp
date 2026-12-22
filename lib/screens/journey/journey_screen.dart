@@ -94,11 +94,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   Future<void> _refresh() => Future.wait([_loadFixIt(), _load(silent: true)]);
 
-  /// Open the map where the child is standing - only when their milestone is
-  /// actually off-screen, smooth unless the device asked for less motion.
+  /// Open the map where the child is standing: glide their milestone to the
+  /// middle of the screen while the road draws itself in, unless it is already
+  /// comfortably in view. A jump instead when the device asked for less motion.
   void _scrollToCurrent() {
     if (_scrolled) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final journey = _journey;
       final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
       if (!mounted || journey == null || box == null || !_scroll.hasClients) return;
@@ -106,14 +107,23 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
       final screen = MediaQuery.sizeOf(context).height;
       final y = box.localToGlobal(Offset(0, JourneyMap.yOf(JourneyMap.startIndex(journey.levels, _walkFrom)))).dy;
-      if (y - 32 >= 0 && y + 32 <= screen) return;
+      // In the middle band already: nothing to do.
+      if (y >= screen * 0.2 && y <= screen * 0.7) return;
 
       final target = (_scroll.offset + y - screen / 2).clamp(0.0, _scroll.position.maxScrollExtent);
       if (MediaQuery.of(context).disableAnimations) {
         _scroll.jumpTo(target);
-      } else {
-        _scroll.animateTo(target, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
+        return;
       }
+      // A beat first, so the eye catches the road starting to draw.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || !_scroll.hasClients) return;
+      final distance = (target - _scroll.offset).abs();
+      _scroll.animateTo(
+        target,
+        duration: Duration(milliseconds: (700 + distance * 0.35).clamp(700, 1400).round()),
+        curve: Curves.easeInOutCubic,
+      );
     });
   }
 
@@ -126,7 +136,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
     _scroll.animateTo(
       target.clamp(0.0, _scroll.position.maxScrollExtent),
       duration: const Duration(milliseconds: 700),
-      curve: Curves.easeInOut,
+      curve: Curves.easeInOutCubic,
     );
   }
 

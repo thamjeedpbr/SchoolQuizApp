@@ -12,6 +12,7 @@ import 'services/features.dart';
 import 'services/sound.dart';
 import 'state/auth_store.dart';
 import 'theme/tokens.dart';
+import 'widgets/subscription/subscription_required_prompt.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +39,11 @@ Future<void> main() async {
       List<String>? list(Object? v) => v is List ? v.map((e) => '$e').toList() : null;
       auth.applyProfileMissing(account: list(missing?['account']), student: list(missing?['student']));
       authService.refreshAccount().ignore();
+    },
+    // A lapsed family past the free daily quiz: "See plans", once. The plan
+    // may also have just run out, so the cached account is re-read too.
+    onSubscriptionRequired: () {
+      if (SubscriptionRequiredPrompt.show()) authService.refreshAccount().ignore();
     },
   );
   authService = AuthService(api, auth);

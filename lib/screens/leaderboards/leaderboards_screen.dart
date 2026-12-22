@@ -9,10 +9,12 @@ import '../../widgets/shared.dart';
 
 /// One board at a time - the port of pages/app/leaderboards.vue.
 ///
-/// Opens on the state, this month - the broadest board there is - and only the
-/// chosen board is loaded. Two controls: scope and period. The exam is the
-/// child's own scholarship category, from their profile; there is no subject
-/// filter and no class scope (see SCOPES on the web for why).
+/// Opens on the state, all time - the broadest board there is - and only the
+/// chosen board is loaded. One control, a "Filter" button that says what is
+/// showing ("State · All time") and opens a bottom sheet with the two choices:
+/// who to rank against, and over what period. The exam is the child's own
+/// scholarship category, from their profile; there is no subject filter and no
+/// class scope (see SCOPES on the web for why).
 ///
 /// The web keeps both filters in the URL; here they start from [query] and then
 /// live in widget state.
@@ -35,21 +37,42 @@ const _scopes = [
 ];
 
 const _periods = [
-  LeaderboardOption(RankPeriod.daily, 'Today'),
-  LeaderboardOption(RankPeriod.weekly, 'This week'),
-  LeaderboardOption(RankPeriod.monthly, 'This month'),
-  LeaderboardOption(RankPeriod.allTime, 'All time'),
+  LeaderboardOption(RankPeriod.daily, 'Today', '☀️'),
+  LeaderboardOption(RankPeriod.weekly, 'This week', '📆'),
+  LeaderboardOption(RankPeriod.monthly, 'This month', '🗓️'),
+  LeaderboardOption(RankPeriod.allTime, 'All time', '🏆'),
 ];
 
 class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   final _board = GlobalKey<LeaderboardBoardCardState>();
 
   late String _scope = _pick(widget.query['scope'], _scopes, RankScope.state);
-  late String _period = _pick(widget.query['period'], _periods, RankPeriod.monthly);
+  late String _period = _pick(widget.query['period'], _periods, RankPeriod.allTime);
+
+  /// The child is not among the rows on screen: pin where they stand.
+  LeaderboardOutside? _outside;
 
   /// A query naming a board no longer offered (`overall`) falls back.
   static String _pick(String? value, List<LeaderboardOption> options, String fallback) =>
       options.any((o) => o.value == value) ? value! : fallback;
+
+  Future<void> _openFilter() async {
+    final picked = await showLeaderboardFilterSheet(
+      context,
+      scopes: _scopes,
+      periods: _periods,
+      scope: _scope,
+      period: _period,
+    );
+    if (picked == null || !mounted) return;
+    final (scope, period) = picked;
+    if (scope == _scope && period == _period) return;
+    setState(() {
+      _scope = scope;
+      _period = period;
+      _outside = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,41 +82,58 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
     final examCategoryId = student?.examCategory?.id;
     final examName = student?.examCategory?.shortName ?? student?.examCategory?.name;
 
-    final current = _scopes.firstWhere((s) => s.value == _scope);
+    final scope = _scopes.firstWhere((s) => s.value == _scope);
+    final period = _periods.firstWhere((p) => p.value == _period);
+    final outside = _outside;
 
-    // "LSS · This month" under the title - the board, said as a sentence.
-    final summary = [
-      ?examName,
-      _periods.firstWhere((p) => p.value == _period).label,
-    ].where((s) => s.isNotEmpty).join(' · ');
-
-    return AppPage(
-      onRefresh: () async => _board.currentState?.load(silent: true),
+    return Stack(
       children: [
-        const SizedBox(height: 8),
-        AppHeroHeader(title: 'Leaderboards', subtitle: summary.isEmpty ? null : summary),
-        const SizedBox(height: 16),
-        LeaderboardFilters(
-          scopes: _scopes,
-          periods: _periods,
-          scope: _scope,
-          period: _period,
-          onScope: (v) => setState(() => _scope = v),
-          onPeriod: (v) => setState(() => _period = v),
+        AppPage(
+          onRefresh: () async => _board.currentState?.load(silent: true),
+          children: [
+            const SizedBox(height: 8),
+            AppHeroHeader(
+              title: 'Leaderboards',
+              subtitle: examName == null || examName.isEmpty ? null : '$examName scholarship board',
+            ),
+            const SizedBox(height: 16),
+            LeaderboardFilterButton(summary: '${scope.label} · ${period.label}', onTap: _openFilter),
+            const SizedBox(height: 16),
+            LeaderboardBoardCard(
+              key: _board,
+              scope: _scope,
+              period: _period,
+              examCategoryId: examCategoryId,
+              title: '${scope.label} · ${period.label}',
+              emoji: scope.emoji,
+              limit: 10,
+              onOutside: (o) {
+                if (mounted) setState(() => _outside = o);
+              },
+            ),
+            // Under the board: a footnote to that card, pulled tight to it.
+            const SizedBox(height: 12),
+            LeaderboardFreshnessNote(period: _period),
+            // Room under the note for the pinned "You" card.
+            if (outside != null) const SizedBox(height: 84),
+          ],
         ),
-        const SizedBox(height: 16),
-        LeaderboardBoardCard(
-          key: _board,
-          scope: _scope,
-          period: _period,
-          examCategoryId: examCategoryId,
-          title: current.label,
-          emoji: current.emoji,
-          limit: 10,
-        ),
-        // Under the board: a footnote to that card, pulled tight to it.
-        const SizedBox(height: 12),
-        LeaderboardFreshnessNote(period: _period),
+        if (outside != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 12,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 688),
+                child: LeaderboardYouCard(
+                  key: ValueKey('$_scope/$_period'),
+                  outside: outside,
+                  student: student,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

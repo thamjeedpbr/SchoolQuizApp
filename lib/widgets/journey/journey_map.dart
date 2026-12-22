@@ -105,6 +105,15 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
   );
   late final _step = AnimationController(vsync: this);
 
+  /// The entrance, once per visit: the road draws itself down the map, each
+  /// milestone pops up as the road reaches it, then the pin drops on. One
+  /// controller for all of it; at 1 (and under reduced motion) nothing here
+  /// costs a frame.
+  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
+
+  /// How far down the road the intro has drawn, 0..1.
+  double get _drawn => Curves.easeInOutCubic.transform((_intro.value / 0.75).clamp(0.0, 1.0));
+
   /// The whole-number part of [_position], and whether the pin is between two.
   late int _standing = _position.value.floor();
   bool _moving = false;
@@ -145,7 +154,15 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
       } else {
         _walking = true;
         final quick = _current - _standing > 2;
-        await Future<void>.delayed(const Duration(milliseconds: 900));
+        // Let the road finish drawing itself before anyone walks it.
+        if (_intro.isAnimating) {
+          try {
+            await _intro.forward().orCancel;
+          } on TickerCanceled {
+            return;
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 350));
 
         while (mounted && _standing < _current) {
           final from = _standing;
@@ -212,12 +229,19 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     } else if (!reduce && !_ticker.isActive) {
       _ticker.start();
     }
+    // The entrance plays once; reduced motion skips straight to the end.
+    if (reduce) {
+      _intro.value = 1;
+    } else if (_intro.value == 0 && !_intro.isAnimating) {
+      _intro.forward();
+    }
   }
 
   @override
   void dispose() {
     _ticker.dispose();
     _step.dispose();
+    _intro.dispose();
     _position.dispose();
     _time.dispose();
     super.dispose();
@@ -273,7 +297,13 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                   child: IgnorePointer(
                     child: RepaintBoundary(
                       child: CustomPaint(
-                        painter: _RoadPainter(points: points, position: _position, sx: sx),
+                        painter: _RoadPainter(
+                          points: points,
+                          position: _position,
+                          sx: sx,
+                          intro: _intro,
+                          drawn: () => _drawn,
+                        ),
                       ),
                     ),
                   ),
@@ -283,14 +313,26 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
-                      painter: _MotePainter(motes: _motes(points, _standing, sx), time: _time),
+                      painter: _MotePainter(motes: _motes(points, _standing, sx), time: _time, intro: _intro),
                     ),
                   ),
                 ),
 
-                if (points.isNotEmpty) _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx),
+                // Stars twinkling over every level already cleared.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _StarPainter(stars: _stars(points, sx), time: _time, intro: _intro),
+                      ),
+                    ),
+                  ),
+                ),
 
-                for (final sign in _signs(points)) _sign(sign, width),
+                if (points.isNotEmpty)
+                  _fadeIn(0, 0.2, _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx)),
+
+                for (final sign in _signs(points)) _fadeIn(0.55, 0.85, _sign(sign, width)),
 
                 for (var i = 0; i < points.length; i++) _node(i, points[i], sx, i == points.length - 1),
 
@@ -306,18 +348,42 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                 if (student != null && points.isNotEmpty)
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _position,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_position, _time, _intro]),
                         child: JourneyPin(student: student),
-                        builder: (_, position, child) {
-                          final at = _pinAt(points, position, sx);
+                        builder: (_, child) {
+                          final at = _pinAt(points, _position.value, sx);
+                          // Drops in once the road is drawn, then bobs gently
+                          // while standing still - "you are here".
+                          final drop = _slice(_intro.value, 0.78, 1, Curves.bounceOut);
+                          final idle = _moving || _walking ? 0.0 : pingPong(loopAt(_time.value, 1.6));
+                          final lift = -60 * (1 - drop) - 7 * idle;
                           return Stack(
                             clipBehavior: Clip.none,
                             children: [
+                              // Its shadow on the disc, shrinking as it lifts.
+                              Positioned(
+                                left: at.dx - 12,
+                                top: at.dy - 4,
+                                child: Opacity(
+                                  opacity: (0.35 * drop * (1 - 0.5 * idle)).clamp(0.0, 1.0),
+                                  child: Transform.scale(
+                                    scale: 1 - 0.3 * idle,
+                                    child: Container(
+                                      width: 24,
+                                      height: 8,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.brand900,
+                                        borderRadius: BorderRadius.all(Radius.elliptical(12, 4)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                               Positioned(
                                 left: at.dx - JourneyPin.width / 2,
-                                top: at.dy - JourneyPin.height,
-                                child: child!,
+                                top: at.dy - JourneyPin.height + lift,
+                                child: Opacity(opacity: drop.clamp(0.0, 1.0), child: child),
                               ),
                             ],
                           );
@@ -326,7 +392,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                     ),
                   ),
 
-                if (points.isNotEmpty) _castle(points.last.dx * sx, height),
+                if (points.isNotEmpty) _fadeIn(0.6, 0.95, _castle(points.last.dx * sx, height)),
               ],
             ),
           ),
@@ -351,19 +417,66 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     final tagOnLeft = point.dx > JourneyMap.centre;
     final x = point.dx * sx;
 
+    // Each milestone pops up as the drawing road reaches it.
+    final n = widget.levels.length;
+    final start = n <= 1 ? 0.0 : 0.69 * i / (n - 1);
+
     return Positioned(
       left: x - JourneyNode.discOffset(tagOnLeft),
       top: point.dy - JourneyNode.disc / 2,
-      child: JourneyNode(
-        level: level,
-        tagOnLeft: tagOnLeft,
-        isFinal: isFinal,
-        time: _time,
-        occupied: widget.student != null && i == _standing && !_moving,
-        justOpened: i == _opened,
-        onOpen: () => widget.onSelect(widget.levels[i]),
+      child: _PopIn(
+        intro: _intro,
+        start: start,
+        end: start + 0.22,
+        alignment: tagOnLeft ? Alignment.centerRight : Alignment.centerLeft,
+        child: JourneyNode(
+          level: level,
+          tagOnLeft: tagOnLeft,
+          isFinal: isFinal,
+          time: _time,
+          occupied: widget.student != null && i == _standing && !_moving,
+          justOpened: i == _opened,
+          onOpen: () => widget.onSelect(widget.levels[i]),
+        ),
       ),
     );
+  }
+
+  /// Fades [child] (a Positioned) in over the [from]..[to] slice of the intro.
+  Widget _fadeIn(double from, double to, Widget child) {
+    if (child is! Positioned) return child;
+    return Positioned(
+      left: child.left,
+      top: child.top,
+      right: child.right,
+      bottom: child.bottom,
+      width: child.width,
+      height: child.height,
+      child: AnimatedBuilder(
+        animation: _intro,
+        child: child.child,
+        builder: (_, inner) {
+          final k = _slice(_intro.value, from, to);
+          return Opacity(opacity: k, child: Transform.translate(offset: Offset(0, 10 * (1 - k)), child: inner));
+        },
+      ),
+    );
+  }
+
+  /// Two twinkling stars beside every cleared milestone, on the outside of the
+  /// disc (away from the tag), in fixed spots so nothing jumps between visits.
+  List<_Star> _stars(List<Offset> points, double sx) {
+    final out = <_Star>[];
+    for (var i = 0; i < points.length; i++) {
+      if (_shown(i).state != 'done') continue;
+      final p = points[i];
+      final outward = p.dx > JourneyMap.centre ? 1.0 : -1.0;
+      final x = p.dx * sx;
+      out
+        ..add(_Star(x: x + outward * 40, y: p.dy - 30, size: 7, delay: i * 0.37))
+        ..add(_Star(x: x + outward * 48, y: p.dy + 6, size: 4.5, delay: i * 0.37 + 0.9));
+    }
+    return out;
   }
 
   /// START, above the first milestone. The flag waves; the pill does not.
@@ -647,14 +760,16 @@ class _Mote {
 }
 
 class _MotePainter extends CustomPainter {
-  _MotePainter({required this.motes, required this.time}) : super(repaint: time);
+  _MotePainter({required this.motes, required this.time, required this.intro}) : super(repaint: time);
   final List<_Mote> motes;
   final ValueListenable<double> time;
+  final Animation<double> intro;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = time.value;
     if (t == 0) return; // frozen under reduced motion: nothing drifting
+    if (intro.value < 0.8) return; // not until the road is drawn
 
     final paint = Paint();
     for (final m in motes) {
@@ -674,10 +789,35 @@ class _MotePainter extends CustomPainter {
 /// Five strokes make a road rather than a line, widest first: the shadow it
 /// casts, a kerb, the surface, the walked stretch in gold, and centre dots.
 class _RoadPainter extends CustomPainter {
-  _RoadPainter({required this.points, required this.position, required this.sx}) : super(repaint: position);
+  _RoadPainter({
+    required this.points,
+    required this.position,
+    required this.sx,
+    required this.intro,
+    required this.drawn,
+  }) : super(repaint: Listenable.merge([position, intro]));
   final List<Offset> points;
   final ValueListenable<double> position;
   final double sx;
+
+  /// The entrance; while it runs, only the first [drawn] of the road is painted.
+  final Animation<double> intro;
+  final double Function() drawn;
+
+  static double _length(Path path) => path.computeMetrics().fold<double>(0, (t, m) => t + m.length);
+
+  /// The first [fraction] of [path] by length - the road drawing itself in.
+  static Path _upTo(Path path, double fraction) {
+    if (fraction >= 1) return path;
+    final out = Path();
+    var left = _length(path) * fraction;
+    for (final m in path.computeMetrics()) {
+      if (left <= 0) break;
+      out.addPath(m.extractPath(0, math.min(left, m.length)), Offset.zero);
+      left -= m.length;
+    }
+    return out;
+  }
 
   Path? _road(int from, int to) {
     if (to - from < 1) return null;
@@ -727,9 +867,18 @@ class _RoadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final whole = _road(0, points.length - 1);
-    if (whole == null) return;
-    final walked = _walked();
+    final full = _road(0, points.length - 1);
+    if (full == null) return;
+    final fraction = drawn();
+    if (fraction <= 0) return;
+    final whole = _upTo(full, fraction);
+
+    // The gold follows the drawing pen: never past where the road has reached.
+    var walked = _walked();
+    if (walked != null && fraction < 1) {
+      final walkedLength = _length(walked);
+      if (walkedLength > 0) walked = _upTo(walked, (_length(full) * fraction / walkedLength).clamp(0.0, 1.0));
+    }
 
     canvas
       ..drawPath(whole.shift(Offset(-2 * sx, 3)), _stroke(AppColors.brand900.withValues(alpha: 0.22), 30))
@@ -749,4 +898,99 @@ class _RoadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoadPainter old) => old.points != points || old.sx != sx;
+}
+
+/// The slice [start]..[end] of a 0..1 intro, eased.
+double _slice(double t, double start, double end, [Curve curve = Curves.easeOutCubic]) {
+  if (t <= start) return 0;
+  if (t >= end) return 1;
+  return curve.transform((t - start) / (end - start));
+}
+
+/// Scales and fades [child] up over its slice of the shared intro. Once the
+/// intro is done the controller is still, so nothing here rebuilds again.
+class _PopIn extends StatelessWidget {
+  const _PopIn({
+    required this.intro,
+    required this.start,
+    required this.end,
+    required this.alignment,
+    required this.child,
+  });
+
+  final Animation<double> intro;
+  final double start;
+  final double end;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: intro,
+      child: child,
+      builder: (_, child) {
+        // The same two wrappers at rest as in motion, so the node underneath
+        // keeps its state when the intro finishes.
+        final k = _slice(intro.value, start, end, Curves.easeOutBack);
+        return Opacity(
+          opacity: k.clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.3 + 0.7 * k, alignment: alignment, child: child),
+        );
+      },
+    );
+  }
+}
+
+class _Star {
+  const _Star({required this.x, required this.y, required this.size, required this.delay});
+  final double x;
+  final double y;
+  final double size;
+  final double delay;
+}
+
+/// Four-point sparkles beside each cleared milestone, in gold and white - the
+/// reward colour, so a finished level glitters rather than just sitting there.
+/// One painter for all of them: one layer repainting, not a widget per star.
+class _StarPainter extends CustomPainter {
+  _StarPainter({required this.stars, required this.time, required this.intro})
+      : super(repaint: Listenable.merge([time, intro]));
+  final List<_Star> stars;
+  final ValueListenable<double> time;
+  final Animation<double> intro;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (stars.isEmpty) return;
+    final t = time.value;
+    final shown = _slice(intro.value, 0.5, 0.9);
+    if (shown <= 0) return;
+
+    final fill = Paint();
+    for (var i = 0; i < stars.length; i++) {
+      final s = stars[i];
+      // Frozen (t == 0, reduced motion): every star at rest, fully visible.
+      final k = t == 0 ? 1.0 : pingPong(loopAt(t, 2.4, s.delay));
+      final r = s.size * (0.55 + 0.45 * k) * shown;
+      if (r <= 0.3) continue;
+      fill.color = (i.isEven ? AppColors.accent300 : AppColors.white).withValues(alpha: (0.45 + 0.55 * k) * shown);
+      final path = Path()
+        ..moveTo(0, -r)
+        ..quadraticBezierTo(0, 0, r, 0)
+        ..quadraticBezierTo(0, 0, 0, r)
+        ..quadraticBezierTo(0, 0, -r, 0)
+        ..quadraticBezierTo(0, 0, 0, -r)
+        ..close();
+      canvas
+        ..save()
+        ..translate(s.x, s.y)
+        ..rotate(t == 0 ? 0 : k * 0.4)
+        ..drawPath(path, fill)
+        ..restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarPainter old) => old.stars != stars;
 }

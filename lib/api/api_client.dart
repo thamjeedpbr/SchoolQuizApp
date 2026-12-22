@@ -78,6 +78,7 @@ class ApiClient {
     this.onUnauthenticated,
     this.onFeatureLocked,
     this.onProfileIncomplete,
+    this.onSubscriptionRequired,
     this.localeProvider,
   });
 
@@ -91,6 +92,11 @@ class ApiClient {
   /// for. Handed the response's `missing` map (`{account: [...], student: [...]}`)
   /// so the "Complete your profile" sheet can open without another request.
   final void Function(Map<String, dynamic>? missing)? onProfileIncomplete;
+
+  /// SUBSCRIPTION_REQUIRED (HTTP 402): a lapsed family asked for, or answered,
+  /// a question beyond the free daily quiz. Opens the one "See plans" popup;
+  /// the error is still thrown, so the screen can settle into its own state.
+  final void Function()? onSubscriptionRequired;
 
   final http.Client _http = http.Client();
 
@@ -228,6 +234,9 @@ class ApiClient {
 
       // The app's feature list was out of date - re-read it in the background.
       if (code == 'FEATURE_LOCKED') onFeatureLocked?.call();
+
+      // Today's free quiz is done: one popup, from here, for every screen.
+      if (code == 'SUBSCRIPTION_REQUIRED') onSubscriptionRequired?.call();
 
       // Not an error to show: it opens the "Complete your profile" sheet.
       if (code == 'PROFILE_INCOMPLETE') {
