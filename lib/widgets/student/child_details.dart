@@ -10,7 +10,6 @@ import '../ui/ui.dart';
 const genderOptions = [
   UiOption('female', 'Girl'),
   UiOption('male', 'Boy'),
-  UiOption('other', 'Prefer not to say'),
 ];
 
 DateTime? _parse(String dob) => dob.isEmpty ? null : DateTime.tryParse(dob);

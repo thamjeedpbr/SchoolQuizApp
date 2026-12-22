@@ -78,7 +78,23 @@ class HywillApp extends StatefulWidget {
   State<HywillApp> createState() => _HywillAppState();
 }
 
+/// The "Open app" button on our WhatsApp "verified" reply is a link to the bare
+/// site. With the app already open, coming to the front is all it means: going
+/// to `/` would throw away the sign-up the family is in the middle of.
+///
+/// Observers are asked in the order they were added, so this one has to be
+/// added before the router's own.
+class HomeLinkObserver with WidgetsBindingObserver {
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    final path = routeInformation.uri.path;
+    return path.isEmpty || path == '/';
+  }
+}
+
 class _HywillAppState extends State<HywillApp> {
+  final _homeLinks = HomeLinkObserver();
+
   late final GoRouter _router = buildRouter(widget.auth);
   late final AppUpdate _update = AppUpdate(
     widget.prefs,
@@ -102,12 +118,14 @@ class _HywillAppState extends State<HywillApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(_homeLinks);
     _update.start();
     _planOnResume;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_homeLinks);
     _planOnResume.dispose();
     _update.dispose();
     super.dispose();

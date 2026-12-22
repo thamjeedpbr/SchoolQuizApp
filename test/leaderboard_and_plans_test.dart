@@ -12,7 +12,10 @@ import 'package:hywill/widgets/subscription/subscription_required_prompt.dart';
 /// A board of [count] children. With [me] unset the API is one from before the
 /// ten-place cap: no `meta.me`, so the card asks `me/rank` (the caller is 42nd).
 class _FakeApi extends ApiClient {
-  _FakeApi({this.count = 10, this.mine = 0, this.me = _absent}) : super(tokenProvider: () => 't');
+  _FakeApi({this.count = 10, this.mine = 0, this.me = _absent, this.certificate}) : super(tokenProvider: () => 't');
+
+  /// `title` of `me/certificate`.
+  final Map<String, dynamic>? certificate;
 
   static const _absent = Object();
 
@@ -59,6 +62,7 @@ class _FakeApi extends ApiClient {
   @override
   Future<dynamic> get(String path, {Query? query, bool anonymous = false}) async {
     gets[path] = query;
+    if (path == 'me/certificate') return {'certificates_enabled': true, 'title': certificate};
     if (path == 'me/rank') {
       return {
         'period': query?['period'],
@@ -121,6 +125,22 @@ void main() {
 
     expect(find.text('You: #5'), findsOneWidget);
     expect(outside, isNull);
+  });
+
+  testWidgets('a certificate is offered on the child\'s own place, row or podium, and only then', (tester) async {
+    Map<String, dynamic> title(int rank) => {'scope': 'state', 'period': 'all_time', 'rank': rank, 'out_of': 120};
+
+    for (final mine in [2, 7]) {
+      await tester.pumpWidget(_host(_FakeApi(mine: mine, me: null, certificate: title(mine)), _card((_) {})));
+      await tester.pumpAndSettle();
+      expect(find.text('Certificate'), findsOneWidget, reason: 'place $mine');
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    // Certificates switched off: the API sends no title.
+    await tester.pumpWidget(_host(_FakeApi(mine: 7, me: null), _card((_) {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Certificate'), findsNothing);
   });
 
   testWidgets('a child not on the board gets no rank', (tester) async {

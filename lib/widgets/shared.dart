@@ -144,6 +144,24 @@ class _SwitchSheetState extends State<_SwitchSheet> {
   int? _switching;
   String? _error;
 
+  /// Which plan each child is on, read when the sheet opens.
+  Map<int, ChildPlan> _plans = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPlans();
+  }
+
+  Future<void> _loadPlans() async {
+    try {
+      final rows = asList(await context.read<ApiClient>().get('subscriptions'), ChildPlan.fromJson);
+      if (mounted) setState(() => _plans = {for (final r in rows) r.studentId: r});
+    } catch (_) {
+      // A missing plan line is not worth an error on a chooser.
+    }
+  }
+
   Future<void> _choose(Student next) async {
     final auth = context.read<AuthStore>();
     if (next.id == auth.student?.id) {
@@ -208,6 +226,17 @@ class _SwitchSheetState extends State<_SwitchSheet> {
                             overflow: TextOverflow.ellipsis,
                             style: AppText.body(size: 12, color: AppColors.ink500),
                           ),
+                          if (_plans[child.id] case final plan?)
+                            Text(
+                              plan.line,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.body(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: plan.isEntitled ? AppColors.brand700 : AppColors.wrong700,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -299,6 +328,10 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                 ),
               ),
           if (g.videoUrl != null && g.referenceText != null) const SizedBox(height: 12),
+          if (g.photos.isNotEmpty) ...[
+            QuizPhotoCarousel(photos: g.photos),
+            if (g.referenceText != null) const SizedBox(height: 16),
+          ],
           if (g.referenceText != null)
             SelectableText(g.referenceText!, style: AppText.body(size: 17, color: AppColors.ink800, height: 1.65)),
         ],
@@ -350,6 +383,125 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// A "Read & quiz" set's photos, above the passage: one is just a picture,
+/// several swipe sideways with arrows and dots.
+class QuizPhotoCarousel extends StatefulWidget {
+  const QuizPhotoCarousel({super.key, required this.photos});
+  final List<String> photos;
+
+  @override
+  State<QuizPhotoCarousel> createState() => _QuizPhotoCarouselState();
+}
+
+class _QuizPhotoCarouselState extends State<QuizPhotoCarousel> {
+  final _pages = PageController();
+  int _current = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int index) {
+    final target = index.clamp(0, widget.photos.length - 1);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(target);
+    } else {
+      _pages.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    }
+  }
+
+  Widget _arrow({required bool next}) {
+    final hidden = next ? _current == widget.photos.length - 1 : _current == 0;
+    if (hidden) return const SizedBox.shrink();
+
+    return Positioned(
+      left: next ? null : 4,
+      right: next ? 4 : null,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: IconButton(
+          tooltip: next ? 'Next photo' : 'Previous photo',
+          onPressed: () => _go(_current + (next ? 1 : -1)),
+          style: IconButton.styleFrom(backgroundColor: AppColors.white.withValues(alpha: 0.9)),
+          icon: Icon(next ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, color: AppColors.ink800),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = widget.photos;
+    final many = photos.length > 1;
+
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: ColoredBox(
+            color: AppColors.ink100,
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    controller: _pages,
+                    itemCount: photos.length,
+                    onPageChanged: (i) => setState(() => _current = i),
+                    itemBuilder: (_, i) => Semantics(
+                      image: true,
+                      label: many ? 'Photo ${i + 1} of ${photos.length}' : 'Photo for this passage',
+                      child: CachedNetworkImage(
+                        imageUrl: photos[i],
+                        fit: BoxFit.contain,
+                        placeholder: (_, _) => const Center(child: UiSpinner()),
+                        errorWidget: (_, _, _) =>
+                            const Icon(Icons.image_not_supported_outlined, color: AppColors.ink400),
+                      ),
+                    ),
+                  ),
+                  if (many) ...[_arrow(next: false), _arrow(next: true)],
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (many)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < photos.length; i++)
+                Semantics(
+                  button: true,
+                  selected: i == _current,
+                  label: 'Show photo ${i + 1}',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _go(i),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(3, 8, 3, 8),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: i == _current ? 20 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: i == _current ? AppColors.brand500 : AppColors.ink200,
+                          borderRadius: AppRadii.pillBorder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Banner;
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,10 @@ import '../../widgets/ui/ui.dart';
 /// leaderboard must not hold up the greeting, and a failed stats call must not
 /// stop a child answering.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.openCertificate = false});
+
+  /// "Get certificate" in our WhatsApp chat lands here with `?certificate=1`.
+  final bool openCertificate;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -70,7 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
         titles = const [];
       }
     }
-    if (mounted) setState(() => _bestTitle = titles.firstOrNull);
+    if (!mounted) return;
+    final best = titles.firstOrNull;
+    setState(() => _bestTitle = best);
+
+    // Straight away, once: a pull to refresh should not pop it up again.
+    if (!widget.openCertificate) return;
+    context.go('/app');
+    if (best == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openCertificate(context.read<AuthStore>().student, best);
+    });
   }
 
   void _openCertificate(Student? student, TopperTitle title) => showTopperCertificate(

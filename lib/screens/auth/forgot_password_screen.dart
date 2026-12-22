@@ -9,8 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../services/phone_verification.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/auth/phone_field.dart';
+import '../../widgets/auth/phone_verify.dart';
 import '../../widgets/ui/ui.dart';
 import 'auth_layout.dart';
 
@@ -32,6 +35,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   /// `not_registered` | `not_on_whatsapp` | null.
   String? _outcome;
 
+  /// Set when the server asks for "Verify with WhatsApp" instead of sending a code.
+  PhoneVerificationStart? _verification;
+  late final _phoneService = PhoneVerification(context.read<ApiClient>());
+
   @override
   void dispose() {
     _login.dispose();
@@ -52,12 +59,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final auth = context.read<AuthService>();
 
     try {
-      final delivery = await auth.requestPasswordReset(_login.text.trim());
+      final result = await auth.requestPasswordReset(_login.text.trim());
       if (!mounted) return;
 
       setState(() {
-        if (delivery == 'not_registered' || delivery == 'not_on_whatsapp') {
-          _outcome = delivery;
+        if (result.delivery == 'not_registered' || result.delivery == 'not_on_whatsapp') {
+          _outcome = result.delivery;
+        } else if (result.verification != null) {
+          _verification = result.verification;
         } else {
           _sent = true;
         }
@@ -77,17 +86,48 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  /// "Start again" in the WhatsApp step asks for a fresh verification.
+  Future<PhoneVerificationStart> _restart() async {
+    final next = (await context.read<AuthService>().requestPasswordReset(_login.text.trim())).verification;
+    if (next == null) throw StateError('Verification is no longer available.');
+    return next;
+  }
+
+  void _verified(String reference) {
+    // Back from the next screen lands on the form, not on a spent check.
+    setState(() => _verification = null);
+    context.push(
+      Uri(path: '/auth/reset-password', queryParameters: {'login': _login.text.trim(), 'verification': reference})
+          .toString(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final verification = _verification;
+
     return AuthLayout(
       child: AuthCard(
         title: 'Forgot your password?',
-        lead: 'Enter your email address or phone number and we will send a reset code.',
+        lead: verification != null
+            ? 'Check it is your number by sending us a WhatsApp message.'
+            : 'Enter your email address or phone number and we will send a reset code.',
         footer: AuthFooterLine(
           link: 'Back to log in',
           onTap: () => context.canPop() ? context.pop() : context.go('/auth/login'),
         ),
-        child: _sent ? _sentView() : _form(),
+        child: verification != null
+            ? PhoneVerifyStep(
+                phone: bareMobile(_login.text.trim()),
+                service: _phoneService,
+                initial: verification,
+                begin: _restart,
+                onVerified: _verified,
+                onBack: () => setState(() => _verification = null),
+              )
+            : _sent
+                ? _sentView()
+                : _form(),
       ),
     );
   }

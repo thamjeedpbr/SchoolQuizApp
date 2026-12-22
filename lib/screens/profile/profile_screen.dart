@@ -202,11 +202,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // Not a plan feature: a lapsed family can still report a wrong question.
         const HelpDeskTile(),
         const SizedBox(height: 12),
-        const ProfileLinkTile(
+        ProfileLinkTile(
           to: '/app/subscription',
           emoji: '💳',
-          title: 'Your plan',
-          description: 'Time left, and what it covers',
+          title: context.watch<AuthStore>().hasSeveralChildren ? 'Plans' : 'Your plan',
+          description: context.watch<AuthStore>().hasSeveralChildren
+              ? "Each child's plan, and time left"
+              : 'Time left, and what it covers',
         ),
         const SizedBox(height: 12),
         UiCard(
