@@ -20,6 +20,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/support/support_widgets.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/app/push_card.dart';
 import '../../widgets/profile/account_email_sheet.dart';
 import '../../widgets/profile/profile_child_hero.dart';
 import '../../widgets/profile/profile_link_tile.dart';
@@ -211,6 +212,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : 'Time left, and what it covers',
         ),
         const SizedBox(height: 12),
+        const PushCard(manage: true, margin: EdgeInsets.only(bottom: 12)),
         UiCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,10 +1,13 @@
 package com.hywill.learning
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -18,6 +21,15 @@ class MainActivity : FlutterActivity() {
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,
+        )
+        createNotificationChannel()
+    }
+
+    /** The channel pushes arrive on - its id is named in AndroidManifest. */
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("general", "Notifications", NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 
@@ -42,7 +54,24 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // "Open settings" once notifications are blocked - lib/services/push_client.dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hywill/notifications").setMethodCallHandler { call, result ->
+            if (call.method == "openSettings") {
+                startActivity(notificationSettings())
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
+
+    private fun notificationSettings(): Intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
 
     private fun isInstalled(pkg: String): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

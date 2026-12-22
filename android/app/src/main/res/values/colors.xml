@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#641A79</color>
+    <!-- brand600 in lib/theme/tokens.dart -->
+    <color name="notification">#7C4DEE</color>
 </resources>

@@ -147,6 +147,10 @@ class AuthService {
   final ApiClient api;
   final AuthStore store;
 
+  /// Runs before the token is revoked, while it still works: this phone must
+  /// stop getting the account's notifications. Set by the app; never throws.
+  Future<void> Function()? onSigningOut;
+
   static String get _deviceName {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -197,6 +201,7 @@ class AuthService {
 
   /// Always resolves. The local session is dropped whether or not the call lands.
   Future<void> logout() async {
+    await onSigningOut?.call();
     try {
       await api.post('auth/logout');
     } catch (_) {
