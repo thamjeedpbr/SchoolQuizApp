@@ -116,7 +116,7 @@ class FeedSource extends PlaySource {
         'difficulty': difficulty,
         // Timed is counted on the device, but the server locks it separately.
         'mode': timed ? 'timed' : null,
-        // Replay, Fix-it and new questions: sent on every request, stored nowhere.
+        // Replay, Smart Revision and new questions: sent on every request, stored nowhere.
         'level': level,
         'fix_it': fixIt ? 1 : null,
         'new': newOnly ? 1 : null,
