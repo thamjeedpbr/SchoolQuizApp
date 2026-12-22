@@ -659,6 +659,7 @@ class LeaderboardBoardCard extends StatefulWidget {
     required this.emoji,
     this.limit = 10,
     this.onOutside,
+    this.onFreshness,
   });
 
   final String scope;
@@ -674,6 +675,10 @@ class LeaderboardBoardCard extends StatefulWidget {
   /// Called after every load: null whenever the child is on screen, or the
   /// board has nothing to show. Never called synchronously from a build.
   final ValueChanged<LeaderboardOutside?>? onOutside;
+
+  /// Called after every successful load with when the board's ranks were
+  /// worked out, for [LeaderboardFreshnessNote].
+  final ValueChanged<LeaderboardFreshness>? onFreshness;
 
   @override
   State<LeaderboardBoardCard> createState() => LeaderboardBoardCardState();
@@ -753,6 +758,9 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
         _total = page.meta.total;
         _loading = false;
       });
+      widget.onFreshness?.call(
+        LeaderboardFreshness(updatedAt: page.meta.updatedAt, nextUpdateAt: page.meta.nextUpdateAt),
+      );
       if (animate) {
         _intro.forward(from: 0);
       } else {

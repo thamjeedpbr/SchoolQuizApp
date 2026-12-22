@@ -32,19 +32,37 @@ class ApiError implements Exception {
 }
 
 class ApiMeta {
-  ApiMeta({required this.currentPage, required this.perPage, required this.total, required this.lastPage});
+  ApiMeta({
+    required this.currentPage,
+    required this.perPage,
+    required this.total,
+    required this.lastPage,
+    this.updatedAt,
+    this.nextUpdateAt,
+  });
 
   final int currentPage;
   final int perPage;
   final int total;
   final int lastPage;
 
+  /// Leaderboards only: when the board's ranks were worked out. Boards are
+  /// rebuilt in batches, on intervals set in the admin panel. Null: not built yet.
+  final DateTime? updatedAt;
+
+  /// Leaderboards only: when the ranks next change. Null: due now.
+  final DateTime? nextUpdateAt;
+
   factory ApiMeta.fromJson(Map<String, dynamic> j) => ApiMeta(
         currentPage: (j['current_page'] as num?)?.toInt() ?? 1,
         perPage: (j['per_page'] as num?)?.toInt() ?? 0,
         total: (j['total'] as num?)?.toInt() ?? 0,
         lastPage: (j['last_page'] as num?)?.toInt() ?? 1,
+        updatedAt: _time(j['updated_at']),
+        nextUpdateAt: _time(j['next_update_at']),
       );
+
+  static DateTime? _time(Object? value) => value is String ? DateTime.tryParse(value) : null;
 }
 
 class Paginated<T> {
