@@ -8,6 +8,7 @@ import '../../router.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
+import '../../services/features.dart';
 
 /// One filter choice: what is sent, what is read, and the emoji it wears.
 class LeaderboardOption {
@@ -760,6 +761,8 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       await _findMe(api, query, id);
     } catch (e) {
       if (!mounted || id != _request) return;
+      // The plan lapsed while the board was open: the plans page instead.
+      if (Features.followLock(context, e)) return;
       setState(() {
         _entries = const [];
         if (e is ApiError && e.code == 'SCOPE_NOT_AVAILABLE') {

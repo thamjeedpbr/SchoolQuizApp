@@ -96,6 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// One headline rank: `scope=overall` asks for one board, and all-time
   /// rather than weekly so a child who has a rank is not shown "—" on Monday.
   Future<void> _loadRank() async {
+    // Asked only when the plan has it: a lapsed family's home screen would
+    // otherwise fire a refused request (and an account re-read) every visit.
+    if (!context.read<Features>().has(Feature.leaderboards)) {
+      if (mounted) setState(() => _rank = null);
+      return;
+    }
     int? rank;
     try {
       final data = asMap(await _api.get('me/rank', query: {'period': 'all_time', 'scope': 'overall'}));
@@ -108,6 +114,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// `subjects=0` drops the per-subject breakdown the card never reads.
   Future<void> _loadProgress() async {
+    if (!context.read<Features>().has(Feature.progressStats)) {
+      if (mounted) {
+        setState(() {
+          _progress = null;
+          _loadingProgress = false;
+        });
+      }
+      return;
+    }
     ProgressSummary? progress;
     try {
       final data = asMap(await _api.get('me/progress', query: {'subjects': 0}));

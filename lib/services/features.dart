@@ -1,3 +1,7 @@
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+
+import '../api/api_client.dart';
 import '../models/models.dart';
 import '../state/auth_store.dart';
 
@@ -17,6 +21,18 @@ class Features {
 
   /// Where a locked tile goes: the plans page, told what was tapped.
   static String unlockPath(String feature) => '/app/subscription?unlock=$feature';
+
+  /// Follows a FEATURE_LOCKED refusal to the plans page, as the route guard
+  /// would have. True when it did, so the caller skips its own error state.
+  ///
+  /// The guard judges by the cached account; this catches a plan that lapsed
+  /// while the screen was open, or since the account was last read.
+  static bool followLock(BuildContext context, Object error) {
+    final feature = error is ApiError && error.code == 'FEATURE_LOCKED' ? error.feature : null;
+    if (feature == null || !context.mounted) return false;
+    context.go(unlockPath(feature));
+    return true;
+  }
 
   /// `to` for a tile: its own destination, or the plans page when locked.
   String linkFor(String feature, String to) => has(feature) ? to : unlockPath(feature);
