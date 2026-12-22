@@ -46,7 +46,18 @@ void main() {
 
     test('ordinals', () {
       expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 23, 111].map(ordinal).toList(), [
-        '1st', '2nd', '3rd', '4th', '10th', '11th', '12th', '13th', '21st', '22nd', '23rd', '111th', //
+        '1st',
+        '2nd',
+        '3rd',
+        '4th',
+        '10th',
+        '11th',
+        '12th',
+        '13th',
+        '21st',
+        '22nd',
+        '23rd',
+        '111th', //
       ]);
     });
 
@@ -87,6 +98,44 @@ void main() {
 
     await tester.tap(find.text('Get your certificate'));
     expect(opened, 1);
+  });
+
+  testWidgets('the certificate can be downloaded as a PNG or a PDF, like the web', (tester) async {
+    final saved = <(Uint8List, String, String)>[];
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final images = (await tester.runAsync(() => CertificateImages.load('female')))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TopperCertificateSheet(
+              name: 'Anu',
+              titles: const [_schoolDaily],
+              images: images,
+              save: (bytes, name, mime) async => saved.add((bytes, name, mime)),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (final label in ['Download PNG', 'Download PDF']) {
+      await tester.tap(find.text(label));
+      final want = saved.length + 1;
+      for (var i = 0; i < 50 && saved.length < want; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+      }
+    }
+
+    expect(saved[0].$2, 'hywill-topper-anu.png');
+    expect(saved[0].$3, 'image/png');
+    expect(saved[1].$2, 'hywill-topper-anu.pdf');
+    expect(saved[1].$3, 'application/pdf');
+    expect(String.fromCharCodes(saved[1].$1.sublist(0, 4)), '%PDF');
   });
 
   testWidgets('the certificate shares a 1080x1350 PNG of the title picked, with the caption', (tester) async {

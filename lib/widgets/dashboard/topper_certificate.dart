@@ -15,6 +15,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../../config.dart';
@@ -48,6 +50,9 @@ class CertificateData {
     final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
     return 'hywill-topper-${slug.isEmpty ? 'topper' : slug}.png';
   }
+
+  /// "hywill-topper-anu.pdf"
+  String get pdfFileName => fileName.replaceFirst(RegExp(r'\.png$'), '.pdf');
 
   /// What goes with the picture when it is shared.
   String get caption {
@@ -100,6 +105,20 @@ class CertificatePainter extends CustomPainter {
     final image = await recorder.endRecording().toImage(width.toInt(), height.toInt());
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     return bytes!.buffer.asUint8List();
+  }
+
+  /// The same picture as a one-page PDF, the page the shape of the picture.
+  static Future<Uint8List> pdf(Uint8List png) async {
+    final doc = pw.Document();
+    const format = PdfPageFormat(540, 675, marginAll: 0);
+    doc.addPage(
+      pw.Page(
+        pageFormat: format,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Image(pw.MemoryImage(png), fit: pw.BoxFit.fill),
+      ),
+    );
+    return doc.save();
   }
 
   @override
@@ -415,6 +434,7 @@ class TopperCertificateSheet extends StatefulWidget {
     this.gender,
     this.exam,
     this.share,
+    this.save,
     this.images,
   });
 
@@ -426,6 +446,10 @@ class TopperCertificateSheet extends StatefulWidget {
 
   /// Replaced in tests; the system share sheet otherwise.
   final Future<void> Function(Uint8List png, CertificateData data)? share;
+
+  /// Replaced in tests; the system sheet otherwise, where "Save to Files" or
+  /// "Save image" keeps the file on the phone.
+  final Future<void> Function(Uint8List bytes, String fileName, String mimeType)? save;
 
   /// Already-decoded logo and mascot, for tests; loaded from the assets otherwise.
   final CertificateImages? images;
@@ -486,6 +510,39 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
       }
     } catch (_) {
       if (mounted) setState(() => _note = 'The certificate could not be shared just now. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// "Download": the PNG, or the same picture as a PDF, handed to the system
+  /// sheet so it can be saved - the app's version of the web's two buttons.
+  Future<void> _download({required bool pdf}) async {
+    final images = _images;
+    if (images == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    try {
+      final data = _data;
+      final png = await CertificatePainter.png(data, images);
+      final bytes = pdf ? await CertificatePainter.pdf(png) : png;
+      final name = pdf ? data.pdfFileName : data.fileName;
+      final mime = pdf ? 'application/pdf' : 'image/png';
+      final save = widget.save;
+      if (save != null) {
+        await save(bytes, name, mime);
+      } else {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile.fromData(bytes, mimeType: mime, name: name)],
+            fileNameOverrides: [name],
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _note = 'The certificate could not be saved just now. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -562,6 +619,28 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
         if (_note != null) ...[const SizedBox(height: 16), UiAlert(_note, tone: UiAlertTone.info)],
         const SizedBox(height: 16),
         UiButton(label: 'Share on WhatsApp', block: true, loading: _busy, onPressed: images == null ? null : _share),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: UiButton(
+                label: 'Download PNG',
+                variant: UiButtonVariant.secondary,
+                block: true,
+                onPressed: images == null ? null : () => _download(pdf: false),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: UiButton(
+                label: 'Download PDF',
+                variant: UiButtonVariant.secondary,
+                block: true,
+                onPressed: images == null ? null : () => _download(pdf: true),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
