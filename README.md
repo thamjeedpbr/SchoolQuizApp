@@ -103,5 +103,5 @@ app on its next start, because the account is re-read every launch.
 
 - The public marketing site and the free taster (`/`, `/about`).
 - The PWA install prompt and the desktop sidebar.
-- Push on iOS. Android has it once `google-services.json` is added - see
+- Push on iOS. Android has it - see
   [`docs/push-notifications.md`](docs/push-notifications.md).
