@@ -144,6 +144,24 @@ class _SwitchSheetState extends State<_SwitchSheet> {
   int? _switching;
   String? _error;
 
+  /// Which plan each child is on, read when the sheet opens.
+  Map<int, ChildPlan> _plans = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPlans();
+  }
+
+  Future<void> _loadPlans() async {
+    try {
+      final rows = asList(await context.read<ApiClient>().get('subscriptions'), ChildPlan.fromJson);
+      if (mounted) setState(() => _plans = {for (final r in rows) r.studentId: r});
+    } catch (_) {
+      // A missing plan line is not worth an error on a chooser.
+    }
+  }
+
   Future<void> _choose(Student next) async {
     final auth = context.read<AuthStore>();
     if (next.id == auth.student?.id) {
@@ -208,6 +226,17 @@ class _SwitchSheetState extends State<_SwitchSheet> {
                             overflow: TextOverflow.ellipsis,
                             style: AppText.body(size: 12, color: AppColors.ink500),
                           ),
+                          if (_plans[child.id] case final plan?)
+                            Text(
+                              plan.line,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.body(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: plan.isEntitled ? AppColors.brand700 : AppColors.wrong700,
+                              ),
+                            ),
                         ],
                       ),
                     ),

@@ -21,19 +21,23 @@ Future<int?> showSubscriptionCheckoutSheet(
   required Plan plan,
   required PlanPrice price,
   required int children,
+  String forWhom = '',
 }) {
   return showUiSheet<int>(
     context,
     title: '${plan.name} · ${price.periodLabel}',
-    builder: (_) => _CheckoutBody(plan: plan, price: price, children: children),
+    builder: (_) => _CheckoutBody(plan: plan, price: price, children: children, forWhom: forWhom),
   );
 }
 
 class _CheckoutBody extends StatefulWidget {
-  const _CheckoutBody({required this.plan, required this.price, required this.children});
+  const _CheckoutBody({required this.plan, required this.price, required this.children, required this.forWhom});
   final Plan plan;
   final PlanPrice price;
   final int children;
+
+  /// The child and category this pays for - "Adithya · LSS".
+  final String forWhom;
 
   @override
   State<_CheckoutBody> createState() => _CheckoutBodyState();
@@ -89,6 +93,10 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.forWhom.isNotEmpty) ...[
+          Text('For ${widget.forWhom}', style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700)),
+          const SizedBox(height: 16),
+        ],
         // A stepper, not a number field: no keyboard for adding one child.
         if (plan.extraStudentsAvailable) ...[
           Container(

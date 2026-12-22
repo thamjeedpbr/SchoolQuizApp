@@ -27,6 +27,7 @@ import '../../services/features.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/shared.dart';
 import '../../widgets/subscription/subscription_checkout_sheet.dart';
 import '../../widgets/subscription/subscription_countdown.dart';
 import '../../widgets/subscription/subscription_plan_card.dart';
@@ -55,6 +56,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   /// The FREE plan: listed, never sold. Its features are what a lapsed family keeps.
   Plan? _freePlan;
   bool _loading = true;
+
+  /// Every child's own plan; only read when the account has several.
+  List<ChildPlan> _family = const [];
+  int? _managing;
 
   String? _paid;
   _Checkout _checkout = _Checkout.idle;
@@ -121,6 +126,36 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       }
       _loading = false;
     });
+
+    if (!context.read<AuthStore>().hasSeveralChildren) return;
+    try {
+      final rows = asList(await _api.get('subscriptions'), ChildPlan.fromJson);
+      if (mounted) setState(() => _family = rows);
+    } catch (_) {
+      // The list is extra: the child on screen is already said above it.
+    }
+  }
+
+  String? get _childName => _standing?.studentName ?? context.read<AuthStore>().student?.name;
+
+  String? get _categoryName => _standing?.categoryName ?? context.read<AuthStore>().student?.examCategory?.name;
+
+  /// "Adithya · LSS" - whose plan this screen is about.
+  String get _forWhom {
+    final code = _standing?.categoryCode ?? context.read<AuthStore>().student?.examCategory?.code;
+    return [_childName, code].nonNulls.where((s) => s.isNotEmpty).join(' · ');
+  }
+
+  /// Another child's plan: switch to them - the screen remounts as that child.
+  Future<void> _manage(int studentId) async {
+    setState(() => _managing = studentId);
+    try {
+      await context.read<AuthService>().switchStudent(studentId);
+    } catch (e) {
+      if (mounted) setState(() => _checkoutError = errorText(e, 'Could not switch student.'));
+    } finally {
+      if (mounted) setState(() => _managing = null);
+    }
   }
 
   // --- Status ---------------------------------------------------------------
@@ -171,7 +206,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (price == null) return;
 
     final children = context.read<AuthStore>().students.length;
-    final extra = await showSubscriptionCheckoutSheet(context, plan: plan, price: price, children: children);
+    final extra = await showSubscriptionCheckoutSheet(
+      context,
+      plan: plan,
+      price: price,
+      children: children,
+      forWhom: _forWhom,
+    );
     if (extra == null || !mounted) return;
 
     await _buy(priceId, extra);
@@ -319,7 +360,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       onRefresh: _load,
       children: [
         const SizedBox(height: 16),
-        const AppHeroHeader(title: 'Your plan', subtitle: 'What you have, and how long is left.', back: true),
+        AppHeroHeader(
+          title: 'Your plan',
+          subtitle: context.watch<AuthStore>().hasSeveralChildren
+              ? 'Each child has their own plan.'
+              : 'What you have, and how long is left.',
+          back: true,
+        ),
         gap,
         if (_paid != null) ...[UiAlert(_paid, tone: UiAlertTone.success), gap]
         else if (unlock != null) ...[_unlockBanner(unlock), gap],
@@ -329,7 +376,20 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           const UiSkeleton(height: 224, radius: AppRadii.card),
         ] else ...[
           _standingCard(),
-          if (_plans.isNotEmpty) ...[gap, ..._plansSection()],
+          gap,
+          if (_plans.isNotEmpty)
+            ..._plansSection()
+          else
+            UiAlert(
+              'No plans are on sale${_categoryName == null ? '' : ' for $_categoryName'} yet. Check back soon.',
+              tone: UiAlertTone.info,
+            ),
+          // A plain error from "Manage" when there are no plan cards to sit under.
+          if (_plans.isEmpty && _checkoutError != null) ...[
+            const SizedBox(height: 16),
+            UiAlert(_checkoutError, tone: UiAlertTone.warning),
+          ],
+          if (_family.length > 1) ...[gap, ..._familySection()],
         ],
       ],
     );
@@ -378,6 +438,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            _forWhom.isEmpty ? 'Current plan' : 'Current plan · $_forWhom',
+            style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
+          ),
+          const SizedBox(height: 2),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -433,6 +498,59 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
+  /// The rest of the family: each child pays for their own plan, so a parent
+  /// sees them all in one place.
+  List<Widget> _familySection() {
+    final auth = context.read<AuthStore>();
+
+    return [
+      Text("Your children's plans", style: AppText.display(size: 18, color: AppColors.ink900)),
+      const SizedBox(height: 12),
+      for (final (i, row) in _family.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        UiCard(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              UiAvatar(
+                name: row.studentName,
+                gender: auth.students.where((c) => c.id == row.studentId).firstOrNull?.gender,
+                size: UiAvatarSize.sm,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.studentName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.ink900),
+                    ),
+                    Text(row.line, style: AppText.body(size: 12, color: AppColors.ink500)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (row.studentId == auth.student?.id)
+                const UiChip('Now', tone: UiTone.brand)
+              else
+                UiButton(
+                  label: 'Manage',
+                  size: UiButtonSize.sm,
+                  variant: UiButtonVariant.secondary,
+                  loading: _managing == row.studentId,
+                  disabled: _managing != null,
+                  onPressed: () => _manage(row.studentId),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
   List<Widget> _plansSection() {
     final mode = _mode;
     final busy = _checkout != _Checkout.idle;
@@ -453,7 +571,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       Text('Plans', style: AppText.display(size: 18, color: AppColors.ink900)),
       const SizedBox(height: 4),
       Text(
-        'One plan covers one student.',
+        '${_categoryName == null ? '' : 'Plans for $_categoryName. '}'
+        'One plan covers one student${_childName == null ? '.' : ': $_childName.'}',
         style: AppText.body(size: 14, color: AppColors.ink500),
       ),
       const SizedBox(height: 12),
