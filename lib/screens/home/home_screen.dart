@@ -15,7 +15,6 @@ import '../../widgets/dashboard/banners.dart';
 import '../../widgets/dashboard/common.dart';
 import '../../widgets/dashboard/start_grid.dart';
 import '../../widgets/dashboard/stats_row.dart';
-import '../../widgets/dashboard/topper_banner.dart';
 import '../../widgets/dashboard/topper_certificate.dart';
 import '../../widgets/ui/ui.dart';
 
@@ -38,7 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _unread = 0;
   int? _rank;
   List<Banner> _banners = const [];
-  List<TopperTitle> _topperTitles = const [];
+
+  /// The one certificate the home screen offers - the API sends best first.
+  TopperTitle? _bestTitle;
   bool _loadingProgress = true;
 
   ApiClient get _api => context.read<ApiClient>();
@@ -56,9 +57,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadAll() =>
       Future.wait([_loadProgress(), _loadUnread(), _loadRank(), _loadBanners(), _loadTopRanks()]);
 
-  /// The boards this child is in the top ten of right now - the
-  /// congratulations under the greeting and the certificate behind it. Behind
-  /// the plan's leaderboards feature, like every other rank in the app; a
+  /// The boards this child is in the top ten of right now. Only the BEST one
+  /// is celebrated, in the greeting itself; a certificate for each other place
+  /// is on the leaderboard. Behind the plan's leaderboards feature, like every other rank in the app; a
   /// child without it, or with no titles, sees the greeting as it always was.
   Future<void> _loadTopRanks() async {
     var titles = const <TopperTitle>[];
@@ -69,13 +70,13 @@ class _HomeScreenState extends State<HomeScreen> {
         titles = const [];
       }
     }
-    if (mounted) setState(() => _topperTitles = titles);
+    if (mounted) setState(() => _bestTitle = titles.firstOrNull);
   }
 
-  void _openCertificate(Student? student) => showTopperCertificate(
+  void _openCertificate(Student? student, TopperTitle title) => showTopperCertificate(
     context,
     name: student?.name ?? '',
-    titles: _topperTitles,
+    titles: [title],
     school: student?.school?.nameEn ?? student?.schoolNameOther,
     gender: student?.gender,
     exam: student?.examCategory?.code,
@@ -152,6 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final student = context.watch<AuthStore>().student;
     final progress = _progress;
+    final best = _bestTitle;
 
     Widget stats;
     if (_loadingProgress) {
@@ -189,13 +191,8 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: 'Keep learning, keep growing!',
             gender: student?.gender,
             unread: _unread,
-            child: _topperTitles.isEmpty
-                ? null
-                : TopperBanner(
-                    name: student?.name ?? '',
-                    titles: _topperTitles,
-                    onOpen: () => _openCertificate(student),
-                  ),
+            title: best,
+            onCertificate: best == null ? null : () => _openCertificate(student, best),
           ),
         ),
         for (final block in blocks) ...[const SizedBox(height: 12), block],

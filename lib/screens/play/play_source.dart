@@ -80,11 +80,14 @@ abstract class PlaySource extends ChangeNotifier {
 
 /// `useFeed` - the endless feed, one question at a time.
 class FeedSource extends PlaySource {
-  FeedSource(super.api, {this.timed = false, this.level, this.fixIt = false, this.examCategoryId, this.difficulty});
+  FeedSource(super.api, {this.timed = false, this.level, this.fixIt = false, this.newOnly = false, this.examCategoryId, this.difficulty});
 
   final bool timed;
   final int? level;
   final bool fixIt;
+
+  /// Only recently added questions this child has not tried.
+  final bool newOnly;
 
   /// Chosen on the Timed Quiz setup screen.
   final int? examCategoryId;
@@ -113,9 +116,10 @@ class FeedSource extends PlaySource {
         'difficulty': difficulty,
         // Timed is counted on the device, but the server locks it separately.
         'mode': timed ? 'timed' : null,
-        // Replay and Fix-it: sent on every request, stored nowhere.
+        // Replay, Fix-it and new questions: sent on every request, stored nowhere.
         'level': level,
         'fix_it': fixIt ? 1 : null,
+        'new': newOnly ? 1 : null,
       });
 
       final list = data is List ? data.map(asMap).whereType<Map<String, dynamic>>().toList() : const <Map<String, dynamic>>[];

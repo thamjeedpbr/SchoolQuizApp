@@ -393,6 +393,7 @@ class Account {
 class StudentProgress {
   StudentProgress({
     this.pointsTotal = 0,
+    this.xpTotal = 0,
     this.level = 1,
     this.coins = 0,
     this.streakCurrent = 0,
@@ -403,7 +404,11 @@ class StudentProgress {
     this.accuracy = 0,
   });
 
+  /// Leaderboard points.
   final int pointsTotal;
+
+  /// What the level climbs on.
+  final int xpTotal;
   final int level;
   final int coins;
   final int streakCurrent;
@@ -417,6 +422,7 @@ class StudentProgress {
     if (j == null) return StudentProgress();
     return StudentProgress(
       pointsTotal: asInt(j['points_total']),
+      xpTotal: asInt(j['xp_total']),
       level: asInt(j['level'], 1),
       coins: asInt(j['coins']),
       streakCurrent: asInt(j['streak_current']),
@@ -430,6 +436,7 @@ class StudentProgress {
 
   Map<String, dynamic> toJson() => {
         'points_total': pointsTotal,
+        'xp_total': xpTotal,
         'level': level,
         'coins': coins,
         'streak_current': streakCurrent,
@@ -592,6 +599,7 @@ class FeedQuestion {
     this.points = 0,
     this.options = const [],
     this.payload,
+    this.isNew = false,
   });
 
   final int id;
@@ -606,6 +614,9 @@ class FeedQuestion {
   final List<QuestionOption> options;
   final QuestionPayload? payload;
 
+  /// Added recently, and not tried yet: right first time earns extra XP.
+  final bool isNew;
+
   factory FeedQuestion.fromJson(Map<String, dynamic> j) => FeedQuestion(
         id: asInt(j['id']),
         type: asStr(j['type']) ?? QuestionType.mcq,
@@ -618,6 +629,7 @@ class FeedQuestion {
         points: asInt(j['points']),
         options: asList(j['options'], QuestionOption.fromJson),
         payload: asMap(j['payload']) == null ? null : QuestionPayload.fromJson(asMap(j['payload'])!),
+        isNew: asBool(j['is_new']),
       );
 }
 
@@ -777,6 +789,7 @@ class AnswerResult {
     this.correctAnswer = const {},
     this.explanation,
     this.pointsAwarded = 0,
+    this.xpAwarded = 0,
     this.attempt = 1,
     this.scored = true,
     this.timeTakenMs = 0,
@@ -793,6 +806,9 @@ class AnswerResult {
   final Map<String, dynamic> correctAnswer;
   final String? explanation;
   final int pointsAwarded;
+
+  /// Moves the level. A wrong answer earns a little too.
+  final int xpAwarded;
   final int attempt;
   final bool scored;
   final int timeTakenMs;
@@ -809,6 +825,7 @@ class AnswerResult {
         correctAnswer: asMap(j['correct_answer']) ?? const {},
         explanation: asStr(j['explanation']),
         pointsAwarded: asInt(j['points_awarded']),
+        xpAwarded: asInt(j['xp_awarded']),
         attempt: asInt(j['attempt'], 1),
         scored: asBool(j['scored'], true),
         timeTakenMs: asInt(j['time_taken_ms']),
@@ -926,30 +943,32 @@ class SubjectProgress {
       );
 }
 
+/// The child's place on the ladder. It runs on XP and has no top: there is
+/// always a next level.
 class LevelStanding {
-  LevelStanding({
-    required this.number,
-    this.title,
-    this.pointsIntoLevel = 0,
-    this.pointsForNext,
-    this.pointsToNext,
-    this.isMax = false,
-  });
+  LevelStanding({required this.number, this.title, this.xpIntoLevel = 0, this.xpToNext = 0});
 
   final int number;
-  final String? title;
-  final int pointsIntoLevel;
-  final int? pointsForNext;
-  final int? pointsToNext;
-  final bool isMax;
 
+  /// Null past the levels an admin has named.
+  final String? title;
+
+  /// XP earned since this level began.
+  final int xpIntoLevel;
+  final int xpToNext;
+
+  /// The XP this level spans, end to end.
+  int get span => xpIntoLevel + xpToNext;
+
+  /// How full the level's bar is, 0-100.
+  double get percent => span > 0 ? (xpIntoLevel / span * 100).clamp(0, 100).toDouble() : 100;
+
+  // The `points_*` names are what a server from before XP sends.
   factory LevelStanding.fromJson(Map<String, dynamic>? j) => LevelStanding(
         number: asInt(j?['number'], 1),
         title: asStr(j?['title']),
-        pointsIntoLevel: asInt(j?['points_into_level']),
-        pointsForNext: asIntOrNull(j?['points_for_next']),
-        pointsToNext: asIntOrNull(j?['points_to_next']),
-        isMax: asBool(j?['is_max']),
+        xpIntoLevel: asInt(j?['xp_into_level'] ?? j?['points_into_level']),
+        xpToNext: asInt(j?['xp_to_next'] ?? j?['points_to_next']),
       );
 }
 
@@ -957,40 +976,62 @@ class JourneyLevel {
   JourneyLevel({
     required this.number,
     this.title,
-    this.pointsRequired = 0,
+    this.xpRequired = 0,
     this.state = 'locked',
-    this.pointsToUnlock = 0,
+    this.xpToUnlock = 0,
+    this.newQuestions = 0,
     this.reward,
   });
 
   final int number;
+
+  /// Null past the levels an admin has named.
   final String? title;
-  final int pointsRequired;
+  final int xpRequired;
 
   /// `done` | `current` | `locked`
   final String state;
-  final int pointsToUnlock;
+  final int xpToUnlock;
+
+  /// New questions pinned here, not tried yet. Always 0 on a locked level.
+  final int newQuestions;
   final Map<String, dynamic>? reward;
+
+  /// The same level drawn in another [state], while the pin walks the road.
+  JourneyLevel withState(String state) => JourneyLevel(
+        number: number,
+        title: title,
+        xpRequired: xpRequired,
+        state: state,
+        xpToUnlock: xpToUnlock,
+        newQuestions: newQuestions,
+        reward: reward,
+      );
 
   factory JourneyLevel.fromJson(Map<String, dynamic> j) => JourneyLevel(
         number: asInt(j['number']),
         title: asStr(j['title']),
-        pointsRequired: asInt(j['points_required']),
+        xpRequired: asInt(j['xp_required'] ?? j['points_required']),
         state: asStr(j['state']) ?? 'locked',
-        pointsToUnlock: asInt(j['points_to_unlock']),
+        xpToUnlock: asInt(j['xp_to_unlock'] ?? j['points_to_unlock']),
+        newQuestions: asInt(j['new_questions']),
         reward: asMap(j['reward']),
       );
 }
 
-/// `GET me/journey` - the whole ladder plus this child's place on it.
+/// `GET me/journey` - the ladder plus this child's place on it.
 class Journey {
-  Journey({this.pointsTotal = 0, required this.level, this.levels = const []});
-  final int pointsTotal;
+  Journey({this.xpTotal = 0, this.newQuestions = 0, required this.level, this.levels = const []});
+  final int xpTotal;
+
+  /// Every new question waiting, on a level or not: what `feed/next?new=1` serves.
+  final int newQuestions;
   final LevelStanding level;
   final List<JourneyLevel> levels;
 
   factory Journey.fromJson(Map<String, dynamic> j) => Journey(
-        pointsTotal: asInt(j['points_total']),
+        xpTotal: asInt(j['xp_total'] ?? j['points_total']),
+        newQuestions: asInt(j['new_questions']),
         level: LevelStanding.fromJson(asMap(j['level'])),
         levels: asList(j['levels'], JourneyLevel.fromJson),
       );

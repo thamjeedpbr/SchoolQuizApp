@@ -52,7 +52,8 @@ class Features {
   static List<String> forPlay(Map<String, String> q) {
     if ((q['group_id'] ?? '').isNotEmpty) return const [];
     if (q['daily'] == '1') return const [Feature.dailyQuiz];
-    if ((q['level'] ?? '').isNotEmpty) return const [Feature.journey];
+    // A replay and the new questions both belong to the journey map.
+    if ((q['level'] ?? '').isNotEmpty || q['new'] == '1') return const [Feature.journey];
     if (q['fix_it'] == '1') return const [Feature.review];
 
     return forFeed(

@@ -108,9 +108,11 @@ class _PlayViewState extends State<_PlayView> {
   late final bool _daily = _q['daily'] == '1';
 
   /// `?level=N` replays a level already reached; `?fix_it=1` works through the
-  /// Fix-it Box. Both are the ordinary feed with one more parameter.
+  /// Fix-it Box; `?new=1` serves only recently added questions not tried yet.
+  /// All are the ordinary feed with one more parameter.
   late final int? _replayLevel = _positive(_q['level']);
   late final bool _fixIt = _q['fix_it'] == '1';
+  late final bool _newOnly = _q['new'] == '1';
 
   /// `?timed=1` - a run mode, not a filter.
   late final bool _timed = _q['timed'] == '1';
@@ -197,6 +199,7 @@ class _PlayViewState extends State<_PlayView> {
                 timed: _timed,
                 level: _replayLevel,
                 fixIt: _fixIt,
+                newOnly: _newOnly,
                 examCategoryId: _positive(_q['exam_category_id']),
                 difficulty: (_q['difficulty'] ?? '').isEmpty ? null : _q['difficulty'],
               );
@@ -268,6 +271,7 @@ class _PlayViewState extends State<_PlayView> {
       (_daily ? 'Daily Quiz' : null) ??
       (_replayLevel != null ? 'Level $_replayLevel replay' : null) ??
       (_fixIt ? 'Fix-it Box' : null) ??
+      (_newOnly ? 'New Questions' : null) ??
       (_timed ? 'Timed Quiz' : _requestedType?.title) ??
       'Practice';
 
@@ -702,8 +706,8 @@ class _PlayViewState extends State<_PlayView> {
           ),
         ),
 
-      // Replay and Fix-it are detours: say so, and keep the way back one tap away.
-      if ((_replayLevel != null || _fixIt) && !_feed.exhausted)
+      // Replay, Fix-it and new questions are detours: say so, and keep the way back one tap away.
+      if ((_replayLevel != null || _fixIt || _newOnly) && !_feed.exhausted)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Container(
@@ -713,7 +717,11 @@ class _PlayViewState extends State<_PlayView> {
               children: [
                 Expanded(
                   child: Text(
-                    _fixIt ? '🛠️ Fixing old mistakes' : '🔁 Level $_replayLevel again',
+                    _fixIt
+                        ? '🛠️ Fixing old mistakes'
+                        : _newOnly
+                            ? '🆕 Just added · extra XP'
+                            : '🔁 Level $_replayLevel again',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand800),
@@ -904,15 +912,21 @@ class _PlayViewState extends State<_PlayView> {
       );
     }
 
-    // A replayed level, or the Fix-it Box, with nothing left to give.
-    if (_feed.exhausted && (_replayLevel != null || _fixIt)) {
+    // A replayed level, the Fix-it Box or the new questions, with nothing left to give.
+    if (_feed.exhausted && (_replayLevel != null || _fixIt || _newOnly)) {
       return UiCard(
         child: UiEmptyState(
-          emoji: _fixIt ? '🎉' : '🏁',
-          title: _fixIt ? 'Your Fix-it Box is empty' : 'Nothing to practise on Level $_replayLevel',
+          emoji: _fixIt || _newOnly ? '🎉' : '🏁',
+          title: _fixIt
+              ? 'Your Fix-it Box is empty'
+              : _newOnly
+                  ? 'All the new questions are done'
+                  : 'Nothing to practise on Level $_replayLevel',
           description: _fixIt
               ? 'Every missed and wrong question is fixed. New mistakes will land here - nothing to worry about.'
-              : 'There are no questions on this level to practise right now. Carry on from your own level.',
+              : _newOnly
+                  ? 'You have tried every new question. Look for the 🆕 sign on your journey when more arrive.'
+                  : 'There are no questions on this level to practise right now. Carry on from your own level.',
           child: _buttons([
             UiButton(label: 'Back to my level', onPressed: () => _replay('/app/play')),
             UiButton(label: 'My journey', variant: UiButtonVariant.secondary, onPressed: () => context.go('/app/journey')),
@@ -998,6 +1012,7 @@ class _PlayViewState extends State<_PlayView> {
           difficulty: question.difficulty,
           image: question.image,
           points: question.points > 0 ? _num(question.points * multiplier) : null,
+          isNew: question.isNew,
           footer: result == null
               ? null
               : KeyedSubtree(
@@ -1013,6 +1028,7 @@ class _PlayViewState extends State<_PlayView> {
                               isCorrect: result.isCorrect,
                               explanation: result.explanation,
                               points: result.pointsAwarded,
+                              xp: result.xpAwarded,
                               attempt: result.attempt,
                               scored: result.scored,
                             ),

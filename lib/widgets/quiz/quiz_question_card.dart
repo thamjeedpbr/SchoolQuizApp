@@ -23,6 +23,7 @@ class QuizQuestionCard extends StatelessWidget {
     this.exam,
     this.image,
     this.points,
+    this.isNew = false,
     this.footer,
   });
 
@@ -33,6 +34,9 @@ class QuizQuestionCard extends StatelessWidget {
   final String? exam;
   final String? image;
   final String? points;
+
+  /// Recently added: right first time earns extra XP.
+  final bool isNew;
   final Widget child;
   final Widget? footer;
 
@@ -48,6 +52,7 @@ class QuizQuestionCard extends StatelessWidget {
     };
 
     final chips = <Widget>[
+      if (isNew) const UiChip('🆕 New · extra XP', tone: UiTone.brand),
       if (classLabel != null) UiChip(classLabel!, tone: UiTone.brand),
       if (subject != null) UiChip(subject!),
       if (exam != null) UiChip(exam!, tone: UiTone.accent),

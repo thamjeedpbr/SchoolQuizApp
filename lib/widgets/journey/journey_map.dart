@@ -208,14 +208,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
             ? 'current'
             : 'locked';
     if (state == level.state) return level;
-    return JourneyLevel(
-      number: level.number,
-      title: level.title,
-      pointsRequired: level.pointsRequired,
-      state: state,
-      pointsToUnlock: level.pointsToUnlock,
-      reward: level.reward,
-    );
+    return level.withState(state);
   }
 
   @override
@@ -334,7 +327,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
 
                 for (final sign in _signs(points)) _fadeIn(0.55, 0.85, _sign(sign, width)),
 
-                for (var i = 0; i < points.length; i++) _node(i, points[i], sx, i == points.length - 1),
+                for (var i = 0; i < points.length; i++) _node(i, points[i], sx),
 
                 // The burst as a stage opens.
                 if (opened != null && opened < points.length)
@@ -411,7 +404,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     return Offset(at.dx * sx, at.dy - 22 - hop * 26);
   }
 
-  Widget _node(int i, Offset point, double sx, bool isFinal) {
+  Widget _node(int i, Offset point, double sx) {
     final level = _shown(i);
     // The tag hangs on the INSIDE - towards the middle, where there is room.
     final tagOnLeft = point.dx > JourneyMap.centre;
@@ -432,9 +425,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
         child: JourneyNode(
           level: level,
           tagOnLeft: tagOnLeft,
-          isFinal: isFinal,
           time: _time,
-          occupied: widget.student != null && i == _standing && !_moving,
           justOpened: i == _opened,
           onOpen: () => widget.onSelect(widget.levels[i]),
         ),
@@ -568,7 +559,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     );
   }
 
-  /// The castle under the last milestone: what the whole road is for.
+  /// The castle under the last milestone drawn. The road itself never ends.
   Widget _castle(double x, double height) {
     const sparks = [(-34.0, 4.0, 0.0), (30.0, -6.0, 1.3), (-6.0, -18.0, 2.6)];
     const castleW = 80.0;
@@ -604,7 +595,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                       boxShadow: AppShadows.lift,
                     ),
                     child: Text(
-                      'FINAL CHALLENGE',
+                      'MORE LEVELS AHEAD',
                       softWrap: false,
                       style: AppText.display(size: 12, color: AppColors.ink900, height: 1.3),
                     ),
