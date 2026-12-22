@@ -108,7 +108,7 @@ class _PlayViewState extends State<_PlayView> {
   late final bool _daily = _q['daily'] == '1';
 
   /// `?level=N` replays a level already reached; `?fix_it=1` works through the
-  /// Fix-it Box; `?new=1` serves only recently added questions not tried yet.
+  /// Smart Revision; `?new=1` serves only recently added questions not tried yet.
   /// All are the ordinary feed with one more parameter.
   late final int? _replayLevel = _positive(_q['level']);
   late final bool _fixIt = _q['fix_it'] == '1';
@@ -270,7 +270,7 @@ class _PlayViewState extends State<_PlayView> {
       _groupFeed?.group?.name ??
       (_daily ? 'Daily Quiz' : null) ??
       (_replayLevel != null ? 'Level $_replayLevel replay' : null) ??
-      (_fixIt ? 'Fix-it Box' : null) ??
+      (_fixIt ? 'Smart Revision' : null) ??
       (_newOnly ? 'New Questions' : null) ??
       (_timed ? 'Timed Quiz' : _requestedType?.title) ??
       'Practice';
@@ -706,7 +706,7 @@ class _PlayViewState extends State<_PlayView> {
           ),
         ),
 
-      // Replay, Fix-it and new questions are detours: say so, and keep the way back one tap away.
+      // Replay, Smart Revision and new questions are detours: say so, and keep the way back one tap away.
       if ((_replayLevel != null || _fixIt || _newOnly) && !_feed.exhausted)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -718,7 +718,7 @@ class _PlayViewState extends State<_PlayView> {
                 Expanded(
                   child: Text(
                     _fixIt
-                        ? '🛠️ Fixing old mistakes'
+                        ? '🧠 Revising your tricky questions'
                         : _newOnly
                             ? '🆕 Just added · extra XP'
                             : '🔁 Level $_replayLevel again',
@@ -912,13 +912,13 @@ class _PlayViewState extends State<_PlayView> {
       );
     }
 
-    // A replayed level, the Fix-it Box or the new questions, with nothing left to give.
+    // A replayed level, Smart Revision or the new questions, with nothing left to give.
     if (_feed.exhausted && (_replayLevel != null || _fixIt || _newOnly)) {
       return UiCard(
         child: UiEmptyState(
           emoji: _fixIt || _newOnly ? '🎉' : '🏁',
           title: _fixIt
-              ? 'Your Fix-it Box is empty'
+              ? 'Your Smart Revision is all done'
               : _newOnly
                   ? 'All the new questions are done'
                   : 'Nothing to practise on Level $_replayLevel',

@@ -837,7 +837,7 @@ class AnswerResult {
       );
 }
 
-/// How full the Fix-it Box is, from `GET me/fix-it`.
+/// How full Smart Revision is, from `GET me/fix-it`.
 class FixItCounts {
   FixItCounts({this.missed = 0, this.wrong = 0, this.total = 0});
   final int missed;
