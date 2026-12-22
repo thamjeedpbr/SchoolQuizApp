@@ -142,9 +142,9 @@ void main() {
       }
     }
 
-    expect(saved[0].$2, 'hywill-topper-anu.png');
+    expect(saved[0].$2, 'hywill-certificate-anu.png');
     expect(saved[0].$3, 'image/png');
-    expect(saved[1].$2, 'hywill-topper-anu.pdf');
+    expect(saved[1].$2, 'hywill-certificate-anu.pdf');
     expect(saved[1].$3, 'application/pdf');
     expect(String.fromCharCodes(saved[1].$1.sublist(0, 4)), '%PDF');
   });
@@ -194,7 +194,7 @@ void main() {
     expect([header.getUint32(0), header.getUint32(4)], [1080, 1350]);
 
     expect(data.title, _districtWeekly);
-    expect(data.fileName, 'hywill-topper-anu.png');
+    expect(data.fileName, 'hywill-certificate-anu.png');
     expect(
       data.caption,
       "I'm 4th in Kozhikode district this week on Hywill! 🏆 Practise for the LSS exam with me: https://hywill.in",

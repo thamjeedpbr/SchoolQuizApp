@@ -90,6 +90,20 @@ Optional variables: `API_BASE` (default
 The API cannot create the app or its first release: the first bundle is always
 uploaded by hand in Play Console.
 
+### Links from WhatsApp
+
+The app opens three hywill.in links: `/` ("Open app"), `/auth/whatsapp` and
+`/auth/reset-password` (`AndroidManifest.xml`). Android hands them over only once
+it has verified `https://hywill.in/.well-known/assetlinks.json`, which lives in
+the website's repo. It needs the **App signing key certificate** SHA-256 from
+Play Console → **App integrity** (not the upload key's); until that is in and
+deployed, the links keep opening the website. Verification runs when the app is
+installed or updated. To check it on a phone:
+
+```bash
+adb shell pm get-app-links com.hywill.learning
+```
+
 ## Personal developer accounts
 
 Play requires a closed test with at least 12 testers opted in for 14 days before

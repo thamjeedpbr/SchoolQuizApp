@@ -6,6 +6,8 @@
 // empty. A screen that crashes because a counter arrived as null is worse than
 // one that shows 0.
 
+import 'package:intl/intl.dart';
+
 // ---------------------------------------------------------------------------
 // Parsing helpers
 // ---------------------------------------------------------------------------
@@ -646,6 +648,7 @@ class QuestionGroup {
     this.isFeatured = false,
     this.gradeId,
     this.subjectId,
+    this.subjectName,
     this.questionCount = 0,
   });
 
@@ -661,6 +664,9 @@ class QuestionGroup {
   final bool isFeatured;
   final int? gradeId;
   final int? subjectId;
+
+  /// In the reader's language, for the subject-wise filter.
+  final String? subjectName;
   final int questionCount;
 
   factory QuestionGroup.fromJson(Map<String, dynamic> j) => QuestionGroup(
@@ -674,6 +680,7 @@ class QuestionGroup {
         isFeatured: asBool(j['is_featured']),
         gradeId: asIntOrNull(j['grade_id']),
         subjectId: asIntOrNull(j['subject_id']),
+        subjectName: asStr(asMap(j['subject'])?['name']),
         questionCount: asInt(j['question_count']),
       );
 }
@@ -706,6 +713,7 @@ class QuestionGroupDetail {
     this.subjectId,
     this.referenceText,
     this.videoUrl,
+    this.photos = const [],
     required this.progress,
     this.questions = const [],
   });
@@ -726,6 +734,9 @@ class QuestionGroupDetail {
 
   /// The video, for `watch_and_answer`.
   final String? videoUrl;
+
+  /// Photo URLs for `read_and_answer`, in carousel order.
+  final List<String> photos;
   final GroupProgress progress;
 
   /// Only what is still to answer.
@@ -744,6 +755,7 @@ class QuestionGroupDetail {
         subjectId: asIntOrNull(j['subject_id']),
         referenceText: asStr(j['reference_text']),
         videoUrl: asStr(j['video_url']),
+        photos: asList(j['photos'], (p) => asStr(p['url']) ?? '').where((u) => u.isNotEmpty).toList(),
         progress: GroupProgress.fromJson(asMap(j['progress'])),
         questions: asList(j['questions'], FeedQuestion.fromJson),
       );
@@ -1268,7 +1280,17 @@ class SubscriptionStanding {
     this.daysRemaining = 0,
     this.autoRenew = false,
     this.dailyAnswerLimit,
+    this.studentName,
+    this.categoryCode,
+    this.categoryName,
   });
+
+  /// Whose plan this is: each child on an account has their own.
+  final String? studentName;
+
+  /// The exam category it covers.
+  final String? categoryCode;
+  final String? categoryName;
 
   /// `trialing` | `active` | `past_due` | `cancelled` | `expired`
   final String status;
@@ -1303,7 +1325,47 @@ class SubscriptionStanding {
         daysRemaining: asInt(j['days_remaining']),
         autoRenew: asBool(j['auto_renew']),
         dailyAnswerLimit: asIntOrNull(j['daily_answer_limit']),
+        studentName: asStr(asMap(j['student'])?['name']),
+        categoryCode: asStr(asMap(j['exam_category'])?['code']),
+        categoryName: asStr(asMap(j['exam_category'])?['name']),
       );
+
+  /// In a few words: "Free trial until 29 Dec", "Gold until 4 Mar", "No plan -
+  /// Daily Quiz only". The same wording WhatsApp uses.
+  static String label(SubscriptionStanding? s) {
+    if (s == null || !s.isEntitled) return 'No plan - Daily Quiz only';
+    final ends = DateTime.tryParse(s.endsAt ?? '');
+    final until = ends == null ? '' : ' until ${DateFormat('d MMM').format(ends.toLocal())}';
+    return s.isTrialing ? 'Free trial$until' : '${s.plan?.name ?? 'Plan'}$until';
+  }
+}
+
+/// One row of `GET subscriptions`: a child on the account, and their plan.
+class ChildPlan {
+  ChildPlan({required this.studentId, required this.studentName, this.categoryCode, this.subscription});
+
+  final int studentId;
+  final String studentName;
+  final String? categoryCode;
+
+  /// Null when the child has no plan in their current category: Daily Quiz only.
+  final SubscriptionStanding? subscription;
+
+  bool get isEntitled => subscription?.isEntitled ?? false;
+
+  /// "LSS · Free trial until 29 Dec"
+  String get line =>
+      [categoryCode, SubscriptionStanding.label(subscription)].nonNulls.where((s) => s.isNotEmpty).join(' · ');
+
+  factory ChildPlan.fromJson(Map<String, dynamic> j) {
+    final sub = asMap(j['subscription']);
+    return ChildPlan(
+      studentId: asInt(asMap(j['student'])?['id']),
+      studentName: asStr(asMap(j['student'])?['name']) ?? '',
+      categoryCode: asStr(asMap(j['exam_category'])?['code']),
+      subscription: sub == null ? null : SubscriptionStanding.fromJson(sub),
+    );
+  }
 }
 
 class BadgeProgress {

@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../services/features.dart';
+import '../../router.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/shared.dart';
+import '../../widgets/subscription/subscription_required_prompt.dart';
 import '../../widgets/ui/ui.dart';
 
 /// The set, before the questions: what it is, and what to read or watch
@@ -26,6 +28,9 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
   bool _loading = true;
   String? _error;
 
+  /// SUBSCRIPTION_REQUIRED: a lapsed account. The plans popup is already up.
+  bool _needsPlan = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,11 +45,16 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
       setState(() {
         _group = data == null ? null : QuestionGroupDetail.fromJson(data);
         _error = null;
+        _needsPlan = false;
       });
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.code == 'FEATURE_LOCKED' && e.feature != null) {
         context.pushReplacement(Features.unlockPath(e.feature!));
+        return;
+      }
+      if (e.code == 'SUBSCRIPTION_REQUIRED') {
+        setState(() => _needsPlan = true);
         return;
       }
       setState(() => _error = e.status == 404
@@ -80,6 +90,17 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
       children: [
         AppPageHeader(back: true, title: group?.name ?? 'Set', emoji: _headerEmoji),
         if (_error != null) ...[UiAlert(_error, tone: UiAlertTone.error), gap],
+        if (_needsPlan) ...[
+          UiCard(
+            child: UiEmptyState(
+              emoji: '🎟️',
+              title: 'Subscribe to keep playing',
+              description: 'Without a plan you get one Daily Quiz a day. A plan opens every set like this one.',
+              child: UiButton(label: 'See plans', onPressed: () => openPath(context, subscriptionPath)),
+            ),
+          ),
+          gap,
+        ],
         if (_loading && group == null) ...[
           const UiSkeleton(height: 32),
           gap,

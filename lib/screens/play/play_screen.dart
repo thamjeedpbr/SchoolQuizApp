@@ -56,6 +56,7 @@ class _Checkpoint {
     required this.timedOut,
     required this.secondsLeft,
     required this.marks,
+    required this.rows,
     required this.badges,
     required this.level,
   });
@@ -73,6 +74,7 @@ class _Checkpoint {
 
   /// Right or wrong, in the order answered.
   final List<bool> marks;
+  final List<SetRow> rows;
   final List<EarnedBadge> badges;
 
   /// The level reached during this set, if one was.
@@ -162,6 +164,7 @@ class _PlayViewState extends State<_PlayView> {
 
   /// What this set has earned, shown together once it ends.
   List<bool> _setMarks = [];
+  List<SetRow> _setRows = [];
   List<EarnedBadge> _setBadges = [];
   LevelRef? _setLevel;
 
@@ -248,10 +251,20 @@ class _PlayViewState extends State<_PlayView> {
       });
     }
 
+    // Behind the plans popup: no clock running on.
+    if (_needsPlan) {
+      _timer.stop();
+      _auto.stop();
+      _clearReveal();
+    }
+
     setState(() {});
   }
 
   // --- Derived ---------------------------------------------------------------
+
+  /// SUBSCRIPTION_REQUIRED: a lapsed account may play the daily quiz only.
+  bool get _needsPlan => _feed.errorCode == 'SUBSCRIPTION_REQUIRED';
 
   bool get _graded => _feed.result != null;
   bool get _canSubmit => _pending != null && !_feed.submitting;
@@ -367,6 +380,10 @@ class _PlayViewState extends State<_PlayView> {
     setState(() {
       _setAnswered += 1;
       _setMarks = [..._setMarks, result.isCorrect];
+      _setRows = [
+        ..._setRows,
+        SetRow(subjectId: _feed.question?.subjectId, correct: result.isCorrect, points: result.pointsAwarded),
+      ];
       for (final badge in result.badgesEarned) {
         if (_setBadges.any((b) => b.id == badge.id)) continue;
         _setBadges = [..._setBadges, badge];
@@ -426,6 +443,7 @@ class _PlayViewState extends State<_PlayView> {
     _setCorrect = 0;
     _setPoints = 0;
     _setMarks = [];
+    _setRows = [];
     _setBadges = [];
     _setLevel = null;
   }
@@ -480,6 +498,7 @@ class _PlayViewState extends State<_PlayView> {
         timedOut: timedOut,
         secondsLeft: secondsLeft,
         marks: _setMarks,
+        rows: _setRows,
         badges: _setBadges,
         level: _setLevel,
       );
@@ -583,6 +602,7 @@ class _PlayViewState extends State<_PlayView> {
 
   bool get _showQuestion =>
       _checkpoint == null &&
+      !_needsPlan &&
       !_feed.loading &&
       !(_dailyFeed?.unavailable ?? false) &&
       !_feed.exhausted &&
@@ -673,7 +693,7 @@ class _PlayViewState extends State<_PlayView> {
       ),
 
       // Only while a question is actually up.
-      if (_timed && _checkpoint == null && !_feed.exhausted && _feed.question != null)
+      if (_timed && _checkpoint == null && !_needsPlan && !_feed.exhausted && _feed.question != null)
         ListenableBuilder(
           listenable: _timer,
           builder: (_, _) => QuizSetTimer(remaining: _timer.remaining, fraction: _timer.fraction, urgent: _timer.urgent),
@@ -739,30 +759,10 @@ class _PlayViewState extends State<_PlayView> {
           ),
         ),
 
-      if (_feed.error != null)
+      if (_feed.error != null && !_needsPlan)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          // A lapsed family past the free daily quiz. The global popup has
-          // already said so; this is the calm note left behind it - the same
-          // words, not a red error, with the way on still one tap away.
-          child: _feed.errorCode == 'SUBSCRIPTION_REQUIRED'
-              ? UiAlert(
-                  subscriptionRequiredBody,
-                  title: subscriptionRequiredTitle,
-                  tone: UiAlertTone.info,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: UiButton(
-                        label: 'See plans',
-                        size: UiButtonSize.sm,
-                        onPressed: () => openPath(context, subscriptionPath),
-                      ),
-                    ),
-                  ),
-                )
-              : UiAlert(_feed.error, tone: UiAlertTone.error),
+          child: UiAlert(_feed.error, tone: UiAlertTone.error),
         ),
 
       _main(),
@@ -787,10 +787,29 @@ class _PlayViewState extends State<_PlayView> {
         timedOut: checkpoint.timedOut,
         secondsLeft: checkpoint.secondsLeft,
         marks: checkpoint.marks,
+        rows: checkpoint.rows,
         badges: checkpoint.badges,
         level: checkpoint.level,
         onContinue: () => unawaited(_resume()),
         onBreak: _home,
+        onRevise: () => _replay('/app/play?fix_it=1'),
+      );
+    }
+
+    // The popup says it first; this is what is left behind it, so closing the
+    // popup is never a dead end.
+    if (_needsPlan) {
+      return UiCard(
+        child: UiEmptyState(
+          emoji: '🎟️',
+          title: 'Subscribe to keep playing',
+          description:
+              'Without a plan you get one Daily Quiz a day. A plan unlocks every question, level and quiz.',
+          child: _buttons([
+            UiButton(label: 'See plans', onPressed: () => openPath(context, subscriptionPath)),
+            UiButton(label: 'Back to home', variant: UiButtonVariant.secondary, onPressed: _home),
+          ]),
+        ),
       );
     }
 
