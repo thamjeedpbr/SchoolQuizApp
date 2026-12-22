@@ -18,7 +18,7 @@ lib/
   api/api_client.dart  the one door to the backend (envelope, token, 401, error_code)
   models/models.dart   the API contract (mirrors the web app's shared/types/api.ts)
   state/auth_store.dart  token + account + acting child; AuthService (login, switch child…)
-  services/            Catalog, Features, PlayModes/QuizTypes, Sound, push notifications
+  services/            Catalog, Features, PlayModes/QuizTypes, Sound, push notifications, the device headers
   theme/tokens.dart    design tokens - the web app's main.css @theme, one for one
   widgets/ui/          the Ui* kit (UiButton, UiCard, UiSelect…)
   widgets/app/         shell: bottom nav, drifting backdrop, page headers, footer
