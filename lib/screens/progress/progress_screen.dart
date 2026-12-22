@@ -68,7 +68,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       onRefresh: () => _load(silent: true),
       children: [
         const SizedBox(height: 8),
-        // The level leads, inside the banner: XP is what a child watches climb.
+        // The level leads, inside the banner: points are what a child watches climb.
         AppHeroHeader(
           title: 'Your Progress',
           back: true,
@@ -178,12 +178,12 @@ class _HeroLevel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = AppColors.white.withValues(alpha: 0.75);
-    final toNext = level.xpToNext;
-    // The SPAN of this level, not `xp_for_next` (the next level's threshold).
-    final span = level.xpIntoLevel + (toNext ?? 0);
+    final toNext = level.pointsToNext;
+    // The SPAN of this level, not `points_for_next` (the next level's threshold).
+    final span = level.pointsIntoLevel + (toNext ?? 0);
     final percent = toNext == null
         ? 100.0
-        : (span > 0 ? (level.xpIntoLevel / span * 100).clamp(0, 100).toDouble() : 100.0);
+        : (span > 0 ? (level.pointsIntoLevel / span * 100).clamp(0, 100).toDouble() : 100.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,7 +209,7 @@ class _HeroLevel extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              toNext != null ? '${fmtNum(level.xpIntoLevel)} / ${fmtNum(span)} XP' : 'Top level',
+              toNext != null ? '${fmtNum(level.pointsIntoLevel)} / ${fmtNum(span)} points' : 'Top level',
               style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
             ),
           ],
