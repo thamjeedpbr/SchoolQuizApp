@@ -1,6 +1,8 @@
 // Widgets used by more than one screen group: SubjectMark, StudentSwitcher,
 // QuizGroupContent and LeaderboardFreshnessNote.
 
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -389,23 +391,101 @@ class _YouTubeEmbedState extends State<_YouTubeEmbed> {
 // LeaderboardFreshnessNote
 // ---------------------------------------------------------------------------
 
-class LeaderboardFreshnessNote extends StatelessWidget {
-  const LeaderboardFreshnessNote({super.key, required this.period});
+/// When a board's ranks were worked out, and when they next change - from
+/// `meta.updated_at` / `meta.next_update_at` on `GET /leaderboards`.
+class LeaderboardFreshness {
+  const LeaderboardFreshness({this.updatedAt, this.nextUpdateAt});
+
+  /// Null: not built yet, or a backend that sends no times.
+  final DateTime? updatedAt;
+
+  /// Null: due now.
+  final DateTime? nextUpdateAt;
+}
+
+/// "5 minutes", "1 hour", "2 days" - whole units, rounded down.
+String _span(Duration d) {
+  final minutes = d.inMinutes;
+  if (minutes < 60) return '$minutes minute${minutes == 1 ? '' : 's'}';
+  final hours = d.inHours;
+  if (hours < 24) return '$hours hour${hours == 1 ? '' : 's'}';
+  final days = d.inDays;
+  return '$days day${days == 1 ? '' : 's'}';
+}
+
+/// "Updated 5 minutes ago · next update in 5 minutes", or the schedule in words
+/// when the API sent no time. Worked out on the device clock: a phone that is
+/// a few minutes out shows a slightly wrong "ago", never a time in the future -
+/// that reads as "just now".
+String leaderboardFreshnessText(String period, LeaderboardFreshness freshness, DateTime now) {
+  final updatedAt = freshness.updatedAt;
+  if (updatedAt == null) {
+    return period == RankPeriod.daily
+        ? 'Today’s ranks are worked out every few minutes, so there is a short delay after you answer.'
+        : 'Ranks on this board are worked out in batches, so your latest answers appear after the next update.';
+  }
+
+  final ago = now.difference(updatedAt);
+  final updated = ago < const Duration(minutes: 1) ? 'Updated just now' : 'Updated ${_span(ago)} ago';
+
+  final nextAt = freshness.nextUpdateAt;
+  final left = nextAt?.difference(now);
+  final next = left == null || left < const Duration(minutes: 1)
+      ? 'next update in a minute'
+      : 'next update in ${_span(left)}';
+
+  return '$updated · $next';
+}
+
+/// "When was this worked out?" - the question every leaderboard provokes the
+/// moment a child answers and their place does not move. Ranks are rebuilt in
+/// batches on intervals an admin sets, so the times come from the API, never a
+/// schedule guessed here. Ticks every 30 seconds so "ago" keeps moving.
+class LeaderboardFreshnessNote extends StatefulWidget {
+  const LeaderboardFreshnessNote({
+    super.key,
+    required this.period,
+    this.freshness = const LeaderboardFreshness(),
+  });
+
   final String period;
+  final LeaderboardFreshness freshness;
+
+  @override
+  State<LeaderboardFreshnessNote> createState() => _LeaderboardFreshnessNoteState();
+}
+
+class _LeaderboardFreshnessNoteState extends State<LeaderboardFreshnessNote> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final note = period == RankPeriod.daily
-        ? 'Today’s ranks are worked out every few minutes, so there is a short delay after you answer.'
-        : 'Ranks on this board are worked out once a day, overnight. Today’s answers appear here tomorrow morning.';
+    final note = leaderboardFreshnessText(widget.period, widget.freshness, DateTime.now());
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Emoji('🕐', size: 12),
-        const SizedBox(width: 6),
-        Expanded(child: Text(note, style: AppText.body(size: 12, color: AppColors.ink500))),
-      ],
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Emoji('🕐', size: 12),
+          const SizedBox(width: 6),
+          Expanded(child: Text(note, style: AppText.body(size: 12, color: AppColors.ink500))),
+        ],
+      ),
     );
   }
 }

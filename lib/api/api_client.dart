@@ -11,7 +11,13 @@ import '../config.dart';
 /// Every caller branches on [code], never on the message: the codes are part of
 /// the contract, the prose is not.
 class ApiError implements Exception {
-  ApiError(this.code, this.message, this.status, [this.errors = const {}, this.feature]);
+  ApiError(
+    this.code,
+    this.message,
+    this.status, [
+    this.errors = const {},
+    this.feature,
+  ]);
 
   final String code;
   final String message;
@@ -38,6 +44,8 @@ class ApiMeta {
     required this.total,
     required this.lastPage,
     this.extra = const {},
+    this.updatedAt,
+    this.nextUpdateAt,
   });
 
   final int currentPage;
@@ -50,13 +58,25 @@ class ApiMeta {
   /// send it, which is not the same as sending null.
   final Map<String, dynamic> extra;
 
+  /// Leaderboards only: when the board's ranks were worked out. Boards are
+  /// rebuilt in batches, on intervals set in the admin panel. Null: not built yet.
+  final DateTime? updatedAt;
+
+  /// Leaderboards only: when the ranks next change. Null: due now.
+  final DateTime? nextUpdateAt;
+
   factory ApiMeta.fromJson(Map<String, dynamic> j) => ApiMeta(
-        currentPage: (j['current_page'] as num?)?.toInt() ?? 1,
-        perPage: (j['per_page'] as num?)?.toInt() ?? 0,
-        total: (j['total'] as num?)?.toInt() ?? 0,
-        lastPage: (j['last_page'] as num?)?.toInt() ?? 1,
-        extra: j,
-      );
+    currentPage: (j['current_page'] as num?)?.toInt() ?? 1,
+    perPage: (j['per_page'] as num?)?.toInt() ?? 0,
+    total: (j['total'] as num?)?.toInt() ?? 0,
+    lastPage: (j['last_page'] as num?)?.toInt() ?? 1,
+    extra: j,
+    updatedAt: _time(j['updated_at']),
+    nextUpdateAt: _time(j['next_update_at']),
+  );
+
+  static DateTime? _time(Object? value) =>
+      value is String ? DateTime.tryParse(value) : null;
 }
 
 class Paginated<T> {
@@ -69,7 +89,11 @@ typedef Query = Map<String, Object?>;
 
 /// One file for [ApiClient.multipart].
 class UploadFile {
-  const UploadFile({required this.field, required this.bytes, required this.filename});
+  const UploadFile({
+    required this.field,
+    required this.bytes,
+    required this.filename,
+  });
 
   final String field;
   final List<int> bytes;
@@ -120,9 +144,11 @@ class ApiClient {
   Future<dynamic> post(String path, {Object? body, bool anonymous = false}) =>
       _request('POST', path, body: body, anonymous: anonymous);
 
-  Future<dynamic> patch(String path, {Object? body}) => _request('PATCH', path, body: body);
+  Future<dynamic> patch(String path, {Object? body}) =>
+      _request('PATCH', path, body: body);
 
-  Future<dynamic> del(String path, {Object? body}) => _request('DELETE', path, body: body);
+  Future<dynamic> del(String path, {Object? body}) =>
+      _request('DELETE', path, body: body);
 
   /// A `multipart/form-data` POST, for requests that carry files (help desk
   /// screenshots). Fields are sent as strings; [files] go under their own
@@ -143,14 +169,24 @@ class ApiClient {
     Query? query,
     bool anonymous = false,
   }) async {
-    final envelope = await _send('GET', path, query: query, anonymous: anonymous);
+    final envelope = await _send(
+      'GET',
+      path,
+      query: query,
+      anonymous: anonymous,
+    );
     final rows = (envelope['data'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(fromJson)
         .toList();
     final meta = envelope['meta'] is Map<String, dynamic>
         ? ApiMeta.fromJson(envelope['meta'] as Map<String, dynamic>)
-        : ApiMeta(currentPage: 1, perPage: rows.length, total: rows.length, lastPage: 1);
+        : ApiMeta(
+            currentPage: 1,
+            perPage: rows.length,
+            total: rows.length,
+            lastPage: 1,
+          );
 
     return Paginated(rows, meta);
   }
@@ -162,7 +198,13 @@ class ApiClient {
     Object? body,
     bool anonymous = false,
   }) async {
-    final envelope = await _send(method, path, query: query, body: body, anonymous: anonymous);
+    final envelope = await _send(
+      method,
+      path,
+      query: query,
+      body: body,
+      anonymous: anonymous,
+    );
 
     // The envelope is unwrapped here and nowhere else.
     return envelope['data'];
@@ -192,10 +234,17 @@ class ApiClient {
     try {
       final http.BaseRequest request;
       if (fields != null || files != null) {
-        final form = http.MultipartRequest(method, uri)..headers.addAll(headers);
+        final form = http.MultipartRequest(method, uri)
+          ..headers.addAll(headers);
         form.fields.addAll(fields ?? const {});
         for (final f in files ?? const <UploadFile>[]) {
-          form.files.add(http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.filename));
+          form.files.add(
+            http.MultipartFile.fromBytes(
+              f.field,
+              f.bytes,
+              filename: f.filename,
+            ),
+          );
         }
         request = form;
       } else {
@@ -208,7 +257,9 @@ class ApiClient {
       }
 
       // Uploads get longer: a few phone screenshots on a slow connection.
-      final streamed = await _http.send(request).timeout(files == null ? _timeout : _timeout * 4);
+      final streamed = await _http
+          .send(request)
+          .timeout(files == null ? _timeout : _timeout * 4);
       response = await http.Response.fromStream(streamed);
     } on SocketException {
       throw _network(0);
@@ -253,7 +304,9 @@ class ApiClient {
       // Not an error to show: it opens the "Complete your profile" sheet.
       if (code == 'PROFILE_INCOMPLETE') {
         final missing = decoded['missing'];
-        onProfileIncomplete?.call(missing is Map<String, dynamic> ? missing : null);
+        onProfileIncomplete?.call(
+          missing is Map<String, dynamic> ? missing : null,
+        );
       }
 
       final errors = <String, List<String>>{};
@@ -277,13 +330,15 @@ class ApiClient {
   }
 
   ApiError _network(int status) => ApiError(
-        'NETWORK_ERROR',
-        'We could not reach the server. Check your connection and try again.',
-        status,
-      );
+    'NETWORK_ERROR',
+    'We could not reach the server. Check your connection and try again.',
+    status,
+  );
 
   Uri _uri(String path, Query? query) {
-    final base = AppConfig.apiBase.endsWith('/') ? AppConfig.apiBase : '${AppConfig.apiBase}/';
+    final base = AppConfig.apiBase.endsWith('/')
+        ? AppConfig.apiBase
+        : '${AppConfig.apiBase}/';
     final clean = path.startsWith('/') ? path.substring(1) : path;
     final uri = Uri.parse('$base$clean');
 
