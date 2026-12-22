@@ -1,4 +1,3 @@
-What's new in 1.0.6
-• Leaderboards now show the top 10 in each board
-• Outside the top 10? Your own rank is shown just below, so you always know where you stand
-• Leaderboards load faster – your place comes with the board instead of a second request
+What's new in 1.0.7
+• Leaderboards show the top 10 in each board, with your own rank just below if you're further down
+• See when the ranks were last updated and when they'll change next
