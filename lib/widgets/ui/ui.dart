@@ -1092,7 +1092,7 @@ enum UiLogoSize { sm, md, lg }
 class UiLogo extends StatelessWidget {
   const UiLogo({super.key, this.onDark = false, this.withTagline = false, this.size = UiLogoSize.md});
 
-  /// Puts the mark on a white plate, for brand-coloured backgrounds.
+  /// Uses the white-detailed artwork, for brand-coloured backgrounds.
   final bool onDark;
 
   /// Includes the "LEARNING" descriptor under the wordmark.
@@ -1104,20 +1104,13 @@ class UiLogo extends StatelessWidget {
     final h = withTagline
         ? switch (size) { UiLogoSize.sm => 36.0, UiLogoSize.md => 44.0, UiLogoSize.lg => 56.0 }
         : switch (size) { UiLogoSize.sm => 24.0, UiLogoSize.md => 32.0, UiLogoSize.lg => 40.0 };
+    final crop = withTagline ? 'logo' : 'logo-mark';
 
-    final img = Image.asset(
-      withTagline ? 'assets/images/logo.png' : 'assets/images/logo-mark.png',
+    return Image.asset(
+      'assets/images/$crop${onDark ? '-dark' : ''}.png',
       height: h,
       fit: BoxFit.contain,
       semanticLabel: 'Hywill Learning',
-    );
-
-    if (!onDark) return img;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.sm),
-      child: img,
     );
   }
 }
