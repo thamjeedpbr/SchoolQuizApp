@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
+import '../../services/latest_daily_quiz.dart';
 
 /// How far through a set: answers given, out of how many it holds.
 typedef SetPosition = ({int done, int total});
@@ -317,6 +318,7 @@ class DailyQuizSource extends PlaySource {
     try {
       final q = DailyQuiz.fromJson(asMap(await api.get('daily-quiz')) ?? const {});
       quiz = q;
+      latestDailyQuiz.value = q;
       _queue
         ..clear()
         ..addAll(q.questions ?? const []);
@@ -350,6 +352,7 @@ class DailyQuizSource extends PlaySource {
       if (_disposed || next.date.isEmpty || next.date == quiz?.date) return false;
 
       quiz = next;
+      latestDailyQuiz.value = next;
       _queue
         ..clear()
         ..addAll(next.questions ?? const []);
@@ -414,6 +417,7 @@ class DailyQuizSource extends PlaySource {
         nextQuizAt: d.nextQuizAt,
         questions: quiz?.questions,
       );
+      latestDailyQuiz.value = quiz;
 
       answered += 1;
       if (response.answer.isCorrect) correct += 1;
