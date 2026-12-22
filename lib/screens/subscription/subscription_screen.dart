@@ -1,17 +1,23 @@
 // `pages/app/subscription.vue` (+ `useRazorpay.ts`) - what this family is on,
 // and what the alternatives cost.
 //
-// Buying differs from the web on purpose. Apple and Google require their own
-// billing for digital subscriptions sold inside an app, so unless
-// `AppConfig.inAppCheckout` is on:
-//   - Android: each plan card sends the parent to the website to choose there.
-//   - iOS: no purchase button or link at all (Apple rejects buttons that lead
-//     to an outside purchase) - only a neutral note.
+// Where a family pays depends on where they are:
+//   - Android: in the app. Razorpay's native checkout opens over this screen,
+//     and the app confirms the payment with `subscription/confirm` itself - the
+//     same endpoint the website's checkout uses, so a payment is applied once
+//     whichever way it arrives (the webhook remains the source of truth).
+//     `--dart-define=IN_APP_CHECKOUT=false` sends them to the website instead.
+//   - iOS: no purchase button or link at all (Apple requires its own billing
+//     and rejects buttons that lead to an outside purchase) - a neutral note.
+//   - Web build: the website, which has its own checkout.
+
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
@@ -28,8 +34,8 @@ import '../../widgets/ui/ui.dart';
 
 enum _BuyMode { inApp, website, none }
 
-/// The web's CheckoutState; `paying` belongs to a native gateway this build lacks.
-enum _Checkout { idle, starting, verifying }
+/// The web's CheckoutState: reserving the order, Razorpay's sheet open, confirming.
+enum _Checkout { idle, starting, paying, verifying }
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key, this.unlock});
@@ -55,9 +61,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   String? _checkoutError;
 
   static _BuyMode get _mode {
-    if (AppConfig.inAppCheckout) return _BuyMode.inApp;
-    return defaultTargetPlatform == TargetPlatform.iOS ? _BuyMode.none : _BuyMode.website;
+    if (kIsWeb) return _BuyMode.website;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => _BuyMode.none,
+      TargetPlatform.android => AppConfig.inAppCheckout ? _BuyMode.inApp : _BuyMode.website,
+      _ => _BuyMode.website,
+    };
   }
+
+  /// Razorpay's native checkout - created on the first purchase, cleared on dispose.
+  Razorpay? _razorpay;
 
   /// `?unlock=timed_quiz` - the child tapped a padlock to get here.
   String? get _unlock => Feature.isFeature(widget.unlock) ? widget.unlock : null;
@@ -65,7 +78,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // _reload, not _load: re-read the account too, so the padlocks agree with
+    // what this screen says (a plan bought or ended while the app was open).
+    _reload();
     // Back from the website: re-read what the family is on, and the padlocks.
     _lifecycle = AppLifecycleListener(onResume: () {
       if (_mode == _BuyMode.website) _reload();
@@ -74,6 +89,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   @override
   void dispose() {
+    _razorpay?.clear();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -175,14 +191,27 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           )) ??
           const {});
 
-      // A native Razorpay SDK would be wired here: open its checkout with
-      // order.key / order.orderId / order.amount / order.currency, then POST
-      // `subscription/confirm` with razorpay_order_id, razorpay_payment_id and
-      // razorpay_signature, replace _standing with the response, set _paid to
-      // 'Thank you — your plan is active.' and refresh the account so the
-      // padlocks come off. No payment SDK ships in this app, so it stops here.
-      debugPrint('Checkout order ${order.orderId} created; no native gateway is wired.');
-      throw StateError('Checkout is not available just now.');
+      final key = order.key;
+      if (key == null || key.isEmpty || order.orderId.isEmpty) {
+        throw StateError('Checkout is not available just now.');
+      }
+      if (!mounted) return;
+      setState(() => _checkout = _Checkout.paying);
+
+      final result = await _openRazorpay(order, key);
+      if (!mounted) return;
+
+      switch (result) {
+        case _RazorpayCancelled():
+          // Closing the sheet is a decision, not a failure.
+          return;
+        case _RazorpayFailed(:final message):
+          setState(() => _checkoutError = message);
+          return;
+        case _RazorpayPaid(:final orderId, :final paymentId, :final signature):
+          setState(() => _checkout = _Checkout.verifying);
+          await _confirm(orderId, paymentId, signature);
+      }
     } on ApiError catch (e) {
       if (mounted) setState(() => _checkoutError = e.message);
     } on StateError catch (e) {
@@ -191,6 +220,91 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       if (mounted) setState(() => _checkoutError = 'Could not start the payment.');
     } finally {
       if (mounted) setState(() => _checkout = _Checkout.idle);
+    }
+  }
+
+  /// Opens Razorpay's native sheet and waits for its one answer.
+  Future<_RazorpayResult> _openRazorpay(CheckoutOrder order, String key) {
+    final done = Completer<_RazorpayResult>();
+    void settle(_RazorpayResult r) {
+      if (!done.isCompleted) done.complete(r);
+    }
+
+    final razorpay = _razorpay ??= Razorpay();
+    // Re-registered per purchase so each handler settles this attempt's Completer.
+    razorpay.clear();
+    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) {
+      final paymentId = r.paymentId;
+      final signature = r.signature;
+      if (paymentId == null || signature == null) {
+        settle(const _RazorpayFailed(
+          'Your payment may have gone through, but we could not confirm it here. Give it a minute and pull to refresh.',
+        ));
+        return;
+      }
+      settle(_RazorpayPaid(r.orderId ?? order.orderId, paymentId, signature));
+    });
+    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
+      settle(r.code == Razorpay.PAYMENT_CANCELLED
+          ? const _RazorpayCancelled()
+          : _RazorpayFailed(
+              r.code == Razorpay.NETWORK_ERROR
+                  ? 'The payment could not reach Razorpay. Check your connection and try again.'
+                  : 'The payment did not go through. Nothing was charged - please try again.',
+            ));
+    });
+    // A wallet app (Paytm, PhonePe...) took over. Its result comes back through
+    // the webhook; re-read the plan when the family returns.
+    razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse r) {
+      settle(const _RazorpayFailed(
+        'Finish paying in your wallet app. Your plan turns on as soon as the payment reaches us - pull to refresh.',
+      ));
+    });
+
+    final account = context.read<AuthStore>().account;
+    razorpay.open({
+      'key': key,
+      'order_id': order.orderId,
+      'amount': order.amount,
+      'currency': order.currency,
+      'name': 'Hywill Learning',
+      'description': 'Subscription',
+      // Prefilled from the account, so a parent is not typing their own email
+      // into a card form on a phone - as the website does.
+      'prefill': {
+        'name': account?.name ?? '',
+        'email': account?.email ?? '',
+        'contact': account?.phone ?? '',
+      },
+      'theme': {'color': '#7C4DEE'},
+    });
+
+    return done.future;
+  }
+
+  /// Hands Razorpay's signed result to the server, which verifies it and
+  /// applies the payment (idempotently - the webhook may get there first).
+  Future<void> _confirm(String orderId, String paymentId, String signature) async {
+    try {
+      final standing = asMap(await _api.post('subscription/confirm', body: {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+      }));
+      if (!mounted) return;
+      setState(() {
+        if (standing != null) _standing = SubscriptionStanding.fromJson(standing);
+        _paid = 'Thank you — your plan is active.';
+      });
+      // The padlocks come off now, not at the next cold start.
+      await _reload();
+    } catch (_) {
+      // The money may well have left their account - the webhook will apply
+      // it. Saying "try again" here would invite paying twice.
+      if (mounted) {
+        setState(() => _checkoutError =
+            'Your payment went through, but we could not confirm it here. Give it a minute and pull to refresh.');
+      }
     }
   }
 
@@ -366,7 +480,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 const UiSpinner(size: 16),
                 const SizedBox(width: 8),
                 Text(
-                  _checkout == _Checkout.verifying ? 'Confirming your payment…' : 'Opening the payment page…',
+                  switch (_checkout) {
+                    _Checkout.verifying => 'Confirming your payment…',
+                    _Checkout.paying => 'Waiting for Razorpay…',
+                    _ => 'Opening the payment page…',
+                  },
                   style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink500),
                 ),
               ],
@@ -389,4 +507,25 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
     ];
   }
+}
+
+/// What Razorpay's sheet answered.
+sealed class _RazorpayResult {
+  const _RazorpayResult();
+}
+
+final class _RazorpayPaid extends _RazorpayResult {
+  const _RazorpayPaid(this.orderId, this.paymentId, this.signature);
+  final String orderId;
+  final String paymentId;
+  final String signature;
+}
+
+final class _RazorpayCancelled extends _RazorpayResult {
+  const _RazorpayCancelled();
+}
+
+final class _RazorpayFailed extends _RazorpayResult {
+  const _RazorpayFailed(this.message);
+  final String message;
 }

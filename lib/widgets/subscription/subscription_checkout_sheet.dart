@@ -1,6 +1,6 @@
 // `components/subscription/SubscriptionCheckoutSheet.vue` - the last screen
 // before the money: what is being bought, for how many children, and what it
-// comes to. Only reachable when `AppConfig.inAppCheckout` is on.
+// comes to. Only reachable on Android, where the app takes payment itself.
 //
 // Arithmetic in paise, formatted once at the end; nothing is re-priced beyond
 // multiplying by a count the server validates again anyway.
