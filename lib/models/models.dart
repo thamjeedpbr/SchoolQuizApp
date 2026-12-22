@@ -646,6 +646,7 @@ class QuestionGroup {
     this.isFeatured = false,
     this.gradeId,
     this.subjectId,
+    this.subjectName,
     this.questionCount = 0,
   });
 
@@ -661,6 +662,9 @@ class QuestionGroup {
   final bool isFeatured;
   final int? gradeId;
   final int? subjectId;
+
+  /// In the reader's language, for the subject-wise filter.
+  final String? subjectName;
   final int questionCount;
 
   factory QuestionGroup.fromJson(Map<String, dynamic> j) => QuestionGroup(
@@ -674,6 +678,7 @@ class QuestionGroup {
         isFeatured: asBool(j['is_featured']),
         gradeId: asIntOrNull(j['grade_id']),
         subjectId: asIntOrNull(j['subject_id']),
+        subjectName: asStr(asMap(j['subject'])?['name']),
         questionCount: asInt(j['question_count']),
       );
 }
@@ -706,6 +711,7 @@ class QuestionGroupDetail {
     this.subjectId,
     this.referenceText,
     this.videoUrl,
+    this.photos = const [],
     required this.progress,
     this.questions = const [],
   });
@@ -726,6 +732,9 @@ class QuestionGroupDetail {
 
   /// The video, for `watch_and_answer`.
   final String? videoUrl;
+
+  /// Photo URLs for `read_and_answer`, in carousel order.
+  final List<String> photos;
   final GroupProgress progress;
 
   /// Only what is still to answer.
@@ -744,6 +753,7 @@ class QuestionGroupDetail {
         subjectId: asIntOrNull(j['subject_id']),
         referenceText: asStr(j['reference_text']),
         videoUrl: asStr(j['video_url']),
+        photos: asList(j['photos'], (p) => asStr(p['url']) ?? '').where((u) => u.isNotEmpty).toList(),
         progress: GroupProgress.fromJson(asMap(j['progress'])),
         questions: asList(j['questions'], FeedQuestion.fromJson),
       );
