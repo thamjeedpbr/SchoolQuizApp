@@ -191,7 +191,9 @@ void main() {
     final (router, _, _) = await _open(tester, 'https://hywill.in/auth/register');
     expect(router.state.uri.path, '/auth/register');
 
-    await _push(tester, 'https://hywill.in/');
-    expect(router.state.uri.path, '/auth/register');
+    for (final link in ['https://hywill.in/app', 'https://hywill.in/']) {
+      await _push(tester, link);
+      expect(router.state.uri.path, '/auth/register', reason: link);
+    }
   });
 }

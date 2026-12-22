@@ -92,9 +92,9 @@ uploaded by hand in Play Console.
 
 ### Links from WhatsApp
 
-The app opens three hywill.in links: `/` ("Open app"), `/auth/whatsapp` and
-`/auth/reset-password` (`AndroidManifest.xml`). Android hands them over only once
-it has verified `https://hywill.in/.well-known/assetlinks.json`, which lives in
+The app opens four hywill.in links: `/app` ("Open app"), `/` (what that button
+used to be), `/auth/whatsapp` and `/auth/reset-password` (`AndroidManifest.xml`).
+Android hands them over only once it has verified `https://hywill.in/.well-known/assetlinks.json`, which lives in
 the website's repo. It needs the **App signing key certificate** SHA-256 from
 Play Console → **App integrity** (not the upload key's); until that is in and
 deployed, the links keep opening the website. Verification runs when the app is
