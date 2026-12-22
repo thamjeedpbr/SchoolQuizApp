@@ -14,6 +14,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -34,9 +35,6 @@ import '../../widgets/subscription/subscription_plan_card.dart';
 import '../../widgets/ui/ui.dart';
 
 enum _BuyMode { inApp, website, none }
-
-/// The web's CheckoutState: reserving the order, Razorpay's sheet open, confirming.
-enum _Checkout { idle, starting, paying, verifying }
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key, this.unlock});
@@ -61,8 +59,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   List<ChildPlan> _family = const [];
   int? _managing;
 
+  /// What was just bought, for the success sheet.
   String? _paid;
-  _Checkout _checkout = _Checkout.idle;
+  final _checkout = ValueNotifier(CheckoutState.idle);
   String? _checkoutError;
 
   static _BuyMode get _mode {
@@ -95,6 +94,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   @override
   void dispose() {
     _razorpay?.clear();
+    _checkout.dispose();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -206,24 +206,63 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (price == null) return;
 
     final children = context.read<AuthStore>().students.length;
-    final extra = await showSubscriptionCheckoutSheet(
+    _paid = null;
+    await showSubscriptionCheckoutSheet(
       context,
       plan: plan,
       price: price,
       children: children,
       forWhom: _forWhom,
+      state: _checkout,
+      pay: (extra) async {
+        await _buy(priceId, extra);
+        if (_paid != null) _paid = '${plan.name} · ${price.periodLabel}';
+      },
     );
-    if (extra == null || !mounted) return;
+    if (mounted && _paid != null) await _celebrate(_paid!);
+  }
 
-    await _buy(priceId, extra);
+  /// After a verified payment: a moment worth marking, and a way back to learning.
+  Future<void> _celebrate(String what) {
+    final ends = DateTime.tryParse(_standing?.endsAt ?? '');
+
+    return showUiSheet<void>(
+      context,
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Center(child: Emoji('🎉', size: 48)),
+          const SizedBox(height: 12),
+          Text("You're all set!", textAlign: TextAlign.center, style: AppText.display(size: 24, color: AppColors.ink900)),
+          const SizedBox(height: 8),
+          Text(
+            '$what is active.${ends == null ? '' : ' Enjoy learning until ${DateFormat('d MMM y').format(ends.toLocal())}.'}',
+            textAlign: TextAlign.center,
+            style: AppText.body(size: 14, color: AppColors.ink500),
+          ),
+          const SizedBox(height: 20),
+          UiButton(
+            label: 'Start learning',
+            size: UiButtonSize.lg,
+            block: true,
+            onPressed: () {
+              Navigator.of(sheet).pop();
+              context.go('/app');
+            },
+          ),
+          const SizedBox(height: 4),
+          UiButton(label: 'Stay on this page', variant: UiButtonVariant.ghost, block: true, onPressed: () => Navigator.of(sheet).pop()),
+        ],
+      ),
+    );
   }
 
   Future<void> _buy(int priceId, int extraStudents) async {
     setState(() {
       _paid = null;
       _checkoutError = null;
-      _checkout = _Checkout.starting;
     });
+    _checkout.value = CheckoutState.starting;
 
     try {
       final order = CheckoutOrder.fromJson(asMap(await _api.post(
@@ -237,7 +276,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         throw StateError('Checkout is not available just now.');
       }
       if (!mounted) return;
-      setState(() => _checkout = _Checkout.paying);
+      _checkout.value = CheckoutState.paying;
 
       final result = await _openRazorpay(order, key);
       if (!mounted) return;
@@ -250,7 +289,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           setState(() => _checkoutError = message);
           return;
         case _RazorpayPaid(:final orderId, :final paymentId, :final signature):
-          setState(() => _checkout = _Checkout.verifying);
+          _checkout.value = CheckoutState.verifying;
           await _confirm(orderId, paymentId, signature);
       }
     } on ApiError catch (e) {
@@ -260,7 +299,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     } catch (_) {
       if (mounted) setState(() => _checkoutError = 'Could not start the payment.');
     } finally {
-      if (mounted) setState(() => _checkout = _Checkout.idle);
+      if (mounted) _checkout.value = CheckoutState.idle;
     }
   }
 
@@ -335,7 +374,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       if (!mounted) return;
       setState(() {
         if (standing != null) _standing = SubscriptionStanding.fromJson(standing);
-        _paid = 'Thank you — your plan is active.';
+        _paid = 'Your plan';
       });
       // The padlocks come off now, not at the next cold start.
       await _reload();
@@ -356,27 +395,36 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final unlock = _unlock;
     const gap = SizedBox(height: 24);
 
+    final s = _standing;
+
     return AppPage(
       onRefresh: _load,
       children: [
         const SizedBox(height: 16),
+        // The membership sits inside the purple header: it is the one thing this
+        // screen is about, so it gets the one saturated surface.
         AppHeroHeader(
           title: 'Your plan',
           subtitle: context.watch<AuthStore>().hasSeveralChildren
               ? 'Each child has their own plan.'
               : 'What you have, and how long is left.',
           back: true,
+          child: _loading ? const UiSkeleton(height: 144, radius: 16) : _membership(),
         ),
         gap,
-        if (_paid != null) ...[UiAlert(_paid, tone: UiAlertTone.success), gap]
-        else if (unlock != null) ...[_unlockBanner(unlock), gap],
-        if (_loading) ...[
-          const UiSkeleton(height: 160, radius: AppRadii.card),
-          const SizedBox(height: 16),
-          const UiSkeleton(height: 224, radius: AppRadii.card),
-        ] else ...[
-          _standingCard(),
-          gap,
+        if (unlock != null) ...[_unlockBanner(unlock), gap],
+        if (_loading)
+          const UiSkeleton(height: 224, radius: AppRadii.card)
+        else ...[
+          // A lapsed family keeps the free features. Say which, plainly.
+          if (s != null && !s.isEntitled) ...[_lapsedNotice(), gap]
+          else if (s?.isTrialing ?? false) ...[
+            const UiAlert(
+              'Your free trial covers everything. Nothing is charged, and no card is needed.',
+              tone: UiAlertTone.info,
+            ),
+            gap,
+          ],
           if (_plans.isNotEmpty)
             ..._plansSection()
           else
@@ -430,69 +478,126 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  Widget _standingCard() {
+  /// Plan, status, and how much of it is left - white on the purple header.
+  Widget _membership() {
     final s = _standing;
-    final warn = AppText.body(size: 14, color: AppColors.accent600);
+    final ends = DateTime.tryParse(_ends ?? '');
+    final starts = DateTime.tryParse(s?.startsAt ?? '');
+    final soft = AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.white.withValues(alpha: 0.75));
 
-    return UiCard(
+    // Null when there is no window to measure: no bar, never an empty one.
+    double? remaining;
+    if (s != null && ends != null && starts != null) {
+      final total = ends.difference(starts).inSeconds / 86400;
+      if (total > 0) remaining = (s.daysRemaining / total).clamp(0.04, 1.0);
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.white.withValues(alpha: 0.15)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _forWhom.isEmpty ? 'Current plan' : 'Current plan · $_forWhom',
-            style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
-          ),
-          const SizedBox(height: 2),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(s?.plan?.name ?? 'No plan', style: AppText.display(size: 20, color: AppColors.ink900)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _forWhom.isEmpty ? 'Current plan' : 'Current plan · $_forWhom',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: soft,
+                    ),
+                    Text(s?.plan?.name ?? 'No plan', style: AppText.display(size: 24, color: AppColors.white)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
               UiChip(_statusLabel, tone: _tone),
             ],
           ),
           if (_summary.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(_summary, style: AppText.body(size: 14, color: AppColors.ink500)),
+            Text(
+              _summary,
+              style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.white.withValues(alpha: 0.85)),
+            ),
           ],
           if (_ends != null) ...[
             const SizedBox(height: 16),
-            Text('Time left', style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500)),
+            Text('Time left', style: soft),
             const SizedBox(height: 8),
             SubscriptionCountdown(key: ValueKey(_ends), endsAt: _ends!, onEnded: _reload),
-            const SizedBox(height: 8),
-            Text(
-              'Active until ${DateFormat('d MMM y').format(DateTime.parse(_ends!).toLocal())}',
-              style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.ink500),
-            ),
           ],
-          // A lapsed family keeps the free features. Say which, plainly.
-          if (s != null && !s.isEntitled) ...[
-            const SizedBox(height: 20),
-            UiAlert(
-              null,
-              tone: UiAlertTone.warning,
-              child: _freeLabels.isNotEmpty
-                  ? Text.rich(
-                      TextSpan(children: [
-                        const TextSpan(text: 'You can still use '),
-                        TextSpan(text: _freeLabels.join(', '), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        const TextSpan(
-                          text: ' for free, and everything you have earned is safe. Choose a plan to unlock the rest.',
-                        ),
-                      ]),
-                      style: warn,
-                    )
-                  : Text('Everything you have earned is safe. Renew to start answering again.', style: warn),
+          if (remaining != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: AppRadii.pillBorder,
+              child: LinearProgressIndicator(
+                value: remaining,
+                minHeight: 10,
+                color: AppColors.accent400,
+                backgroundColor: AppColors.white.withValues(alpha: 0.2),
+                semanticsLabel: 'Time left on your plan',
+              ),
             ),
-          ] else if (s?.isTrialing ?? false) ...[
-            const SizedBox(height: 20),
-            const UiAlert(
-              'Your free trial covers everything. Nothing is charged, and no card is needed.',
-              tone: UiAlertTone.info,
-            ),
+            const SizedBox(height: 6),
+            Text('Active until ${DateFormat('d MMM y').format(ends!.toLocal())}', style: soft),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _lapsedNotice() {
+    final warn = AppText.body(size: 14, color: AppColors.accent600);
+
+    return UiAlert(
+      null,
+      tone: UiAlertTone.warning,
+      child: _freeLabels.isNotEmpty
+          ? Text.rich(
+              TextSpan(children: [
+                const TextSpan(text: 'You can still use '),
+                TextSpan(text: _freeLabels.join(', '), style: const TextStyle(fontWeight: FontWeight.w700)),
+                const TextSpan(
+                  text: ' for free, and everything you have earned is safe. Choose a plan to unlock the rest.',
+                ),
+              ]),
+              style: warn,
+            )
+          : Text('Everything you have earned is safe. Renew to start answering again.', style: warn),
+    );
+  }
+
+  /// Three reassurances, each true of how this checkout works.
+  Widget _trustStrip() {
+    Widget item(String emoji, String title, String text) => Expanded(
+          child: Column(
+            children: [
+              Emoji(emoji, size: 18),
+              const SizedBox(height: 4),
+              Text(title, textAlign: TextAlign.center, style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink800)),
+              Text(text, textAlign: TextAlign.center, style: AppText.body(size: 11.2, color: AppColors.ink500)),
+            ],
+          ),
+        );
+
+    return UiCard(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          item('🔒', 'Secure', 'Paid via Razorpay'),
+          item('📱', 'UPI & cards', 'Pay how you like'),
+          item('🔁', 'No auto-renew', 'Pay only when you choose'),
         ],
       ),
     );
@@ -553,7 +658,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   List<Widget> _plansSection() {
     final mode = _mode;
-    final busy = _checkout != _Checkout.idle;
+    final busy = _checkout.value != CheckoutState.idle;
     final note = AppText.body(size: 12, color: AppColors.ink400);
 
     Widget? footer() => switch (mode) {
@@ -568,7 +673,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         };
 
     return [
-      Text('Plans', style: AppText.display(size: 18, color: AppColors.ink900)),
+      Text(
+        (_standing?.isEntitled ?? false) && !_standing!.isTrialing ? 'Extend your plan' : 'Choose a plan',
+        style: AppText.display(size: 20, color: AppColors.ink900),
+      ),
       const SizedBox(height: 4),
       Text(
         '${_categoryName == null ? '' : 'Plans for $_categoryName. '}'
@@ -580,7 +688,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         if (i > 0) const SizedBox(height: 16),
         SubscriptionPlanCard(
           plan: plan,
-          current: _standing?.plan?.id == plan.id,
+          current: (_standing?.isEntitled ?? false) && _standing?.plan?.id == plan.id,
           busy: busy,
           free: _freePlan?.features ?? const [],
           unlock: _unlock,
@@ -588,35 +696,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           footer: footer(),
         ),
       ],
-      if (_checkout != _Checkout.idle)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Semantics(
-            liveRegion: true,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const UiSpinner(size: 16),
-                const SizedBox(width: 8),
-                Text(
-                  switch (_checkout) {
-                    _Checkout.verifying => 'Confirming your payment…',
-                    _Checkout.paying => 'Waiting for Razorpay…',
-                    _ => 'Opening the payment page…',
-                  },
-                  style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink500),
-                ),
-              ],
-            ),
-          ),
-        )
-      else if (_checkoutError != null)
+      // After a payment that could not be confirmed here, never as "try again".
+      if (_checkoutError != null)
         Padding(padding: const EdgeInsets.only(top: 16), child: UiAlert(_checkoutError, tone: UiAlertTone.warning)),
+      if (mode != _BuyMode.none) Padding(padding: const EdgeInsets.only(top: 16), child: _trustStrip()),
       Padding(
-        padding: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.only(top: 12),
         child: Text(
           switch (mode) {
-            _BuyMode.inApp => 'Payments are taken by Razorpay. Your card details never reach this app.',
+            _BuyMode.inApp => 'Your card and UPI details go straight to Razorpay and never reach this app.',
             _BuyMode.website => 'Plans are bought on the Hywill website. Your card details never reach this app.',
             _BuyMode.none => 'Plans are managed by a parent from the family account.',
           },
