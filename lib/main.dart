@@ -10,6 +10,7 @@ import 'services/app_update.dart';
 import 'services/catalog.dart';
 import 'services/device_headers.dart';
 import 'services/features.dart';
+import 'services/notification_target.dart';
 import 'services/push_client.dart';
 import 'services/push_service.dart';
 import 'services/sound.dart';
@@ -108,7 +109,14 @@ class _HywillAppState extends State<HywillApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
     ..banner = _showPush
-    ..openInbox = _openInbox;
+    ..open = (target) => _opener.open(target).ignore();
+
+  late final NotificationOpener _opener = NotificationOpener(
+    router: _router,
+    auth: widget.auth,
+    service: widget.authService,
+    say: (text) => _messenger.currentState?.showSnackBar(SnackBar(content: Text(text))),
+  );
 
   /// Android shows nothing itself for a push that lands with the app open. Not
   /// over a question or a half-written message: it is in the inbox either way.
@@ -116,12 +124,8 @@ class _HywillAppState extends State<HywillApp> {
     if (!canInterruptForUpdate(_router.state.uri.path)) return;
     _messenger.currentState?.showSnackBar(SnackBar(
       content: Text([text.title, text.body].where((t) => t.isNotEmpty).join('\n')),
-      action: SnackBarAction(label: 'Open', onPressed: _openInbox),
+      action: SnackBarAction(label: 'Open', onPressed: () => _push.tapped(text.target)),
     ));
-  }
-
-  void _openInbox() {
-    if (_router.state.uri.path != '/app/notifications') _router.push('/app/notifications');
   }
 
   /// Re-reads the account when the family comes back to the app, at most once
@@ -170,6 +174,7 @@ class _HywillAppState extends State<HywillApp> {
         Provider.value(value: widget.api),
         Provider.value(value: widget.authService),
         Provider.value(value: widget.prefs),
+        Provider.value(value: _opener),
         Provider(create: (_) => Catalog(widget.api)),
         ProxyProvider<AuthStore, Features>(update: (_, auth, _) => Features(auth)),
       ],

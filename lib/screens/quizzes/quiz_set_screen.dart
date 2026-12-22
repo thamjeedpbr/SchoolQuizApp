@@ -28,6 +28,10 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
   bool _loading = true;
   String? _error;
 
+  /// Ended, or not for this child's class or medium: a notification can outlive
+  /// its set.
+  bool _gone = false;
+
   /// SUBSCRIPTION_REQUIRED: a lapsed account. The plans popup is already up.
   bool _needsPlan = false;
 
@@ -46,6 +50,7 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
         _group = data == null ? null : QuestionGroupDetail.fromJson(data);
         _error = null;
         _needsPlan = false;
+        _gone = false;
       });
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -57,9 +62,11 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
         setState(() => _needsPlan = true);
         return;
       }
-      setState(() => _error = e.status == 404
-          ? 'This set is not available any more.'
-          : 'We could not open this set. Please try again.');
+      if (e.status == 404) {
+        setState(() => _gone = true);
+        return;
+      }
+      setState(() => _error = 'We could not open this set. Please try again.');
     } catch (_) {
       if (mounted) setState(() => _error = 'We could not open this set. Please try again.');
     } finally {
@@ -90,6 +97,15 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
       children: [
         AppPageHeader(back: true, title: group?.name ?? 'Set', emoji: _headerEmoji),
         if (_error != null) ...[UiAlert(_error, tone: UiAlertTone.error), gap],
+        if (_gone)
+          UiCard(
+            child: UiEmptyState(
+              emoji: '🎈',
+              title: 'This set is not available any more',
+              description: 'There are more quizzes waiting for you.',
+              child: UiButton(label: 'See all quizzes', onPressed: () => openPath(context, '/app/quizzes')),
+            ),
+          ),
         if (_needsPlan) ...[
           UiCard(
             child: UiEmptyState(

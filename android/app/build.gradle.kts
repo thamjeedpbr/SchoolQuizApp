@@ -88,6 +88,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // HywillMessagingService extends the plugin's service, whose parent is in here.
+    // Compile only: the version that ships is the one the plugin brings.
+    compileOnly("com.google.firebase:firebase-messaging:26.0.3")
+}
+
 flutter {
     source = "../.."
 }

@@ -2,8 +2,6 @@
 // family. Which child each one is about is in its payload; the filter narrows
 // the list for a parent who wants one child's.
 
-import 'dart:async';
-
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
+import '../../services/notification_target.dart';
 import '../../services/push_service.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
@@ -86,33 +85,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  /// A help desk reply opens its conversation. The thread belongs to one
-  /// student, and the token decides who is asking - so a reply about a sibling
-  /// switches to that sibling first, or the thread would simply not be found.
-  Future<void> _tap(AppNotification item) async {
-    unawaited(_markRead(item));
-
-    final ticketId = item.supportTicketId;
-    if (ticketId == null) return;
-
-    // Captured first: switching student remounts this screen, so its own
-    // context is gone by the time the thread should open.
-    final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final auth = context.read<AuthStore>();
-    final owner = item.studentId;
-
-    if (owner != null && owner != auth.student?.id) {
-      try {
-        final s = await context.read<AuthService>().switchStudent(owner);
-        messenger.showSnackBar(SnackBar(content: Text('Now answering as ${s.name}')));
-      } catch (_) {
-        messenger.showSnackBar(const SnackBar(content: Text('We could not switch student. Try again.')));
-        return;
-      }
-    }
-
-    router.push('/app/help/$ticketId');
+  /// Reads it and goes where it leads - nowhere, for a message that is only a message.
+  void _tap(AppNotification item) {
+    _markRead(item).ignore();
+    context.read<NotificationOpener>().open(NotificationTarget.fromInbox(item)).ignore();
   }
 
   Future<void> _markAllRead() async {

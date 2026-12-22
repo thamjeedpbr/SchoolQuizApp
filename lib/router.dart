@@ -47,6 +47,9 @@ const _pageFeatures = <String, String>{
 /// platform's own way.
 const _tabs = {'/app', '/app/quizzes', '/app/journey', '/app/leaderboards', '/app/profile'};
 
+/// Whether a path is one of the five tabs, which are switched to, not pushed.
+bool isTab(String path) => _tabs.contains(path);
+
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);
 

@@ -31,7 +31,7 @@ import '../../widgets/ui/ui.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.openCertificate = false});
 
-  /// "Get certificate" in our WhatsApp chat lands here with `?certificate=1`.
+  /// "Get certificate" in our WhatsApp chat, or a notification, lands here with `?certificate=1`.
   final bool openCertificate;
 
   @override
@@ -71,6 +71,13 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Fired together, settled independently.
   Future<void> _loadAll() =>
       Future.wait([_loadProgress(), _loadUnread(), _loadRank(), _loadBanners(), _loadTopRanks()]);
+
+  /// A notification tapped with this screen already open changes only the address.
+  @override
+  void didUpdateWidget(HomeScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.openCertificate && !old.openCertificate) _loadTopRanks();
+  }
 
   /// The boards this child is in the top ten of right now. Only the BEST one
   /// is celebrated, in the greeting itself; a certificate for each other place
