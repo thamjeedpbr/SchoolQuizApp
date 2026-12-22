@@ -52,6 +52,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   /// The child is not among the rows on screen: pin where they stand.
   LeaderboardOutside? _outside;
 
+  /// When the board on screen was worked out - reported by the card once it loads.
+  LeaderboardFreshness _freshness = const LeaderboardFreshness();
+
   /// A query naming a board no longer offered (`overall`) falls back.
   static String _pick(String? value, List<LeaderboardOption> options, String fallback) =>
       options.any((o) => o.value == value) ? value! : fallback;
@@ -71,6 +74,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       _scope = scope;
       _period = period;
       _outside = null;
+      _freshness = const LeaderboardFreshness();
     });
   }
 
@@ -110,10 +114,13 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
               onOutside: (o) {
                 if (mounted) setState(() => _outside = o);
               },
+              onFreshness: (f) {
+                if (mounted) setState(() => _freshness = f);
+              },
             ),
             // Under the board: a footnote to that card, pulled tight to it.
             const SizedBox(height: 12),
-            LeaderboardFreshnessNote(period: _period),
+            LeaderboardFreshnessNote(period: _period, freshness: _freshness),
             // Room under the note for the pinned "You" card.
             if (outside != null) const SizedBox(height: 84),
           ],
