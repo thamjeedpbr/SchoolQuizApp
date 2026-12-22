@@ -90,11 +90,17 @@ Optional variables: `API_BASE` (default
 The API cannot create the app or its first release: the first bundle is always
 uploaded by hand in Play Console.
 
-### Links from WhatsApp
+### hywill.in links
 
-The app opens four hywill.in links: `/app` ("Open app"), `/` (what that button
-used to be), `/auth/whatsapp` and `/auth/reset-password` (`AndroidManifest.xml`).
-Android hands them over only once it has verified `https://hywill.in/.well-known/assetlinks.json`, which lives in
+These open the app instead of the website (`AndroidManifest.xml`): the home page,
+`/app` and the pages under it that have a screen here (quizzes, play,
+leaderboards, journey, rewards, progress and so on), and WhatsApp's
+`/auth/whatsapp` and `/auth/reset-password`. Each is listed by name.
+**`/app/subscription`, `/about`, `/privacy` and `/delete-account` are left out on
+purpose**: the app opens those on the site, and claiming one would loop.
+
+Android hands links over only once it has verified
+`https://hywill.in/.well-known/assetlinks.json`, which lives in
 the website's repo. It needs the **App signing key certificate** SHA-256 from
 Play Console → **App integrity** (not the upload key's); until that is in and
 deployed, the links keep opening the website. Verification runs when the app is

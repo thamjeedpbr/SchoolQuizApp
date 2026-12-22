@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,9 +9,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hywill/api/api_client.dart';
-import 'package:hywill/main.dart' show HomeLinkObserver;
+import 'package:hywill/main.dart' show AppLinkObserver;
 import 'package:hywill/router.dart';
 import 'package:hywill/screens/auth/whatsapp_sign_in_screen.dart';
+import 'package:hywill/screens/quizzes/quiz_set_screen.dart';
 import 'package:hywill/services/app_update.dart';
 import 'package:hywill/services/catalog.dart';
 import 'package:hywill/services/features.dart';
@@ -74,6 +76,11 @@ Future<(GoRouter, AuthStore, _FakeApi)> _open(WidgetTester tester, String link) 
   final store = AuthStore(prefs);
   final api = _FakeApi();
   final router = buildRouter(store);
+
+  // Before the router's own, as in the app.
+  final links = AppLinkObserver(router, store);
+  WidgetsBinding.instance.addObserver(links);
+  addTearDown(() => WidgetsBinding.instance.removeObserver(links));
 
   await tester.pumpWidget(
     MultiProvider(
@@ -184,16 +191,52 @@ void main() {
   });
 
   testWidgets('"Open app" leaves a half-filled sign-up where it is', (tester) async {
-    final observer = HomeLinkObserver();
-    WidgetsBinding.instance.addObserver(observer);
-    addTearDown(() => WidgetsBinding.instance.removeObserver(observer));
-
     final (router, _, _) = await _open(tester, 'https://hywill.in/auth/register');
     expect(router.state.uri.path, '/auth/register');
 
     for (final link in ['https://hywill.in/app', 'https://hywill.in/']) {
       await _push(tester, link);
       expect(router.state.uri.path, '/auth/register', reason: link);
+    }
+  });
+
+  testWidgets('a page link opens that page over the current one, and back returns', (tester) async {
+    final (router, _, _) = await _open(tester, 'https://hywill.in/auth/whatsapp?r=good');
+
+    await _push(tester, 'https://hywill.in/app/quizzes/5');
+    expect(pathOf(router.state.uri), '/app/quizzes/5');
+    // A second set is a new screen, not the first one under a new address.
+    await _push(tester, 'https://hywill.in/app/quizzes/6');
+    expect(tester.widget<QuizSetScreen>(find.byType(QuizSetScreen)).id, 6);
+
+    router.pop();
+    await _settle(tester);
+    expect(pathOf(router.state.uri), '/app/quizzes/5');
+    expect(tester.widget<QuizSetScreen>(find.byType(QuizSetScreen)).id, 5);
+  });
+
+  testWidgets('a page link opened signed out is remembered for after log-in', (tester) async {
+    final (router, _, _) = await _open(tester, 'https://hywill.in/app/leaderboards?period=weekly');
+
+    expect(router.state.uri.path, '/auth/login');
+    expect(router.state.uri.queryParameters['next'], '/app/leaderboards?period=weekly');
+  });
+
+  test('every page Android hands to the app has a screen, and the website keeps its own', () async {
+    SharedPreferences.setMockInitialValues({});
+    final router = buildRouter(AuthStore(await SharedPreferences.getInstance()));
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final exact = RegExp('android:path="([^"]+)"').allMatches(manifest).map((m) => m[1]!).toList();
+    final prefixes = RegExp('android:pathPrefix="([^"]+)"').allMatches(manifest).map((m) => m[1]!).toList();
+
+    expect(exact, containsAll(['/', '/app', '/app/quizzes', '/app/play', '/app/leaderboards']));
+    for (final path in [...exact, for (final p in prefixes) '${p}5']) {
+      expect(router.configuration.findMatch(Uri.parse(path)).isError, isFalse, reason: path);
+    }
+
+    // The app opens these on the site itself; claiming one would loop.
+    for (final path in ['/app/subscription', '/about', '/privacy', '/delete-account']) {
+      expect(exact.contains(path) || prefixes.any(path.startsWith), isFalse, reason: path);
     }
   });
 }

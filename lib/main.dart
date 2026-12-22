@@ -83,26 +83,37 @@ class HywillApp extends StatefulWidget {
   State<HywillApp> createState() => _HywillAppState();
 }
 
-/// The "Open app" button on our WhatsApp "verified" reply is a link to `/app`
-/// (once the bare site). With the app already open, coming to the front is all
-/// it means: going there would throw away the sign-up the family is in the
-/// middle of. A link that asks for something (`/app?certificate=1`) still goes
-/// through.
+/// A hywill.in link tapped while the app is running.
+///
+/// "Open app" on our WhatsApp "verified" reply links to `/app` (once the bare
+/// site). Coming to the front is all it means: going there would throw away the
+/// sign-up the family is in the middle of. A link that asks for something
+/// (`/app?certificate=1`, a quiz set) opens over what is on screen, as a
+/// notification does. Signing in and resetting are left to the router, as is a
+/// family that is signed out: it logs in first.
 ///
 /// Observers are asked in the order they were added, so this one has to be
 /// added before the router's own.
-class HomeLinkObserver with WidgetsBindingObserver {
+class AppLinkObserver with WidgetsBindingObserver {
+  AppLinkObserver(this.router, this.auth);
+
+  final GoRouter router;
+  final AuthStore auth;
+
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
     final uri = routeInformation.uri;
-    return uri.path.isEmpty || uri.path == '/' || (uri.path == '/app' && !uri.hasQuery);
+    if (uri.path.isEmpty || uri.path == '/' || (uri.path == '/app' && !uri.hasQuery)) return true;
+    if (!uri.path.startsWith('/app') || !auth.isSignedIn) return false;
+
+    openFromOutside(router, pathOf(uri));
+    return true;
   }
 }
 
 class _HywillAppState extends State<HywillApp> {
-  final _homeLinks = HomeLinkObserver();
-
   late final GoRouter _router = buildRouter(widget.auth);
+  late final _links = AppLinkObserver(_router, widget.auth);
   late final AppUpdate _update = AppUpdate(
     widget.prefs,
     canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
@@ -148,7 +159,7 @@ class _HywillAppState extends State<HywillApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(_homeLinks);
+    WidgetsBinding.instance.addObserver(_links);
     _update.start();
     widget.authService.onSigningOut = _push.unregister;
     // After the first frame, so a tapped notification has a router to open in.
@@ -158,7 +169,7 @@ class _HywillAppState extends State<HywillApp> {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(_homeLinks);
+    WidgetsBinding.instance.removeObserver(_links);
     _planOnResume.dispose();
     _update.dispose();
     _push.dispose();
