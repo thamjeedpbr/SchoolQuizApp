@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../services/phone_verification.dart';
 
 const _tokenKey = 'sq.token';
 const _studentKey = 'sq.student';
@@ -242,15 +243,24 @@ class AuthService {
     return account;
   }
 
-  /// `delivery`: `sent` | `not_registered` | `not_on_whatsapp`.
-  Future<String> requestPasswordReset(String login) async {
+  /// `delivery`: `sent` | `not_registered` | `not_on_whatsapp`. With the admin's
+  /// WhatsApp verification on, `verification` is set instead of a code being
+  /// sent: the family messages us, then sets the password with its reference.
+  Future<({String delivery, PhoneVerificationStart? verification})> requestPasswordReset(String login) async {
     final data = asMap(await api.post('auth/forgot-password', body: {'login': login}, anonymous: true));
-    return asStr(data?['delivery']) ?? 'sent';
+    final whatsapp = data != null && data['method'] == 'whatsapp' && (asStr(data['reference']) ?? '').isNotEmpty;
+
+    return (
+      delivery: asStr(data?['delivery']) ?? 'sent',
+      verification: whatsapp ? PhoneVerificationStart.fromJson(data) : null,
+    );
   }
 
+  /// [code] is the typed one; after verifying in WhatsApp pass [verification].
   Future<void> resetPassword({
     required String login,
-    required String code,
+    String? code,
+    String? verification,
     required String password,
     required String passwordConfirmation,
   }) async {
@@ -258,7 +268,8 @@ class AuthService {
       'auth/reset-password',
       body: {
         'login': login,
-        'code': code,
+        'code': ?code,
+        'verification': ?verification,
         'password': password,
         'password_confirmation': passwordConfirmation,
       },

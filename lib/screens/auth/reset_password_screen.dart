@@ -16,8 +16,12 @@ import '../../widgets/ui/ui.dart';
 import 'auth_layout.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key, this.login});
+  const ResetPasswordScreen({super.key, this.login, this.verification});
   final String? login;
+
+  /// Arrived from "Verify with WhatsApp": the number is already proven, so
+  /// there is no code to type - only the new password.
+  final String? verification;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -48,6 +52,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
+  String? get _verification => (widget.verification ?? '').isEmpty ? null : widget.verification;
+
   Future<void> _submit() async {
     if (_pending) return;
     FocusScope.of(context).unfocus();
@@ -64,7 +70,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     try {
       await auth.resetPassword(
         login: _login.text.trim(),
-        code: _code.text.trim(),
+        code: _verification == null ? _code.text.trim() : null,
+        verification: _verification,
         password: _password.text,
         passwordConfirmation: _confirm.text,
       );
@@ -73,7 +80,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = _verification != null && e.code == 'INVALID_RESET_CODE'
+            ? 'That check has expired. Please start again.'
+            : e.message;
         _fieldErrors = apiFieldErrors(e);
       });
     } catch (_) {
@@ -91,9 +100,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     return AuthLayout(
       child: AuthCard(
         title: 'Set a new password',
-        lead: 'Enter the code we sent you.',
+        lead: _verification != null
+            ? 'Your number is checked. Choose a new password.'
+            : 'Enter the code we sent you.',
         footer: AuthFooterLine(
-          link: 'Send me a new code',
+          link: _verification != null ? 'Start again' : 'Send me a new code',
           onTap: () => context.canPop() ? context.pop() : context.go('/auth/forgot-password'),
         ),
         child: AutofillGroup(
@@ -101,40 +112,42 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_error != null) ...[UiAlert(_error, tone: UiAlertTone.error), const SizedBox(height: 16)],
-              UiField(
-                label: 'Email or phone number',
-                error: loginError,
-                required: true,
-                child: UiInput(
-                  controller: _login,
-                  invalid: loginError != null,
-                  placeholder: 'you@example.com or 9847012345',
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.username],
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _codeFocus.requestFocus(),
+              if (_verification == null) ...[
+                UiField(
+                  label: 'Email or phone number',
+                  error: loginError,
+                  required: true,
+                  child: UiInput(
+                    controller: _login,
+                    invalid: loginError != null,
+                    placeholder: 'you@example.com or 9847012345',
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.username],
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _codeFocus.requestFocus(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              UiField(
-                label: 'Six-digit code',
-                error: _fieldErrors['code'],
-                hint: 'It expires 15 minutes after it was sent, and stops working after five wrong tries.',
-                required: true,
-                child: UiInput(
-                  controller: _code,
-                  focusNode: _codeFocus,
-                  invalid: _fieldErrors['code'] != null,
-                  placeholder: '000000',
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  textAlign: TextAlign.center,
-                  style: AppText.display(size: 24, color: AppColors.ink800).copyWith(letterSpacing: 9.6),
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _passwordFocus.requestFocus(),
+                const SizedBox(height: 16),
+                UiField(
+                  label: 'Six-digit code',
+                  error: _fieldErrors['code'],
+                  hint: 'It expires 15 minutes after it was sent, and stops working after five wrong tries.',
+                  required: true,
+                  child: UiInput(
+                    controller: _code,
+                    focusNode: _codeFocus,
+                    invalid: _fieldErrors['code'] != null,
+                    placeholder: '000000',
+                    keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    textAlign: TextAlign.center,
+                    style: AppText.display(size: 24, color: AppColors.ink800).copyWith(letterSpacing: 9.6),
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _passwordFocus.requestFocus(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
               UiField(
                 label: 'New password',
                 error: _fieldErrors['password'],

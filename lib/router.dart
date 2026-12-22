@@ -109,7 +109,10 @@ GoRouter buildRouter(AuthStore auth) {
       GoRoute(path: '/auth/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
       GoRoute(
         path: '/auth/reset-password',
-        builder: (c, s) => ResetPasswordScreen(login: s.uri.queryParameters['login']),
+        builder: (c, s) => ResetPasswordScreen(
+          login: s.uri.queryParameters['login'],
+          verification: s.uri.queryParameters['verification'],
+        ),
       ),
 
       // Answering lives outside the shell: no bottom bar, no drifting backdrop.
