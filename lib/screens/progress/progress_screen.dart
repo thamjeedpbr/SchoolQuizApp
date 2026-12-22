@@ -10,6 +10,7 @@ import '../../widgets/app/app_shell.dart';
 import '../../widgets/progress/progress_subject_row.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/ui/ui.dart';
+import '../../services/features.dart';
 
 /// How this child is learning: questions tried, how many were right, the
 /// accuracy, and the same for every subject with its marks and score - the port
@@ -52,7 +53,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _progress = ProgressSummary.fromJson(asMap(data) ?? const {});
         _failed = false;
       });
-    } catch (_) {
+    } catch (e) {
+      // A plan that lapsed since the account was read: the plans page, not an error.
+      if (mounted && Features.followLock(context, e)) return;
       if (mounted && !silent) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -85,14 +85,30 @@ class _HywillAppState extends State<HywillApp> {
     canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
   );
 
+  /// Re-reads the account when the family comes back to the app, at most once
+  /// a minute. A plan ends at an exact moment, usually while the app sits in
+  /// the background, and one bought on the website should drop its padlocks
+  /// without a restart. The router listens to the store, so a screen whose
+  /// feature is gone moves to the plans page on its own.
+  late final AppLifecycleListener _planOnResume = AppLifecycleListener(onResume: () {
+    if (!widget.auth.isSignedIn) return;
+    final now = DateTime.now();
+    if (now.difference(_lastPlanRead) < const Duration(minutes: 1)) return;
+    _lastPlanRead = now;
+    widget.auth.trackRefresh(widget.authService.refreshAccount().then((_) {}, onError: (_) {}));
+  });
+  DateTime _lastPlanRead = DateTime.now();
+
   @override
   void initState() {
     super.initState();
     _update.start();
+    _planOnResume;
   }
 
   @override
   void dispose() {
+    _planOnResume.dispose();
     _update.dispose();
     super.dispose();
   }

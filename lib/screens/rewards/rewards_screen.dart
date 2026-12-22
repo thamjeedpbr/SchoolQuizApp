@@ -8,6 +8,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/reward/reward_badge_tile.dart';
 import '../../widgets/ui/ui.dart';
+import '../../services/features.dart';
 
 /// Badges: every one there is, earned or not, with progress towards the rest -
 /// the port of pages/app/rewards.vue.
@@ -47,7 +48,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
         _badges = asList(data, BadgeProgress.fromJson);
         _failed = false;
       });
-    } catch (_) {
+    } catch (e) {
+      // A plan that lapsed since the account was read: the plans page, not an error.
+      if (mounted && Features.followLock(context, e)) return;
       if (mounted && !silent) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _loading = false);
