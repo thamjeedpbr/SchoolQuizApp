@@ -11,15 +11,23 @@ import '../ui/ui.dart';
 /// What one milestone means, opened by tapping it - the port of
 /// JourneyLevelSheet.vue.
 ///
-/// A level is a points threshold, not a lesson to enter, so this sheet explains
+/// A level is an XP threshold, not a lesson to enter, so this sheet explains
 /// rather than launches, and a locked level ends at the Play button. A level
 /// already passed can be played again: that serves the questions pinned to it,
 /// and lasts only while the child stays on that replay.
-Future<void> showJourneyLevelSheet(BuildContext context, JourneyLevel level, LevelStanding standing) {
+///
+/// [onReturn] runs when the child comes back from playing, so the map can recount.
+Future<void> showJourneyLevelSheet(
+  BuildContext context,
+  JourneyLevel level,
+  LevelStanding standing, {
+  VoidCallback? onReturn,
+}) {
   // Navigation goes through the screen's context, after the sheet has closed.
-  void go(BuildContext sheet, String to) {
+  Future<void> go(BuildContext sheet, String to) async {
     Navigator.of(sheet).pop();
-    context.push(to);
+    await context.push(to);
+    onReturn?.call();
   }
 
   return showUiSheet<void>(
@@ -40,33 +48,27 @@ class JourneyLevelSheetBody extends StatelessWidget {
   final LevelStanding standing;
   final ValueChanged<String> onGo;
 
-  /// How far through the CURRENT level they are. The denominator is the SPAN of
-  /// this level, not `points_for_next` (the next level's absolute threshold).
-  double get _percent {
-    final toNext = standing.pointsToNext;
-    if (toNext == null) return 100;
-    final span = standing.pointsIntoLevel + toNext;
-    return span > 0 ? ((standing.pointsIntoLevel / span) * 100).clamp(0, 100).toDouble() : 100;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final points = fmtNum(level.pointsRequired);
     final body = AppText.body(size: 14, color: AppColors.ink600);
 
     final explain = switch (level.state) {
       'done' => Text(
-          'You passed this at $points points. Nothing here can be lost - levels are worked out from your total points, so this one stays yours.',
+          'You have cleared this level. It stays yours for good.'
+          '${level.newQuestions > 0 ? '' : ' Practise it again any time for more XP.'}',
           style: body,
         ),
-      'current' => Text('You reached this at $points points. Keep answering to climb to the next one.', style: body),
+      'current' => Text(
+          'Every answer earns XP, and XP takes you up. Keep answering to climb to the next level.',
+          style: body,
+        ),
       _ => Text.rich(
           TextSpan(
             style: body,
             children: [
-              TextSpan(text: 'Opens at $points points - that is '),
+              TextSpan(text: 'Opens at ${fmtNum(level.xpRequired)} XP - that is '),
               TextSpan(
-                text: '${fmtNum(level.pointsToUnlock)} points',
+                text: '${fmtNum(level.xpToUnlock)} XP',
                 style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink900),
               ),
               const TextSpan(text: ' still to earn.'),
@@ -85,24 +87,40 @@ class JourneyLevelSheetBody extends StatelessWidget {
         // The one number that explains everything on this screen.
         explain,
 
-        if (level.state == 'current' && standing.pointsForNext != null) ...[
+        if (level.state == 'current') ...[
           const SizedBox(height: 16),
           Semantics(
             label: 'Progress through level ${level.number}',
-            value: '${_percent.round()}%',
-            child: _GrowingBar(fraction: _percent / 100),
+            value: '${standing.percent.round()}%',
+            child: _GrowingBar(fraction: standing.percent / 100),
           ),
           const SizedBox(height: 6),
           Text(
-            '${fmtNum(standing.pointsIntoLevel)} points into this level · ${fmtNum(standing.pointsToNext ?? 0)} to go',
+            '${fmtNum(standing.xpIntoLevel)} XP into this level · ${fmtNum(standing.xpToNext)} to go',
             style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
           ),
         ],
 
         const SizedBox(height: 16),
-        if (level.state == 'done') ...[
+        // New questions on a level already reached: the replay serves them first.
+        if (level.newQuestions > 0) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.accent300.withValues(alpha: 0.4),
+              borderRadius: AppRadii.cardBorder,
+            ),
+            child: Text(
+              '🆕 ${level.newQuestions} new ${level.newQuestions == 1 ? 'question' : 'questions'} here. '
+              'Get them right first time for extra XP!',
+              style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink900),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (level.state == 'done' || level.newQuestions > 0) ...[
           UiButton(
-            label: 'Practise Level ${level.number} again',
+            label: level.newQuestions > 0 ? 'Play the new questions' : 'Practise Level ${level.number} again',
             block: true,
             onPressed: () => onGo('/app/play?level=${level.number}'),
           ),

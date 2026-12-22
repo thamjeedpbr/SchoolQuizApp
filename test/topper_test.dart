@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hywill/models/topper.dart';
-import 'package:hywill/widgets/dashboard/topper_banner.dart';
+import 'package:hywill/widgets/app_header/app_header.dart';
 import 'package:hywill/widgets/dashboard/topper_certificate.dart';
 
 const _schoolDaily = TopperTitle(
@@ -82,22 +82,33 @@ void main() {
     });
   });
 
-  testWidgets('the banner names the best title and counts the rest', (tester) async {
+  testWidgets('a topper is congratulated in the greeting, with one button to that certificate', (tester) async {
     var opened = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: TopperBanner(name: 'Anu', titles: const [_schoolDaily, _districtWeekly], onOpen: () => opened++),
+          body: AppGreeting(name: 'Anu', subtitle: 'Keep learning', title: _schoolDaily, onCertificate: () => opened++),
         ),
       ),
     );
 
-    expect(find.textContaining('Congratulations, Anu!'), findsOneWidget);
-    expect(find.textContaining("You're today's topper at GUPS Kottooli."), findsOneWidget);
-    expect(find.textContaining('And 1 more certificate.'), findsOneWidget);
+    expect(find.text('Congratulations,'), findsOneWidget);
+    expect(find.text('Anu!'), findsOneWidget);
+    expect(find.text("You're today's topper at GUPS Kottooli."), findsOneWidget);
+    expect(find.textContaining('Keep learning'), findsNothing);
 
-    await tester.tap(find.text('Get your certificate'));
+    await tester.tap(find.textContaining('Get your certificate'));
     expect(opened, 1);
+  });
+
+  testWidgets('a child with no title gets the usual greeting', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AppGreeting(name: 'Anu', subtitle: 'Keep learning'))),
+    );
+
+    expect(find.textContaining('Good '), findsOneWidget);
+    expect(find.textContaining('Keep learning'), findsOneWidget);
+    expect(find.textContaining('certificate'), findsNothing);
   });
 
   testWidgets('the certificate can be downloaded as a PNG or a PDF, like the web', (tester) async {

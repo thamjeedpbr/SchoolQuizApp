@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/topper.dart';
 import '../../router.dart';
 import '../../theme/tokens.dart';
 import '../app/app_shell.dart';
@@ -23,7 +24,8 @@ class AppHeader extends StatelessWidget {
     this.unread = 0,
     this.compact = false,
     this.gender,
-    this.child,
+    this.title,
+    this.onCertificate,
   });
 
   final String name;
@@ -34,8 +36,10 @@ class AppHeader extends StatelessWidget {
   /// Chooses the greeting character. Null gets the house (boy) artwork.
   final String? gender;
 
-  /// Under the greeting, inside the header - the home screen's topper banner.
-  final Widget? child;
+  /// The child's best place on a live board, if they are in a top ten: the
+  /// greeting becomes "Congratulations," with a button to that certificate.
+  final TopperTitle? title;
+  final VoidCallback? onCertificate;
 
   static const _bell = 'M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0';
 
@@ -86,36 +90,11 @@ class AppHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              greeting(),
-                              style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
-                            ),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                '$name!',
-                                style: AppText.display(size: AppText.xl, color: AppColors.brand600),
-                              ),
-                            ),
-                            if (subtitle != null && !compact)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text.rich(
-                                  TextSpan(
-                                    text: '$subtitle ',
-                                    children: const [
-                                      TextSpan(text: '⭐', semanticsLabel: ''),
-                                    ],
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.body(size: AppText.xs, color: AppColors.ink500),
-                                ),
-                              ),
-                          ],
+                        child: AppGreeting(
+                          name: name,
+                          subtitle: compact ? null : subtitle,
+                          title: compact ? null : title,
+                          onCertificate: onCertificate,
                         ),
                       ),
                       if (!compact) ...[
@@ -127,13 +106,75 @@ class AppHeader extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (child != null) ...[const SizedBox(height: 12), child!],
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Good morning, Anu!" - or, for a child in the top ten of a board,
+/// "Congratulations, Anu!" with what they won and a small button to that
+/// certificate, where the tagline usually sits.
+class AppGreeting extends StatelessWidget {
+  const AppGreeting({super.key, required this.name, this.subtitle, this.title, this.onCertificate});
+
+  final String name;
+  final String? subtitle;
+  final TopperTitle? title;
+  final VoidCallback? onCertificate;
+
+  @override
+  Widget build(BuildContext context) {
+    final won = title;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              if (won != null) const TextSpan(text: '🎉 ', semanticsLabel: ''),
+              TextSpan(text: won != null ? 'Congratulations,' : AppHeader.greeting()),
+            ],
+          ),
+          style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
+        ),
+        Semantics(
+          header: true,
+          child: Text('$name!', style: AppText.display(size: AppText.xl, color: AppColors.brand600)),
+        ),
+        if (won != null) ...[
+          const SizedBox(height: 2),
+          Text("You're ${won.inSentence}.", style: AppText.body(size: AppText.xs, color: AppColors.ink600)),
+          const SizedBox(height: 8),
+          // As wide as its words: a small button beside the character, not a bar.
+          IntrinsicWidth(
+            child: UiButton(
+              label: 'Get your certificate',
+              // A fixed box: an emoji font that loads late must not squeeze the words.
+              icon: const SizedBox(width: 18, child: Center(child: Emoji('🏆', size: 14))),
+              size: UiButtonSize.sm,
+              onPressed: onCertificate,
+            ),
+          ),
+        ] else if (subtitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text.rich(
+              TextSpan(
+                text: '$subtitle ',
+                children: const [TextSpan(text: '⭐', semanticsLabel: '')],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+            ),
+          ),
+      ],
     );
   }
 }

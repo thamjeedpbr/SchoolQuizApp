@@ -18,8 +18,9 @@ import 'journey_art.dart';
 ///   current  accent pink, pinging ring  the one thing to tap
 ///   locked   flat grey, padlock         visible, but plainly not yet
 ///
-/// The last rung, once reached, turns gold and wears a crown. The state is
-/// never colour alone: the tick, the padlock and the tag say it too.
+/// A level already reached wears a gold NEW badge while new questions wait on
+/// it. The ladder has no top, so no rung is dressed as the last one. The state
+/// is never colour alone: the tick, the padlock and the tag say it too.
 ///
 /// The widget is [JourneyNode.width] wide and [disc] tall, with the disc at one
 /// end and the tag at the other, so the whole thing - tag included, as on the
@@ -30,10 +31,8 @@ class JourneyNode extends StatefulWidget {
     super.key,
     required this.level,
     required this.tagOnLeft,
-    required this.isFinal,
     required this.time,
     required this.onOpen,
-    this.occupied = false,
     this.justOpened = false,
   });
 
@@ -41,12 +40,8 @@ class JourneyNode extends StatefulWidget {
 
   /// Which side of the path the name tag hangs on.
   final bool tagOnLeft;
-  final bool isFinal;
   final ValueListenable<double> time;
   final VoidCallback onOpen;
-
-  /// The child's pin is standing here, where the crown would be.
-  final bool occupied;
 
   /// The walk has just reached this one: it springs open.
   final bool justOpened;
@@ -68,25 +63,32 @@ class _JourneyNodeState extends State<JourneyNode> {
 
   JourneyLevel get level => widget.level;
 
-  String get _stateLabel => switch (level.state) {
-        'done' => 'completed',
-        'current' => 'you are here',
-        _ => 'locked, ${fmtNum(level.pointsToUnlock)} points to go',
-      };
+  String get _stateLabel {
+    final state = switch (level.state) {
+      'done' => 'completed',
+      'current' => 'you are here',
+      _ => 'locked, ${fmtNum(level.xpToUnlock)} XP to go',
+    };
+    return level.newQuestions > 0 ? '$state, ${level.newQuestions} new questions' : state;
+  }
+
+  static Widget _pill(String label, Color fill, Color text) => Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(color: fill, borderRadius: AppRadii.pillBorder),
+        child: Text(label, style: AppText.body(size: 9.6, weight: FontWeight.w800, color: text, height: 1.3)),
+      );
 
   @override
   Widget build(BuildContext context) {
     final isCurrent = level.state == 'current';
-    final goldFinal = widget.isFinal && level.state != 'locked';
 
-    final (Color? fill, Color text, Color ring) = goldFinal
-        ? (null, AppColors.ink900, AppColors.white)
-        : switch (level.state) {
-            'done' => (AppColors.brand600, AppColors.white, AppColors.white.withValues(alpha: 0.8)),
-            'current' => (AppColors.pink500, AppColors.white, AppColors.white),
-            // ink-400, not ink-300: on the teal land a paler grey loses its edge.
-            _ => (AppColors.ink400, AppColors.white, AppColors.white.withValues(alpha: 0.9)),
-          };
+    final (Color fill, Color text, Color ring) = switch (level.state) {
+      'done' => (AppColors.brand600, AppColors.white, AppColors.white.withValues(alpha: 0.8)),
+      'current' => (AppColors.pink500, AppColors.white, AppColors.white),
+      // ink-400, not ink-300: on the teal land a paler grey loses its edge.
+      _ => (AppColors.ink400, AppColors.white, AppColors.white.withValues(alpha: 0.9)),
+    };
 
     Widget discFace = Container(
       width: JourneyNode.disc,
@@ -94,7 +96,6 @@ class _JourneyNodeState extends State<JourneyNode> {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: fill,
-        gradient: goldFinal ? AppGradients.warm : null,
         boxShadow: [
           BoxShadow(color: ring, spreadRadius: 4), // ring-4
           ...AppShadows.lift,
@@ -153,24 +154,6 @@ class _JourneyNodeState extends State<JourneyNode> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // The crown sits above the last disc, never over its number.
-          if (widget.isFinal && !widget.occupied)
-            const Positioned(
-              top: -28,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Text(
-                  '👑',
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1.2,
-                    shadows: [Shadow(color: Color(0x33000000), offset: Offset(0, 1), blurRadius: 2)],
-                  ),
-                ),
-              ),
-            ),
-
           // A soft glow breathing behind the current disc - "this one".
           if (isCurrent)
             Positioned(
@@ -293,25 +276,16 @@ class _JourneyNodeState extends State<JourneyNode> {
         children: [
           Text('Level ${level.number}', style: AppText.display(size: 14, color: AppColors.ink900, height: 1.25)),
           Text(
-            level.title ?? '${fmtNum(level.pointsRequired)} points',
+            level.title ?? '${fmtNum(level.xpRequired)} XP',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500, height: 1.35),
           ),
           // What the rung costs - the answer to "why is that grey".
-          if (level.state == 'locked' && level.pointsToUnlock > 0)
-            Container(
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.accent300.withValues(alpha: 0.5),
-                borderRadius: AppRadii.pillBorder,
-              ),
-              child: Text(
-                '⭐ ${fmtNum(level.pointsToUnlock)} points to go',
-                style: AppText.body(size: 9.6, weight: FontWeight.w800, color: AppColors.accent600, height: 1.3),
-              ),
-            ),
+          if (level.state == 'locked' && level.xpToUnlock > 0)
+            _pill('⚡ ${fmtNum(level.xpToUnlock)} XP to go', AppColors.accent300.withValues(alpha: 0.5), AppColors.accent600),
+          // New questions on a level already reached: the reason to come back.
+          if (level.newQuestions > 0) _pill('🆕 ${level.newQuestions} new', AppColors.accent400, AppColors.ink900),
         ],
       ),
     );

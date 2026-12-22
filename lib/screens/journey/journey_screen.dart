@@ -94,6 +94,11 @@ class _JourneyScreenState extends State<JourneyScreen> {
     }
   }
 
+  /// Back from playing: the counts on this screen have moved.
+  void _recount() {
+    if (mounted) _refresh();
+  }
+
   Future<void> _refresh() => Future.wait([_loadFixIt(), _load(silent: true)]);
 
   /// Open the map where the child is standing: glide their milestone to the
@@ -172,6 +177,16 @@ class _JourneyScreenState extends State<JourneyScreen> {
             ] else if (_failed)
               const UiAlert('We could not load your journey. Check your connection and try again.', tone: UiAlertTone.error)
             else if (journey != null) ...[
+              if (journey.newQuestions > 0) ...[
+                _NewQuestionsBanner(
+                  count: journey.newQuestions,
+                  onTap: () async {
+                    await context.push('/app/play?new=1');
+                    _recount();
+                  },
+                ),
+                const SizedBox(height: 20),
+              ],
               if (journey.levels.isNotEmpty)
                 // A phone-shaped thing on any screen: a centred column.
                 Center(
@@ -184,7 +199,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
                       walkFrom: _walkFrom,
                       onStep: _follow,
                       onArrived: (level) => _prefs.setInt(_stageKey, level),
-                      onSelect: (level) => showJourneyLevelSheet(context, level, journey.level),
+                      onSelect: (level) =>
+                          showJourneyLevelSheet(context, level, journey.level, onReturn: _recount),
                     ),
                   ),
                 )
@@ -194,7 +210,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                     emoji: '🗺️',
                     title: 'No levels yet',
                     description:
-                        'The journey has not been set up yet. Answer a few questions - your points are counting either way.',
+                        'The journey has not been set up yet. Answer a few questions - your XP is counting either way.',
                     child: UiButton(label: 'Answer a question', onPressed: () => context.push('/app/play')),
                   ),
                 ),
@@ -221,8 +237,6 @@ class _HeroLevel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = AppColors.white.withValues(alpha: 0.75);
-    final cleared = journey.levels.where((l) => l.state == 'done').length;
-    final total = journey.levels.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,26 +262,79 @@ class _HeroLevel extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              '⭐ ${fmtNum(journey.pointsTotal)} points',
+              '⚡ ${fmtNum(journey.xpTotal)} XP',
               style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        // Counted in LEVELS, not points: the curve is steeper at the top, so a points
-        // percentage would crawl near the end and read as broken.
+        // This level only: the road has no end, so there is no whole to be a share of.
         UiProgressBar(
-          value: cleared,
-          max: total < 1 ? 1 : total,
+          value: journey.level.percent,
           tone: UiBarTone.white,
           track: AppColors.white.withValues(alpha: 0.25),
         ),
         const SizedBox(height: 6),
         Text(
-          '$cleared of $total levels cleared',
+          '${fmtNum(journey.level.xpToNext)} XP to Level ${journey.level.number + 1}',
           style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
         ),
       ],
+    );
+  }
+}
+
+/// Something new since they were last here, and a reason to try it now.
+class _NewQuestionsBanner extends StatelessWidget {
+  const _NewQuestionsBanner({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = '${fmtNum(count)} new ${count == 1 ? 'question' : 'questions'}!';
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 448),
+        child: Semantics(
+          button: true,
+          label: '$title Right first time earns extra XP. Play',
+          child: ExcludeSemantics(
+            child: Pressable(
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.accent400,
+                  borderRadius: AppRadii.cardBorder,
+                  boxShadow: AppShadows.card,
+                ),
+                child: Row(
+                  children: [
+                    const Emoji('🆕', size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: AppText.display(size: 16, color: AppColors.ink900)),
+                          Text(
+                            'Right first time earns extra XP',
+                            style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink900),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text('Play →', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

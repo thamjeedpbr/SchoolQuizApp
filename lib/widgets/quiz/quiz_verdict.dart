@@ -16,6 +16,7 @@ class QuizVerdict extends StatelessWidget {
     required this.isCorrect,
     this.explanation,
     this.points,
+    this.xp,
     this.attempt,
     this.scored = true,
     this.child,
@@ -24,6 +25,9 @@ class QuizVerdict extends StatelessWidget {
   final bool isCorrect;
   final String? explanation;
   final int? points;
+
+  /// What it added towards the next level. A wrong answer earns a little.
+  final int? xp;
 
   /// 1 for a first try, 2 for a second… only shown when it is not the first.
   final int? attempt;
@@ -71,12 +75,12 @@ class QuizVerdict extends StatelessWidget {
                         ),
                         if (isCorrect && (points ?? 0) > 0)
                           Text(
-                            '+$points points${a != null && a > 1 ? ' · ${_ordinal(a)} try' : ''}',
+                            '+$points points${(xp ?? 0) > 0 ? ' · +$xp XP' : ''}${a != null && a > 1 ? ' · ${_ordinal(a)} try' : ''}',
                             style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.correct600),
                           )
                         else if (!isCorrect)
                           Text(
-                            'You will see this one again later.',
+                            'You will see this one again later.${(xp ?? 0) > 0 ? ' · +$xp XP for trying' : ''}',
                             style: AppText.body(size: AppText.sm, color: AppColors.wrong600),
                           ),
                       ],
