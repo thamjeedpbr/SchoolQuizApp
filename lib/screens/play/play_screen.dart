@@ -56,6 +56,7 @@ class _Checkpoint {
     required this.timedOut,
     required this.secondsLeft,
     required this.marks,
+    required this.rows,
     required this.badges,
     required this.level,
   });
@@ -73,6 +74,7 @@ class _Checkpoint {
 
   /// Right or wrong, in the order answered.
   final List<bool> marks;
+  final List<SetRow> rows;
   final List<EarnedBadge> badges;
 
   /// The level reached during this set, if one was.
@@ -162,6 +164,7 @@ class _PlayViewState extends State<_PlayView> {
 
   /// What this set has earned, shown together once it ends.
   List<bool> _setMarks = [];
+  List<SetRow> _setRows = [];
   List<EarnedBadge> _setBadges = [];
   LevelRef? _setLevel;
 
@@ -367,6 +370,10 @@ class _PlayViewState extends State<_PlayView> {
     setState(() {
       _setAnswered += 1;
       _setMarks = [..._setMarks, result.isCorrect];
+      _setRows = [
+        ..._setRows,
+        SetRow(subjectId: _feed.question?.subjectId, correct: result.isCorrect, points: result.pointsAwarded),
+      ];
       for (final badge in result.badgesEarned) {
         if (_setBadges.any((b) => b.id == badge.id)) continue;
         _setBadges = [..._setBadges, badge];
@@ -426,6 +433,7 @@ class _PlayViewState extends State<_PlayView> {
     _setCorrect = 0;
     _setPoints = 0;
     _setMarks = [];
+    _setRows = [];
     _setBadges = [];
     _setLevel = null;
   }
@@ -480,6 +488,7 @@ class _PlayViewState extends State<_PlayView> {
         timedOut: timedOut,
         secondsLeft: secondsLeft,
         marks: _setMarks,
+        rows: _setRows,
         badges: _setBadges,
         level: _setLevel,
       );
@@ -787,10 +796,12 @@ class _PlayViewState extends State<_PlayView> {
         timedOut: checkpoint.timedOut,
         secondsLeft: checkpoint.secondsLeft,
         marks: checkpoint.marks,
+        rows: checkpoint.rows,
         badges: checkpoint.badges,
         level: checkpoint.level,
         onContinue: () => unawaited(_resume()),
         onBreak: _home,
+        onRevise: () => _replay('/app/play?fix_it=1'),
       );
     }
 
