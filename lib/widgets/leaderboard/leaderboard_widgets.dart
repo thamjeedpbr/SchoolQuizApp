@@ -645,9 +645,10 @@ class LeaderboardYouCard extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// One board. Fetches its own rows from the filters it is given: the top three
-/// on a podium, the rest as rows, and "show all" on request. When the child is
-/// not among the rows it says so through [onOutside], so the screen can pin a
-/// "You" card where it is always visible.
+/// on a podium, the rest of the top ten as rows - never more, and no "show
+/// all". When the child is not among the rows (11th, 200th) it says so through
+/// [onOutside], from the board's own `meta.me`, so the screen can pin a "You"
+/// card where it is always visible.
 class LeaderboardBoardCard extends StatefulWidget {
   const LeaderboardBoardCard({
     super.key,
@@ -668,7 +669,7 @@ class LeaderboardBoardCard extends StatefulWidget {
   final String title;
   final String emoji;
 
-  /// Places shown before "show all".
+  /// Places listed. The API never sends more than ten, and neither does this.
   final int limit;
 
   /// Called after every load: null whenever the child is on screen, or the
@@ -683,7 +684,6 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
   List<LeaderboardEntry> _entries = const [];
   int _total = 0;
   bool _loading = true;
-  bool _expanded = false;
 
   /// True when the child has no school, district and so on - not an error.
   bool _unavailable = false;
@@ -715,9 +715,8 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
         oldWidget.period != widget.period ||
         oldWidget.subjectId != widget.subjectId ||
         oldWidget.examCategoryId != widget.examCategoryId) {
-      // A new board starts collapsed, and as a fresh card rather than old rows
-      // under a new heading.
-      _expanded = false;
+      // A new board starts as a fresh card rather than old rows under a new
+      // heading.
       _entries = const [];
       _total = 0;
       load();
@@ -744,13 +743,13 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       final page = await api.list(
         'leaderboards',
         LeaderboardEntry.fromJson,
-        query: {...query, 'per_page': _expanded ? 100 : widget.limit},
+        query: {...query, 'per_page': widget.limit},
       );
       if (!mounted || id != _request) return;
       final animate = !silent && !MediaQuery.disableAnimationsOf(context);
       setState(() {
-        _entries = page.items;
-        _total = page.meta.total;
+        _entries = page.items.take(widget.limit).toList();
+        _total = asIntOrNull(page.meta.extra['out_of']) ?? page.meta.total;
         _loading = false;
       });
       if (animate) {
@@ -758,7 +757,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       } else {
         _intro.value = 1;
       }
-      await _findMe(api, query, id);
+      await _findMe(api, query, id, page.meta);
     } catch (e) {
       if (!mounted || id != _request) return;
       // The plan lapsed while the board was open: the plans page instead.
@@ -777,10 +776,19 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
     }
   }
 
-  /// The child is not in the rows: ask for their own standing on this board.
-  Future<void> _findMe(ApiClient api, Map<String, Object?> query, int id) async {
+  /// The child is not in the rows: the board says where they stand in `meta.me`
+  /// (null: not on it). Only an API older than the ten-place cap sends no `me`,
+  /// and then their standing on this board is asked for separately.
+  Future<void> _findMe(ApiClient api, Map<String, Object?> query, int id, ApiMeta meta) async {
     if (_entries.isEmpty || _entries.any((e) => e.isMe)) {
       widget.onOutside?.call(null);
+      return;
+    }
+    if (meta.extra.containsKey('me')) {
+      final me = asMap(meta.extra['me']);
+      widget.onOutside?.call(LeaderboardOutside(
+        me == null ? null : RankStanding.fromJson({...me, 'out_of': _total}),
+      ));
       return;
     }
     RankStanding? standing;
@@ -792,11 +800,6 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
     }
     if (!mounted || id != _request) return;
     widget.onOutside?.call(LeaderboardOutside(standing));
-  }
-
-  Future<void> _showAll() async {
-    _expanded = true;
-    await load(silent: true);
   }
 
   @override
@@ -953,28 +956,11 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
                 _RowEntrance(
                   key: ValueKey(rest[i].student.id),
                   intro: _intro,
-                  // Rows follow the podium a beat apart; past the tenth they
-                  // are below the fold anyway and simply appear.
-                  start: i < 10 ? 0.45 + i * 0.045 : 0,
+                  // Rows follow the podium a beat apart.
+                  start: 0.45 + i * 0.045,
                   child: LeaderboardRow(entry: rest[i]),
                 ),
-              if (!_expanded && _total > _entries.length)
-                Semantics(
-                  button: true,
-                  child: InkWell(
-                    onTap: _showAll,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      child: Text(
-                        'Show all ${fmtNum(_total)}',
-                        textAlign: TextAlign.center,
-                        style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.brand700),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(height: 8),
+              const SizedBox(height: 8),
             ],
           ),
         ),

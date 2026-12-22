@@ -32,18 +32,30 @@ class ApiError implements Exception {
 }
 
 class ApiMeta {
-  ApiMeta({required this.currentPage, required this.perPage, required this.total, required this.lastPage});
+  ApiMeta({
+    required this.currentPage,
+    required this.perPage,
+    required this.total,
+    required this.lastPage,
+    this.extra = const {},
+  });
 
   final int currentPage;
   final int perPage;
   final int total;
   final int lastPage;
 
+  /// The whole meta object, for the keys an endpoint adds beside the page ones
+  /// (a board's `me` and `out_of`). A key missing here means the API did not
+  /// send it, which is not the same as sending null.
+  final Map<String, dynamic> extra;
+
   factory ApiMeta.fromJson(Map<String, dynamic> j) => ApiMeta(
         currentPage: (j['current_page'] as num?)?.toInt() ?? 1,
         perPage: (j['per_page'] as num?)?.toInt() ?? 0,
         total: (j['total'] as num?)?.toInt() ?? 0,
         lastPage: (j['last_page'] as num?)?.toInt() ?? 1,
+        extra: j,
       );
 }
 
