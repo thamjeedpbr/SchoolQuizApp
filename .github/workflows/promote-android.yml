@@ -1,4 +1,5 @@
-# Moves a release already on Google Play from one track to another - by
+# Copies a release already on Google Play to another track (it stays on the
+# one it came from) - by
 # default from closed testing (alpha) to production - without rebuilding.
 # The bundle Play serves is the exact one testers tried.
 #
@@ -29,7 +30,7 @@ on:
         required: true
         default: production
         type: choice
-        options: [alpha, beta, production]
+        options: [internal, alpha, beta, production]
       rollout:
         description: Share of users for a staged rollout (0.1 = 10%). Empty = everyone.
         required: false
