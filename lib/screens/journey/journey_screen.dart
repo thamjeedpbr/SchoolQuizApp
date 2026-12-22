@@ -246,13 +246,13 @@ class _HeroLevel extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              '⭐ ${fmtNum(journey.xpTotal)} XP',
+              '⭐ ${fmtNum(journey.pointsTotal)} points',
               style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        // Counted in LEVELS, not XP: the curve is steeper at the top, so an XP
+        // Counted in LEVELS, not points: the curve is steeper at the top, so a points
         // percentage would crawl near the end and read as broken.
         UiProgressBar(
           value: cleared,

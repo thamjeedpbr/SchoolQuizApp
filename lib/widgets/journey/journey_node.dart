@@ -71,7 +71,7 @@ class _JourneyNodeState extends State<JourneyNode> {
   String get _stateLabel => switch (level.state) {
         'done' => 'completed',
         'current' => 'you are here',
-        _ => 'locked, ${fmtNum(level.xpToUnlock)} XP to go',
+        _ => 'locked, ${fmtNum(level.pointsToUnlock)} points to go',
       };
 
   @override
@@ -293,13 +293,13 @@ class _JourneyNodeState extends State<JourneyNode> {
         children: [
           Text('Level ${level.number}', style: AppText.display(size: 14, color: AppColors.ink900, height: 1.25)),
           Text(
-            level.title ?? '${fmtNum(level.xpRequired)} XP',
+            level.title ?? '${fmtNum(level.pointsRequired)} points',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500, height: 1.35),
           ),
           // What the rung costs - the answer to "why is that grey".
-          if (level.state == 'locked' && level.xpToUnlock > 0)
+          if (level.state == 'locked' && level.pointsToUnlock > 0)
             Container(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -308,7 +308,7 @@ class _JourneyNodeState extends State<JourneyNode> {
                 borderRadius: AppRadii.pillBorder,
               ),
               child: Text(
-                '⭐ ${fmtNum(level.xpToUnlock)} XP to go',
+                '⭐ ${fmtNum(level.pointsToUnlock)} points to go',
                 style: AppText.body(size: 9.6, weight: FontWeight.w800, color: AppColors.accent600, height: 1.3),
               ),
             ),

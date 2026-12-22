@@ -211,9 +211,9 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     return JourneyLevel(
       number: level.number,
       title: level.title,
-      xpRequired: level.xpRequired,
+      pointsRequired: level.pointsRequired,
       state: state,
-      xpToUnlock: level.xpToUnlock,
+      pointsToUnlock: level.pointsToUnlock,
       reward: level.reward,
     );
   }

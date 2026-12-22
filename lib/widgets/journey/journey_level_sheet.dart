@@ -11,7 +11,7 @@ import '../ui/ui.dart';
 /// What one milestone means, opened by tapping it - the port of
 /// JourneyLevelSheet.vue.
 ///
-/// A level is an XP threshold, not a lesson to enter, so this sheet explains
+/// A level is a points threshold, not a lesson to enter, so this sheet explains
 /// rather than launches, and a locked level ends at the Play button. A level
 /// already passed can be played again: that serves the questions pinned to it,
 /// and lasts only while the child stays on that replay.
@@ -41,32 +41,32 @@ class JourneyLevelSheetBody extends StatelessWidget {
   final ValueChanged<String> onGo;
 
   /// How far through the CURRENT level they are. The denominator is the SPAN of
-  /// this level, not `xp_for_next` (the next level's absolute threshold).
+  /// this level, not `points_for_next` (the next level's absolute threshold).
   double get _percent {
-    final toNext = standing.xpToNext;
+    final toNext = standing.pointsToNext;
     if (toNext == null) return 100;
-    final span = standing.xpIntoLevel + toNext;
-    return span > 0 ? ((standing.xpIntoLevel / span) * 100).clamp(0, 100).toDouble() : 100;
+    final span = standing.pointsIntoLevel + toNext;
+    return span > 0 ? ((standing.pointsIntoLevel / span) * 100).clamp(0, 100).toDouble() : 100;
   }
 
   @override
   Widget build(BuildContext context) {
-    final xp = fmtNum(level.xpRequired);
+    final points = fmtNum(level.pointsRequired);
     final body = AppText.body(size: 14, color: AppColors.ink600);
 
     final explain = switch (level.state) {
       'done' => Text(
-          'You passed this at $xp XP. Nothing here can be lost - levels are worked out from your total XP, so this one stays yours.',
+          'You passed this at $points points. Nothing here can be lost - levels are worked out from your total points, so this one stays yours.',
           style: body,
         ),
-      'current' => Text('You reached this at $xp XP. Keep answering to climb to the next one.', style: body),
+      'current' => Text('You reached this at $points points. Keep answering to climb to the next one.', style: body),
       _ => Text.rich(
           TextSpan(
             style: body,
             children: [
-              TextSpan(text: 'Opens at $xp XP - that is '),
+              TextSpan(text: 'Opens at $points points - that is '),
               TextSpan(
-                text: '${fmtNum(level.xpToUnlock)} XP',
+                text: '${fmtNum(level.pointsToUnlock)} points',
                 style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink900),
               ),
               const TextSpan(text: ' still to earn.'),
@@ -85,7 +85,7 @@ class JourneyLevelSheetBody extends StatelessWidget {
         // The one number that explains everything on this screen.
         explain,
 
-        if (level.state == 'current' && standing.xpForNext != null) ...[
+        if (level.state == 'current' && standing.pointsForNext != null) ...[
           const SizedBox(height: 16),
           Semantics(
             label: 'Progress through level ${level.number}',
@@ -94,7 +94,7 @@ class JourneyLevelSheetBody extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${fmtNum(standing.xpIntoLevel)} XP into this level · ${fmtNum(standing.xpToNext ?? 0)} to go',
+            '${fmtNum(standing.pointsIntoLevel)} points into this level · ${fmtNum(standing.pointsToNext ?? 0)} to go',
             style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
           ),
         ],

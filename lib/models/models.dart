@@ -393,7 +393,6 @@ class Account {
 class StudentProgress {
   StudentProgress({
     this.pointsTotal = 0,
-    this.xpTotal = 0,
     this.level = 1,
     this.coins = 0,
     this.streakCurrent = 0,
@@ -405,7 +404,6 @@ class StudentProgress {
   });
 
   final int pointsTotal;
-  final int xpTotal;
   final int level;
   final int coins;
   final int streakCurrent;
@@ -419,7 +417,6 @@ class StudentProgress {
     if (j == null) return StudentProgress();
     return StudentProgress(
       pointsTotal: asInt(j['points_total']),
-      xpTotal: asInt(j['xp_total']),
       level: asInt(j['level'], 1),
       coins: asInt(j['coins']),
       streakCurrent: asInt(j['streak_current']),
@@ -433,7 +430,6 @@ class StudentProgress {
 
   Map<String, dynamic> toJson() => {
         'points_total': pointsTotal,
-        'xp_total': xpTotal,
         'level': level,
         'coins': coins,
         'streak_current': streakCurrent,
@@ -781,7 +777,6 @@ class AnswerResult {
     this.correctAnswer = const {},
     this.explanation,
     this.pointsAwarded = 0,
-    this.xpAwarded = 0,
     this.attempt = 1,
     this.scored = true,
     this.timeTakenMs = 0,
@@ -798,7 +793,6 @@ class AnswerResult {
   final Map<String, dynamic> correctAnswer;
   final String? explanation;
   final int pointsAwarded;
-  final int xpAwarded;
   final int attempt;
   final bool scored;
   final int timeTakenMs;
@@ -815,7 +809,6 @@ class AnswerResult {
         correctAnswer: asMap(j['correct_answer']) ?? const {},
         explanation: asStr(j['explanation']),
         pointsAwarded: asInt(j['points_awarded']),
-        xpAwarded: asInt(j['xp_awarded']),
         attempt: asInt(j['attempt'], 1),
         scored: asBool(j['scored'], true),
         timeTakenMs: asInt(j['time_taken_ms']),
@@ -937,25 +930,25 @@ class LevelStanding {
   LevelStanding({
     required this.number,
     this.title,
-    this.xpIntoLevel = 0,
-    this.xpForNext,
-    this.xpToNext,
+    this.pointsIntoLevel = 0,
+    this.pointsForNext,
+    this.pointsToNext,
     this.isMax = false,
   });
 
   final int number;
   final String? title;
-  final int xpIntoLevel;
-  final int? xpForNext;
-  final int? xpToNext;
+  final int pointsIntoLevel;
+  final int? pointsForNext;
+  final int? pointsToNext;
   final bool isMax;
 
   factory LevelStanding.fromJson(Map<String, dynamic>? j) => LevelStanding(
         number: asInt(j?['number'], 1),
         title: asStr(j?['title']),
-        xpIntoLevel: asInt(j?['xp_into_level']),
-        xpForNext: asIntOrNull(j?['xp_for_next']),
-        xpToNext: asIntOrNull(j?['xp_to_next']),
+        pointsIntoLevel: asInt(j?['points_into_level']),
+        pointsForNext: asIntOrNull(j?['points_for_next']),
+        pointsToNext: asIntOrNull(j?['points_to_next']),
         isMax: asBool(j?['is_max']),
       );
 }
@@ -964,40 +957,40 @@ class JourneyLevel {
   JourneyLevel({
     required this.number,
     this.title,
-    this.xpRequired = 0,
+    this.pointsRequired = 0,
     this.state = 'locked',
-    this.xpToUnlock = 0,
+    this.pointsToUnlock = 0,
     this.reward,
   });
 
   final int number;
   final String? title;
-  final int xpRequired;
+  final int pointsRequired;
 
   /// `done` | `current` | `locked`
   final String state;
-  final int xpToUnlock;
+  final int pointsToUnlock;
   final Map<String, dynamic>? reward;
 
   factory JourneyLevel.fromJson(Map<String, dynamic> j) => JourneyLevel(
         number: asInt(j['number']),
         title: asStr(j['title']),
-        xpRequired: asInt(j['xp_required']),
+        pointsRequired: asInt(j['points_required']),
         state: asStr(j['state']) ?? 'locked',
-        xpToUnlock: asInt(j['xp_to_unlock']),
+        pointsToUnlock: asInt(j['points_to_unlock']),
         reward: asMap(j['reward']),
       );
 }
 
 /// `GET me/journey` - the whole ladder plus this child's place on it.
 class Journey {
-  Journey({this.xpTotal = 0, required this.level, this.levels = const []});
-  final int xpTotal;
+  Journey({this.pointsTotal = 0, required this.level, this.levels = const []});
+  final int pointsTotal;
   final LevelStanding level;
   final List<JourneyLevel> levels;
 
   factory Journey.fromJson(Map<String, dynamic> j) => Journey(
-        xpTotal: asInt(j['xp_total']),
+        pointsTotal: asInt(j['points_total']),
         level: LevelStanding.fromJson(asMap(j['level'])),
         levels: asList(j['levels'], JourneyLevel.fromJson),
       );
@@ -1006,7 +999,6 @@ class Journey {
 class ProgressSummary {
   ProgressSummary({
     this.pointsTotal = 0,
-    this.xpTotal = 0,
     this.coins = 0,
     required this.level,
     this.streakCurrent = 0,
@@ -1021,7 +1013,6 @@ class ProgressSummary {
   });
 
   final int pointsTotal;
-  final int xpTotal;
   final int coins;
   final LevelStanding level;
   final int streakCurrent;
@@ -1039,7 +1030,6 @@ class ProgressSummary {
     final totals = asMap(j['totals']);
     return ProgressSummary(
       pointsTotal: asInt(j['points_total']),
-      xpTotal: asInt(j['xp_total']),
       coins: asInt(j['coins']),
       level: LevelStanding.fromJson(asMap(j['level'])),
       streakCurrent: asInt(streak?['current']),
