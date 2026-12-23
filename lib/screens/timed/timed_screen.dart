@@ -150,7 +150,9 @@ class _TimedScreenState extends State<TimedScreen> {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final columns = c.maxWidth >= 600 ? 4 : 3;
+        // Two on a phone: Malayalam names are single long words that a third
+        // of the width cannot hold.
+        final columns = c.maxWidth >= 600 ? 4 : 2;
         return Column(
           children: [
             for (var start = 0; start < tiles.length; start += columns) ...[
@@ -216,8 +218,7 @@ class _SubjectTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 112),
-          // Narrow sides: "Environmental" must fit a third of a 360px phone.
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: selected ? AppColors.pink50 : AppColors.white,
             borderRadius: AppRadii.cardBorder,
