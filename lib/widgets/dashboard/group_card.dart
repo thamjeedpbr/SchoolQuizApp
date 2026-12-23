@@ -27,11 +27,12 @@ class DashboardGroupCard extends StatelessWidget {
     final emoji = _fallback[group.type] ?? '🎉';
     final label = _label[group.type] ?? 'Special day';
     final count = group.questionCount;
+    final done = group.percent == 100 ? 'Done' : '${group.percent}%';
     final line = '$label · $count ${count == 1 ? 'question' : 'questions'}';
 
     return Semantics(
       button: true,
-      label: locked ? '${group.name} - locked. Choose a plan to unlock it.' : '${group.name}. $line',
+      label: locked ? '${group.name} - locked. Choose a plan to unlock it.' : '${group.name}. $line${group.attended > 0 ? ', $done' : ''}',
       excludeSemantics: true,
       child: Pressable(
         onTap: () => openPath(context, locked ? Features.unlockPath(group.feature) : '/app/quizzes/${group.id}'),
@@ -79,6 +80,20 @@ class DashboardGroupCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body(size: AppText.xs, color: AppColors.ink500),
                     ),
+                    // Only once started: an empty bar says "behind" to a child who has not begun.
+                    if (group.attended > 0) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(child: UiProgressBar(value: group.attended, max: group.playable, small: true)),
+                          const SizedBox(width: 8),
+                          Text(
+                            done,
+                            style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.brand700),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

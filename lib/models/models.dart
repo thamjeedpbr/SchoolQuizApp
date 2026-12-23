@@ -655,6 +655,9 @@ class QuestionGroup {
     this.subjectId,
     this.subjectName,
     this.questionCount = 0,
+    this.attended = 0,
+    this.playable = 0,
+    this.percent = 0,
   });
 
   final int id;
@@ -674,6 +677,12 @@ class QuestionGroup {
   final String? subjectName;
   final int questionCount;
 
+  /// How far this child is: [attended] of the [playable] questions they can be
+  /// asked. All zero from an older API.
+  final int attended;
+  final int playable;
+  final int percent;
+
   factory QuestionGroup.fromJson(Map<String, dynamic> j) => QuestionGroup(
         id: asInt(j['id']),
         type: asStr(j['type']) ?? 'quiz',
@@ -687,6 +696,9 @@ class QuestionGroup {
         subjectId: asIntOrNull(j['subject_id']),
         subjectName: asStr(asMap(j['subject'])?['name']),
         questionCount: asInt(j['question_count']),
+        attended: asInt(asMap(j['progress'])?['attended']),
+        playable: asInt(asMap(j['progress'])?['total']),
+        percent: asInt(asMap(j['progress'])?['percent']),
       );
 }
 
@@ -721,6 +733,10 @@ class QuestionGroupDetail {
     this.photos = const [],
     required this.progress,
     this.questions = const [],
+    this.sets = const [],
+    this.currentSet,
+    this.report,
+    this.certificate,
   });
 
   final int id;
@@ -745,7 +761,17 @@ class QuestionGroupDetail {
   final GroupProgress progress;
 
   /// Only what is still to answer.
+  /// With `?sets=1` on a special day: only what is left of the current set, or
+  /// the missed ones once every question is attended.
   final List<FeedQuestion> questions;
+
+  /// The four below: special days (`quiz`) asked for with `?sets=1` only.
+  final List<GroupSet> sets;
+
+  /// The set being played; null once every question is attended.
+  final int? currentSet;
+  final GroupReport? report;
+  final GroupCertificate? certificate;
 
   factory QuestionGroupDetail.fromJson(Map<String, dynamic> j) => QuestionGroupDetail(
         id: asInt(j['id']),
@@ -763,6 +789,108 @@ class QuestionGroupDetail {
         photos: asList(j['photos'], (p) => asStr(p['url']) ?? '').where((u) => u.isNotEmpty).toList(),
         progress: GroupProgress.fromJson(asMap(j['progress'])),
         questions: asList(j['questions'], FeedQuestion.fromJson),
+        sets: asList(j['sets'], GroupSet.fromJson),
+        currentSet: asIntOrNull(j['current_set']),
+        report: asMap(j['report']) == null ? null : GroupReport.fromJson(asMap(j['report'])!),
+        certificate: asMap(j['certificate']) == null ? null : GroupCertificate.fromJson(asMap(j['certificate'])!),
+      );
+}
+
+/// Five questions of a special day.
+class GroupSet {
+  const GroupSet({
+    required this.number,
+    required this.total,
+    this.attended = 0,
+    this.correct = 0,
+    this.points = 0,
+    this.status = 'locked',
+  });
+
+  final int number;
+  final int total;
+  final int attended;
+  final int correct;
+  final int points;
+
+  /// `done` | `current` | `locked` - locked opens when the one before is done.
+  final String status;
+
+  factory GroupSet.fromJson(Map<String, dynamic> j) => GroupSet(
+        number: asInt(j['number']),
+        total: asInt(j['total']),
+        attended: asInt(j['attended']),
+        correct: asInt(j['correct']),
+        points: asInt(j['points']),
+        status: asStr(j['status']) ?? 'locked',
+      );
+}
+
+/// A child's special day in numbers. [attended] is answered at all, right or
+/// wrong, and [percent] counts that.
+class GroupReport {
+  const GroupReport({
+    required this.total,
+    this.attended = 0,
+    this.pending = 0,
+    this.correct = 0,
+    this.wrong = 0,
+    this.percent = 0,
+    this.points = 0,
+  });
+
+  final int total;
+  final int attended;
+  final int pending;
+  final int correct;
+  final int wrong;
+  final int percent;
+  final int points;
+
+  bool get complete => total > 0 && pending == 0;
+
+  factory GroupReport.fromJson(Map<String, dynamic> j) => GroupReport(
+        total: asInt(j['total']),
+        attended: asInt(j['attended']),
+        pending: asInt(j['pending']),
+        correct: asInt(j['correct']),
+        wrong: asInt(j['wrong']),
+        percent: asInt(j['percent']),
+        points: asInt(j['points']),
+      );
+}
+
+/// Earned once every question is attended - the server's decision, not ours.
+class GroupCertificate {
+  const GroupCertificate({this.enabled = false, this.earned = false, this.completedAt});
+
+  final bool enabled;
+  final bool earned;
+  final String? completedAt;
+
+  factory GroupCertificate.fromJson(Map<String, dynamic> j) => GroupCertificate(
+        enabled: asBool(j['enabled']),
+        earned: asBool(j['earned']),
+        completedAt: asStr(j['completed_at']),
+      );
+}
+
+/// `GET question-groups/{id}/leaderboard` - one special day's own board.
+class GroupLeaderboard {
+  const GroupLeaderboard({this.entries = const [], this.me, this.myRank, this.outOf = 0});
+
+  final List<LeaderboardEntry> entries;
+
+  /// The child's own row when it is below the places listed.
+  final LeaderboardEntry? me;
+  final int? myRank;
+  final int outOf;
+
+  factory GroupLeaderboard.fromJson(Map<String, dynamic> j) => GroupLeaderboard(
+        entries: asList(j['entries'], LeaderboardEntry.fromJson),
+        me: asMap(j['me']) == null ? null : LeaderboardEntry.fromJson(asMap(j['me'])!),
+        myRank: asIntOrNull(j['my_rank']),
+        outOf: asInt(j['out_of']),
       );
 }
 
