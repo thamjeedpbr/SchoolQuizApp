@@ -9,7 +9,7 @@ import '../shared.dart';
 import '../ui/ui.dart';
 import 'common.dart';
 
-/// The subjects, as cards pushed sideways with a thumb
+/// The subjects, as cards three to a line
 /// (`DashboardSubjectRow.vue`). Each goes straight into the feed for that
 /// subject. Named subjects only - Random Quiz is the "all subjects" card.
 ///
@@ -41,11 +41,10 @@ class DashboardSubjectRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final features = context.watch<Features>();
     final locked = !features.has(Feature.subjectPractice);
-    final pad = pageSidePad(context);
 
     final cards = <Widget>[
       if (loading)
-        for (var i = 0; i < 5; i++) const SizedBox(width: 112, child: UiSkeleton(height: 112, radius: AppRadii.card))
+        for (var i = 0; i < 6; i++) const UiSkeleton(height: 112, radius: AppRadii.card)
       else
         for (var i = 0; i < subjects.length; i++)
           _SubjectCard(
@@ -59,25 +58,7 @@ class DashboardSubjectRow extends StatelessWidget {
 
     if (cards.isEmpty) return const SizedBox.shrink();
 
-    return FullBleed(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
-        clipBehavior: Clip.none,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                cards[i],
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+    return EqualGrid(columns: 3, gap: 10, children: cards);
   }
 }
 
@@ -108,7 +89,6 @@ class _SubjectCard extends StatelessWidget {
           fit: StackFit.passthrough,
           children: [
             Container(
-              width: 112,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
               decoration: BoxDecoration(
                 color: AppColors.white,

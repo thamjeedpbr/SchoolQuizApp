@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
+import '../../services/shuffle_options.dart';
 import '../ui/ui.dart';
 import 'quiz_blank_answer.dart';
 import 'quiz_match_answer.dart';
@@ -38,6 +39,21 @@ class _QuizAnswerPanelState extends State<QuizAnswerPanel> {
   int? _chosen;
   Map<String, int> _pairs = {};
   Map<String, String> _blanks = {};
+
+  /// A new order each time a question is shown, held still until the next one.
+  /// True/false keeps its order: two fixed sides are easier for a young child.
+  late List<QuestionOption> _options = _ordered();
+
+  List<QuestionOption> _ordered() {
+    final q = widget.question;
+    return q.type == QuestionType.trueFalse ? q.options : shuffleOptions(q.options);
+  }
+
+  @override
+  void didUpdateWidget(QuizAnswerPanel old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.question, widget.question)) _options = _ordered();
+  }
 
   /// `correct_answer.option_ids`.
   List<int>? get _correctOptionIds {
@@ -107,7 +123,7 @@ class _QuizAnswerPanelState extends State<QuizAnswerPanel> {
       case QuestionType.imageIdentify:
       case QuestionType.trueFalse:
         return QuizOptionList(
-          options: q.options,
+          options: _options,
           value: _chosen,
           correctIds: _correctOptionIds,
           disabled: widget.disabled,
