@@ -771,12 +771,15 @@ class QuestionGroupDetail {
 typedef AnswerPayload = Map<String, dynamic>;
 
 class EarnedBadge {
-  EarnedBadge({required this.id, required this.code, required this.name, this.description, this.icon, this.earnedAt});
+  EarnedBadge({required this.id, required this.code, required this.name, this.description, this.icon, this.iconUrl, this.earnedAt});
   final int id;
   final String code;
   final String name;
   final String? description;
   final String? icon;
+
+  /// The picture uploaded in the admin panel. Null from an older API too.
+  final String? iconUrl;
   final String? earnedAt;
 
   factory EarnedBadge.fromJson(Map<String, dynamic> j) => EarnedBadge(
@@ -785,6 +788,7 @@ class EarnedBadge {
         name: asStr(j['name']) ?? '',
         description: asStr(j['description']),
         icon: asStr(j['icon']),
+        iconUrl: asStr(j['icon_url']),
         earnedAt: asStr(j['earned_at']),
       );
 }
@@ -1380,6 +1384,7 @@ class BadgeProgress {
     required this.name,
     this.description,
     this.icon,
+    this.iconUrl,
     this.progress = 0,
     this.target = 0,
     this.percent = 0,
@@ -1394,6 +1399,9 @@ class BadgeProgress {
   final String name;
   final String? description;
   final String? icon;
+
+  /// The picture uploaded in the admin panel. Null from an older API too.
+  final String? iconUrl;
   final int progress;
   final int target;
   final double percent;
@@ -1412,6 +1420,7 @@ class BadgeProgress {
         name: asStr(j['name']) ?? '',
         description: asStr(j['description']),
         icon: asStr(j['icon']),
+        iconUrl: asStr(j['icon_url']),
         progress: asInt(j['progress']),
         target: asInt(j['target']),
         percent: asDouble(j['percent']),

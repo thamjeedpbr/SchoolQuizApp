@@ -8,12 +8,14 @@
 
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../services/sound.dart';
 import '../../theme/tokens.dart';
+import '../reward/reward_badge_icon.dart';
 import '../ui/ui.dart';
 import 'quiz_level_up.dart';
 import 'quiz_motion.dart';
@@ -59,7 +61,20 @@ class _QuizBadgeUnlockState extends State<QuizBadgeUnlock> with TickerProviderSt
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fanfare());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fanfare();
+      _fetchPictures();
+    });
+  }
+
+  /// Uploaded pictures load while the padlock rattles, to be there when it bursts.
+  void _fetchPictures() {
+    if (!mounted) return;
+    for (final badge in widget.badges) {
+      final url = badge.iconUrl ?? '';
+      // A picture that will not load shows the emoji: see RewardBadgeIcon.
+      if (url.isNotEmpty) precacheImage(CachedNetworkImageProvider(url), context, onError: (_, _) {});
+    }
   }
 
   void _fanfare() {
@@ -168,7 +183,7 @@ class _QuizBadgeUnlockState extends State<QuizBadgeUnlock> with TickerProviderSt
     final raw = segment(ms, 1100, 2100);
     if (raw == 0) return const SizedBox();
 
-    final icon = Emoji(_badge.icon ?? '🏅', size: 96);
+    final icon = RewardBadgeIcon(url: _badge.iconUrl, size: 96, emoji: Emoji(_badge.icon ?? '🏅', size: 96));
 
     switch (_entrance) {
       // Vehicle emoji face left, so they come in from the right and brake.

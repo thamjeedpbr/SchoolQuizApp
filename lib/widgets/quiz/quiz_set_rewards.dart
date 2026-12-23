@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
+import '../reward/reward_badge_icon.dart';
 import '../ui/ui.dart';
 import 'quiz_motion.dart';
 
@@ -92,7 +93,7 @@ class QuizSetRewards extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    _disc(Emoji(_icon(badge), size: 22)),
+                    _disc(RewardBadgeIcon(url: badge.iconUrl, size: 28, emoji: Emoji(_icon(badge), size: 22))),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
