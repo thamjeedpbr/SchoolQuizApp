@@ -13,6 +13,7 @@ import 'services/features.dart';
 import 'services/notification_target.dart';
 import 'services/push_client.dart';
 import 'services/push_service.dart';
+import 'services/screenshot_guard.dart';
 import 'services/sound.dart';
 import 'state/auth_store.dart';
 import 'theme/tokens.dart';
@@ -119,6 +120,8 @@ class _HywillAppState extends State<HywillApp> {
     canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
   );
 
+  late final _screenshots = ScreenshotGuard(widget.prefs, widget.api, _router);
+
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
     ..banner = _showPush
@@ -161,6 +164,7 @@ class _HywillAppState extends State<HywillApp> {
     super.initState();
     WidgetsBinding.instance.addObserver(_links);
     _update.start();
+    _screenshots.start();
     widget.authService.onSigningOut = _push.unregister;
     // After the first frame, so a tapped notification has a router to open in.
     WidgetsBinding.instance.addPostFrameCallback((_) => _push.start().ignore());
@@ -172,6 +176,7 @@ class _HywillAppState extends State<HywillApp> {
     WidgetsBinding.instance.removeObserver(_links);
     _planOnResume.dispose();
     _update.dispose();
+    _screenshots.dispose();
     _push.dispose();
     super.dispose();
   }

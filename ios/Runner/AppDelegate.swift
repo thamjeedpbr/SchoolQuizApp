@@ -13,23 +13,39 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+
+    // Which screens block screenshots - lib/services/screenshot_guard.dart.
+    FlutterMethodChannel(
+      name: "hywill/screenshots",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "setBlocked" else { return result(FlutterMethodNotImplemented) }
+      CaptureShield.blocked = call.arguments as? Bool ?? true
+      result(nil)
+    }
   }
 }
 
 
-/// Keeps the app out of screenshots and screen recordings.
+/// Keeps the app out of screenshots and screen recordings while [blocked].
 ///
 /// iOS has no switch for this (Android's FLAG_SECURE), so we use the one thing
 /// the system already hides from every capture: the inside of a secure text
 /// field. The window's layer is moved into that field's content layer, so on
 /// screen nothing changes, but a screenshot, a recording or AirPlay mirroring
-/// shows a blank screen.
+/// shows a blank screen. A field that is not secure hides nothing, so turning
+/// that off is what allows captures again.
 enum CaptureShield {
-  private static var shielded = Set<ObjectIdentifier>()
+  private static var fields = [ObjectIdentifier: UITextField]()
+
+  /// On from the start; the app lifts it on the screens where it is allowed.
+  static var blocked = true {
+    didSet { fields.values.forEach { $0.isSecureTextEntry = blocked } }
+  }
 
   static func protect(_ window: UIWindow) {
     let id = ObjectIdentifier(window)
-    guard !shielded.contains(id) else { return }
+    guard fields[id] == nil else { return }
 
     let field = UITextField()
     field.isSecureTextEntry = true
@@ -53,7 +69,9 @@ enum CaptureShield {
     }
     guard let canvas else { return }
     canvas.addSublayer(window.layer)
-    shielded.insert(id)
+    fields[id] = field
+    // Secure while the layers are moved, whatever is allowed right now.
+    field.isSecureTextEntry = blocked
   }
 
   /// Shields every window of each scene as it becomes active.
