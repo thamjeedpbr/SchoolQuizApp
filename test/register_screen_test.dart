@@ -22,6 +22,10 @@ class _FakeApi extends ApiClient {
   bool rejectFirstProof;
   final posts = <String, List<Map<String, dynamic>>>{};
 
+  /// What `auth/register/check` answers.
+  Map<String, dynamic> check = {'status': 'new', 'details': null};
+  bool checkFails = false;
+
   /// The form `auth/register/start` was given to keep.
   Map<String, dynamic>? saved;
   int _starts = 0;
@@ -89,6 +93,9 @@ class _FakeApi extends ApiClient {
     final sent = Map<String, dynamic>.from(body! as Map);
     posts.putIfAbsent(path, () => []).add(sent);
     switch (path) {
+      case 'auth/register/check':
+        if (checkFails) throw ApiError('NETWORK', 'No connection', 0);
+        return check;
       case 'auth/register/start':
         if (registerError != null) throw registerError!;
         saved = sent;
@@ -157,8 +164,9 @@ void main() {
   /// Everything but the school, with the WhatsApp number pasted in full.
   Future<void> fillAccount(WidgetTester tester) async {
     final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'rajan');
-    await tester.enterText(fields.at(1), '+91 98470 12345');
+    await tester.enterText(fields.at(0), '+91 98470 12345');
+    await tester.pumpAndSettle();
+    await tester.enterText(fields.at(1), 'rajan');
     await tester.enterText(fields.at(2), 'secret1');
     await tester.enterText(fields.at(3), 'secret1');
     await tester.enterText(fields.at(4), 'anu');
@@ -234,10 +242,15 @@ void main() {
     final api = _FakeApi();
     await open(tester, api);
 
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter your WhatsApp number.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '9847012345');
+    await tester.pumpAndSettle();
     await submit(tester);
 
     expect(api.registered, isNull);
-    expect(find.text('Please enter your WhatsApp number.'), findsOneWidget);
     expect(find.text('Choose girl or boy.'), findsOneWidget);
     expect(find.text('Choose your district.'), findsOneWidget);
     expect(find.text('Choose your sub district.'), findsOneWidget);
@@ -342,5 +355,81 @@ void main() {
 
     expect(find.text('Verify your WhatsApp number'), findsNothing);
     expect(find.text('This WhatsApp number is already registered.'), findsOneWidget);
+  });
+
+  testWidgets('only the number shows until it is known to be free', (tester) async {
+    final api = _FakeApi();
+    await open(tester, api);
+
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Create my account'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '9847012345');
+    await tester.pumpAndSettle();
+    expect(api.posts['auth/register/check'], [
+      {'phone': '9847012345', 'reference': null},
+    ]);
+    expect(find.text('Create my account'), findsOneWidget);
+
+    // Another number is asked about afresh.
+    await tester.enterText(find.byType(TextField).first, '98470');
+    await tester.pumpAndSettle();
+    expect(find.text('Create my account'), findsNothing);
+  });
+
+  testWidgets('a number in use is said at once, and nothing else shows', (tester) async {
+    final api = _FakeApi()..check = {'status': 'registered', 'details': null};
+    await open(tester, api);
+
+    await tester.enterText(find.byType(TextField), '9847012345');
+    await tester.pumpAndSettle();
+
+    expect(find.text('This number is already in use. Log in, or use another number.'), findsOneWidget);
+    expect(find.text('Create my account'), findsNothing);
+  });
+
+  testWidgets('a failed check does not stop a sign-up', (tester) async {
+    final api = _FakeApi()..checkFails = true;
+    await open(tester, api);
+
+    await tester.enterText(find.byType(TextField), '9847012345');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create my account'), findsOneWidget);
+  });
+
+  testWidgets('an unfinished sign-up is filled in, all but the password', (tester) async {
+    final api = _FakeApi(method: 'otp')
+      ..check = {
+        'status': 'pending',
+        'details': {
+          'name': 'RAJAN', 'student_name': 'ANU', 'gender': 'female', 'dob': null, 'grade_id': 4,
+          'district_id': 8, 'sub_district_id': 81, 'school_id': 501, 'school_name_other': null,
+        },
+      };
+    await open(tester, api);
+    await tester.enterText(find.byType(TextField), '9847012345');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back!'), findsOneWidget);
+    expect(find.text('RAJAN'), findsOneWidget);
+    expect(find.text('ANU'), findsOneWidget);
+    expect(find.text('GLPS ANANDAPURAM'), findsOneWidget);
+
+    final fields = find.byType(TextField);
+    expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(2)).focusNode!.hasFocus, isTrue);
+
+    await tester.enterText(fields.at(2), 'secret1');
+    await tester.enterText(fields.at(3), 'secret1');
+    await submit(tester);
+
+    expect(api.saved, containsPair('student_name', 'ANU'));
+    expect(api.saved, containsPair('grade_id', 4));
+    expect(api.saved, containsPair('school_id', 501));
+
+    // This phone now holds the reference that brings the details back.
+    final kept = (await SharedPreferences.getInstance()).getStringList('sq.signup');
+    expect(kept, ['9847012345', 'ref-1']);
   });
 }
