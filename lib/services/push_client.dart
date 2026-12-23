@@ -5,9 +5,6 @@ import 'package:flutter/services.dart';
 
 import 'notification_target.dart';
 
-/// What a push says and where it leads, for the moment it lands with the app open.
-typedef PushText = ({String title, String body, NotificationTarget target});
-
 /// The phone's side of push notifications. An interface so [PushService] can be
 /// tested without Firebase.
 abstract interface class PushClient {
@@ -25,10 +22,11 @@ abstract interface class PushClient {
 
   Stream<String> get onToken;
 
-  /// A push that arrived with the app on screen. Android does not show those.
-  Stream<PushText> get onForeground;
+  /// A push arrived with the app on screen. `HywillMessagingService` puts it in
+  /// the notification bar, as Android does when the app is closed.
+  Stream<void> get onForeground;
 
-  /// A tapped notification, with the app in the background.
+  /// A tapped notification, with the app running.
   Stream<NotificationTarget> get onTap;
 
   /// The tapped notification that started the app, if one did. Given once.
@@ -80,13 +78,7 @@ class FirebasePushClient implements PushClient {
   Stream<String> get onToken => _fcm.onTokenRefresh;
 
   @override
-  Stream<PushText> get onForeground => FirebaseMessaging.onMessage.map(
-    (m) => (
-      title: m.notification?.title ?? 'Hywill',
-      body: m.notification?.body ?? '',
-      target: NotificationTarget.fromPush(m.data),
-    ),
-  );
+  Stream<void> get onForeground => FirebaseMessaging.onMessage;
 
   @override
   Stream<NotificationTarget> get onTap =>

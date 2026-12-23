@@ -23,22 +23,24 @@ offered anywhere.
 | | |
 |---|---|
 | `lib/services/push_client.dart` | The only code that touches Firebase, behind an interface for the tests. |
-| `lib/services/push_service.dart` | On, off, registering with `POST /devices`, and what a push or a tap does. |
+| `lib/services/push_service.dart` | Asking, registering with `POST /devices`, and what a push or a tap does. |
 | `lib/services/notification_target.dart` | Which screen each destination key means, and opening it. |
-| `HywillMessagingService.kt` | Adds the logo in colour to what Firebase shows. |
-| `lib/widgets/app/push_card.dart` | The invitation (home, inbox) and the on/off control (profile). |
-| `lib/widgets/app/push_prompt.dart` | The question on the home screen after log-in, asked again a week later. |
+| `HywillMessagingService.kt` | Shows a push while the app is open, and adds the logo in colour to what Firebase shows. |
+| `lib/widgets/app/push_card.dart` | "Notifications are off": the way back on (home, inbox, profile). |
 | `MainActivity.kt` | The notification channel, and opening the phone's settings. |
 
-- **Android 13+ asks for permission**, only after **Turn on** in our own question or card. Our question
-  comes after the welcome guide and a complete profile, and not to a family that has
-  already chosen. If notifications are still off a week later it comes **once more**, then
-  never again on that phone. "Not now" on the card holds it back for the card's 30 days. Allowing notifications in the phone's settings alone is not
-  enough: *Turn on* is what registers the device. Once refused,
-  the profile card leads to the phone's settings.
-- **App closed or in the background:** Android shows the notification; a tap opens
-  what it is about. **App open:** a short message with *Open*, and the bell and inbox refresh. Not
-  during a question, a help-desk message or sign-up.
+- **On by itself.** Android 13+ asks for permission the first time the app opens, before
+  sign-in, and once more a week after a refusal; Android itself stays silent after two.
+  Older Android allows it without asking. A phone that allows it is registered as soon as
+  somebody is signed in, and on every launch.
+- **There is no switch in the app.** Notifications are turned off in the phone's settings; on
+  the next launch the app then removes the device from the server. While they are off, a card
+  leads back: *Open settings*, hidden for 30 days by "Not now" except in the profile.
+- A family that used the old *Turn off* stays off until they tap *Turn on*.
+- **Always in the phone's notification bar**, never as a message inside the app. App closed or
+  in the background: Firebase shows it. App open: Firebase does not, so
+  `HywillMessagingService` does, looking the same; the bell and the inbox refresh too. A tap
+  opens what it is about.
 - **Where a tap goes** is a key in the message (`daily_quiz`, `question_group` + id), never
   an address. A key this version does not know opens the inbox. A row in the inbox opens
   the same way.
@@ -56,6 +58,6 @@ offered anywhere.
 
 ## Trying it
 
-A real phone, or an emulator image with Google Play. Turn it on in Profile, then send an
+A real phone, or an emulator image with Google Play. Allow notifications, then send an
 announcement to your own account from the admin panel. Try it with the app open, in the
 background, and swiped away.

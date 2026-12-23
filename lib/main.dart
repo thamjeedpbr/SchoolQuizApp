@@ -124,7 +124,6 @@ class _HywillAppState extends State<HywillApp> {
 
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
-    ..banner = _showPush
     ..open = (target) => _opener.open(target).ignore();
 
   late final NotificationOpener _opener = NotificationOpener(
@@ -133,16 +132,6 @@ class _HywillAppState extends State<HywillApp> {
     service: widget.authService,
     say: (text) => _messenger.currentState?.showSnackBar(SnackBar(content: Text(text))),
   );
-
-  /// Android shows nothing itself for a push that lands with the app open. Not
-  /// over a question or a half-written message: it is in the inbox either way.
-  void _showPush(PushText text) {
-    if (!canInterruptForUpdate(_router.state.uri.path)) return;
-    _messenger.currentState?.showSnackBar(SnackBar(
-      content: Text([text.title, text.body].where((t) => t.isNotEmpty).join('\n')),
-      action: SnackBarAction(label: 'Open', onPressed: () => _push.tapped(text.target)),
-    ));
-  }
 
   /// Re-reads the account when the family comes back to the app, at most once
   /// a minute. A plan ends at an exact moment, usually while the app sits in
