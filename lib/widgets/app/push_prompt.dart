@@ -44,7 +44,7 @@ Future<void> maybeAskAboutPush(BuildContext context) async {
   prefs.setBool(pushAskedKey, true).ignore();
   await showUiSheet<void>(
     context,
-    title: malayalam ? 'അറിയിപ്പുകൾ വേണോ?' : 'Get notified?',
+    title: malayalam ? 'നോട്ടിഫിക്കേഷൻ വേണോ?' : 'Get notified?',
     builder: (_) => PushPrompt(malayalam: malayalam),
   );
 }
@@ -96,14 +96,14 @@ class _PushPromptState extends State<PushPrompt> {
         const SizedBox(height: 12),
         Text(
           ml
-              ? 'പുതിയ ബാഡ്ജുകളും ലെവലുകളും ഞങ്ങളുടെ സന്ദേശങ്ങളും ആപ്പ് അടച്ചിരിക്കുമ്പോഴും അറിയാം.'
+              ? 'പുതിയ ബാഡ്ജുകൾ, ലെവലുകൾ, ഞങ്ങളുടെ സന്ദേശങ്ങൾ: എല്ലാം ആപ്പ് തുറക്കാതെ തന്നെ അറിയാം.'
               : 'Hear about badges, new levels and messages from us, even when the app is closed.',
           textAlign: TextAlign.center,
           style: AppText.body(size: 16, weight: FontWeight.w600, color: AppColors.ink700, height: 1.6),
         ),
         const SizedBox(height: 4),
         Text(
-          ml ? 'പ്രൊഫൈലിൽ എപ്പോൾ വേണമെങ്കിലും ഓഫ് ചെയ്യാം.' : 'You can turn them off any time in your Profile.',
+          ml ? 'പിന്നീട് വേണ്ടെങ്കിൽ പ്രൊഫൈലിൽ ഓഫ് ചെയ്യാം.' : 'You can turn them off any time in your Profile.',
           textAlign: TextAlign.center,
           style: AppText.body(size: 14, color: AppColors.ink500, height: 1.6),
         ),
@@ -111,7 +111,7 @@ class _PushPromptState extends State<PushPrompt> {
           const SizedBox(height: 12),
           UiAlert(
             ml
-                ? 'ശരിയായില്ല. ഇന്റർനെറ്റ് ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കുക.'
+                ? 'ഓൺ ആയില്ല. ഇന്റർനെറ്റ് ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കുക.'
                 : 'That did not work. Check your connection and try again.',
             tone: UiAlertTone.warning,
           ),
