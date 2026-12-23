@@ -85,8 +85,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   /// A fresh verify step per attempt: a refused proof must not reuse a finished one.
   int _verifyAttempt = 0;
-  String? _phoneReference;
-  String? _verifiedPhone;
+  PhoneVerificationStart? _started;
   Map<String, String> _fieldErrors = {};
 
   @override
@@ -147,11 +146,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// turn "+91 98470 12345" into "+91 98470 " before the prefix was stripped.
   void _onPhone(String _) {
     cleanMobileField(_phone);
-    // "Already registered" was about the number that was there before, and a
-    // proof is for one number: a different one has to be verified again.
+    // "Already registered" was about the number that was there before.
     setState(() {
       _fieldErrors.remove('phone');
-      if (_phone.text != _verifiedPhone) _phoneReference = null;
     });
   }
 
@@ -222,87 +219,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
 
-    // Prove the number first, then come back here with the reference.
-    if (_phoneReference == null) {
-      setState(() => _pending = true);
-      final method = await _verification.method();
-      if (!mounted) return;
-      setState(() => _pending = false);
-      if (method != 'off') {
-        setState(() {
-          _verifying = true;
-          _verifyAttempt++;
-        });
-        return;
-      }
-    }
-
-    await _send();
-  }
-
-  Future<void> _onPhoneVerified(String reference) async {
-    setState(() {
-      _phoneReference = reference;
-      _verifiedPhone = _phone.text;
-      _verifying = false;
-    });
-    await _send();
-  }
-
-  Future<void> _send() async {
-    setState(() {
-      _pending = true;
-      _error = null;
-      _fieldErrors = {};
-    });
-
+    setState(() => _pending = true);
     final auth = context.read<AuthService>();
     final router = GoRouter.of(context);
     try {
-      await auth.register({
-        'phone_verification': _phoneReference,
-        'name': _name.text.trim(),
-        'student_name': _studentName.text.trim(),
-        'phone': _phone.text.trim(),
-        'password': _password.text,
-        'password_confirmation': _confirm.text,
-        'grade_id': _gradeId,
-        // Always all three: the district and sub district, then either a school
-        // from the list or the name of one that is missing from it.
-        'district_id': _school.districtId,
-        'sub_district_id': _school.subDistrictId,
-        'school_id': _school.schoolId,
-        'school_name_other': _school.schoolId != null ? null : _school.otherName?.trim(),
-        'dob': _dob.isEmpty ? null : _dob,
-        'gender': _gender,
-        // Not asked for: every sign-up studies in Malayalam medium.
-        'medium_preference': 'ml',
-      });
+      // Save the form and prove the number; the account follows from that.
+      if (await _verification.method() != 'off') {
+        try {
+          final started = await auth.startRegistration(_payload());
+          if (!mounted) return;
+          setState(() {
+            _started = started;
+            _verifying = true;
+            _verifyAttempt++;
+          });
+          return;
+        } on ApiError catch (e) {
+          // Switched off since this screen opened: sign up the plain way.
+          if (e.code != 'PHONE_VERIFICATION_DISABLED') rethrow;
+        }
+      }
+      await auth.register(_payload());
       TextInput.finishAutofillContext();
       router.go('/app');
-    } on ApiError catch (e) {
-      if (!mounted) return;
-      if (e.code == 'PHONE_NOT_VERIFIED') {
-        // The proof expired or was already used: verify again, keep the form.
-        setState(() {
-          _phoneReference = null;
-          _verifying = true;
-          _verifyAttempt++;
-        });
-        return;
-      }
-      setState(() {
-        _error = e.message;
-        _fieldErrors = apiFieldErrors(e);
-      });
-      // Usually "already registered" - take the parent to it.
-      _focusFirstError();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error = 'Something went wrong. Please try again.');
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _pending = false);
     }
+  }
+
+  Map<String, dynamic> _payload() => {
+    'name': _name.text.trim(),
+    'student_name': _studentName.text.trim(),
+    'phone': _phone.text.trim(),
+    'password': _password.text,
+    'password_confirmation': _confirm.text,
+    'grade_id': _gradeId,
+    // Always all three: the district and sub district, then either a school
+    // from the list or the name of one that is missing from it.
+    'district_id': _school.districtId,
+    'sub_district_id': _school.subDistrictId,
+    'school_id': _school.schoolId,
+    'school_name_other': _school.schoolId != null ? null : _school.otherName?.trim(),
+    'dob': _dob.isEmpty ? null : _dob,
+    'gender': _gender,
+    // Not asked for: every sign-up studies in Malayalam medium.
+    'medium_preference': 'ml',
+  };
+
+  Future<void> _onPhoneVerified(String reference) async {
+    final router = GoRouter.of(context);
+    try {
+      await context.read<AuthService>().finishRegistration(reference);
+      TextInput.finishAutofillContext();
+      router.go('/app');
+    } catch (e) {
+      if (mounted) setState(() => _verifying = false);
+      _showError(e);
+    }
+  }
+
+  void _showError(Object e) {
+    if (!mounted) return;
+    setState(() {
+      _error = e is ApiError ? e.message : 'Something went wrong. Please try again.';
+      if (e is ApiError) _fieldErrors = apiFieldErrors(e);
+    });
+    // Usually "already registered" - take the parent to it.
+    if (e is ApiError) _focusFirstError();
   }
 
   Widget _field(String key, Widget child) => KeyedSubtree(key: _keys[key], child: child);
@@ -333,7 +318,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 key: ValueKey(_verifyAttempt),
                 phone: _phone.text,
                 service: _verification,
-                begin: () => _verification.start(_phone.text, 'register'),
+                initial: _started,
+                begin: () => context.read<AuthService>().startRegistration(_payload()),
                 onVerified: _onPhoneVerified,
                 onBack: () => setState(() => _verifying = false),
               ),

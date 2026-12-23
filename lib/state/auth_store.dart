@@ -199,6 +199,23 @@ class AuthService {
     _setSessionFrom(data);
   }
 
+  /// With phone verification on, sign-up is two calls: the form is saved here and
+  /// becomes an account once the number is proven, even if the app is closed by
+  /// then. [finishRegistration] signs this phone in to it.
+  Future<PhoneVerificationStart> startRegistration(Map<String, dynamic> payload) async =>
+      PhoneVerificationStart.fromJson(
+        asMap(await api.post('auth/register/start', body: payload, anonymous: true)) ?? const {},
+      );
+
+  Future<void> finishRegistration(String reference) async {
+    final data = await api.post(
+      'auth/register/finish',
+      body: {'reference': reference, 'device_name': _deviceName},
+      anonymous: true,
+    );
+    _setSessionFrom(data);
+  }
+
   /// Always resolves. The local session is dropped whether or not the call lands.
   Future<void> logout() async {
     await onSigningOut?.call();

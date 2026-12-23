@@ -129,7 +129,13 @@ GoRouter buildRouter(AuthStore auth) {
       // Sign-in screens - the first thing the app shows. No public site.
       GoRoute(
         path: '/auth/login',
-        pageBuilder: (c, s) => NoTransitionPage(key: s.pageKey, child: LoginScreen(next: s.uri.queryParameters['next'])),
+        pageBuilder: (c, s) => NoTransitionPage(
+          key: s.pageKey,
+          child: LoginScreen(
+            next: s.uri.queryParameters['next'],
+            linkExpired: s.uri.queryParameters['link'] == 'expired',
+          ),
+        ),
       ),
       GoRoute(path: '/auth/register', builder: (c, s) => const RegisterScreen()),
       GoRoute(path: '/auth/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
@@ -145,10 +151,15 @@ GoRouter buildRouter(AuthStore auth) {
       ),
       GoRoute(
         path: '/auth/whatsapp',
-        builder: (c, s) => WhatsappSignInScreen(
-          key: ValueKey(s.uri.queryParameters['r']),
-          reference: s.uri.queryParameters['r'],
-          next: s.uri.queryParameters['next'],
+        // No transition: it may hand straight back to /app, and the shell must
+        // not still be animating out when it does.
+        pageBuilder: (c, s) => NoTransitionPage(
+          key: s.pageKey,
+          child: WhatsappSignInScreen(
+            key: ValueKey(s.uri.queryParameters['r']),
+            reference: s.uri.queryParameters['r'],
+            next: s.uri.queryParameters['next'],
+          ),
         ),
       ),
 

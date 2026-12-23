@@ -17,8 +17,11 @@ import 'auth_layout.dart';
 enum _LoginMode { password, whatsapp }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.next});
+  const LoginScreen({super.key, this.next, this.linkExpired = false});
   final String? next;
+
+  /// Sent here by a WhatsApp link that was used already, or is over an hour old.
+  final bool linkExpired;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -283,6 +286,14 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.linkExpired) ...[
+              const UiAlert(
+                'Each link from our WhatsApp works once, for one hour. Please log in here.',
+                title: 'That link no longer works',
+                tone: UiAlertTone.warning,
+              ),
+              const SizedBox(height: 20),
+            ],
             if (_phoneAvailable) ...[_modeSwitch(), const SizedBox(height: 20)],
             if (_mode == _LoginMode.whatsapp && _phoneAvailable) _phoneForm() else _passwordForm(),
           ],
