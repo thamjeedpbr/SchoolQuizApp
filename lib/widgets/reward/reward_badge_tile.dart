@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
+import 'reward_badge_icon.dart';
 
 /// One badge, earned or not - the port of RewardBadgeTile.vue.
 ///
@@ -27,7 +28,11 @@ class RewardBadgeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final earned = badge.earned;
-    final icon = Text(badge.icon ?? '🏅', style: const TextStyle(fontSize: 36, height: 1.1));
+    final icon = RewardBadgeIcon(
+      url: badge.iconUrl,
+      size: 40,
+      emoji: Text(badge.icon ?? '🏅', style: const TextStyle(fontSize: 36, height: 1.1)),
+    );
 
     return Semantics(
       container: true,
