@@ -12,18 +12,24 @@ enum PushStatus {
   /// This build or phone cannot push: show nothing.
   unavailable,
 
-  /// Refused; only the phone's settings can undo that.
+  /// Refused; the phone's settings can undo that.
   blocked,
+
+  /// Not answered yet, or turned off in the app when that was possible.
   off,
   on,
 }
 
 /// Push notifications on this phone (the web app's `usePush`).
 ///
+/// On by itself: Android's permission is asked for the first time the app opens,
+/// and a phone that allows it is registered as soon as somebody is signed in.
+/// Only the phone's own settings turn it off.
+///
 /// Firebase hands out a token and the backend (`POST /devices`) sends to it. The
-/// device belongs to the ACCOUNT, so switching child changes nothing here. With
-/// the app closed Android shows the notification itself; with it open, [banner]
-/// does and [received] refreshes the bell and the inbox.
+/// device belongs to the ACCOUNT, so switching child changes nothing here. Every
+/// notification is shown in the phone's notification bar, app open or closed, and
+/// never inside the app; [received] refreshes the bell and the inbox.
 class PushService extends ChangeNotifier {
   PushService(this._prefs, this._api, this._auth, this._client);
 
@@ -32,11 +38,16 @@ class PushService extends ChangeNotifier {
   final AuthStore _auth;
   final PushClient _client;
 
-  /// 'on' or 'off': what this phone was last told. Outlives signing out.
+  /// 'on' while this phone is registered. 'off' was the family's own choice, in
+  /// a version that had a switch: it stands until they tap "Turn on".
   static const choiceKey = 'sq.push';
 
   /// Whether the permission question has been answered "no" here.
   static const refusedKey = 'sq.push.refused';
+
+  /// When to ask the second and last time (epoch milliseconds); 0 once done.
+  static const askAgainKey = 'sq.push.askAt';
+  static const _askAgainAfter = Duration(days: 7);
 
   /// Signing out must not hang on a dead connection.
   static const _unregisterWait = Duration(seconds: 3);
@@ -46,9 +57,6 @@ class PushService extends ChangeNotifier {
 
   /// Ticks when there may be something new in the inbox.
   final ValueNotifier<int> received = ValueNotifier(0);
-
-  /// Set by the app: shows a push that landed with the app open.
-  void Function(PushText text)? banner;
 
   /// Set by the app: goes where a tapped notification leads.
   void Function(NotificationTarget target)? open;
@@ -71,10 +79,8 @@ class PushService extends ChangeNotifier {
       _client.onToken.listen((token) {
         if (_status == PushStatus.on && _auth.isSignedIn && token != _token) _send(token).ignore();
       }),
-      _client.onForeground.listen((text) {
-        if (!_auth.isSignedIn) return;
-        received.value++;
-        banner?.call(text);
+      _client.onForeground.listen((_) {
+        if (_auth.isSignedIn) received.value++;
       }),
       _client.onTap.listen(tapped),
     ]);
@@ -83,12 +89,12 @@ class PushService extends ChangeNotifier {
     _auth.addListener(_authChanged);
 
     // A failure is retried on the next launch; nothing on screen waits on it.
-    _sync().ignore();
+    _askThenSync().ignore();
     final launch = await _client.openedByTap();
     if (launch != null) tapped(launch);
   }
 
-  /// A notification was tapped: on the phone, or "Open" on [banner].
+  /// A notification was tapped.
   void tapped(NotificationTarget target) {
     if (!_auth.isSignedIn || _disposed) return;
     received.value++;
@@ -118,24 +124,45 @@ class PushService extends ChangeNotifier {
   /// the phone's settings, and pushes that landed meanwhile were not heard here.
   Future<void> resumed() async {
     if (!_ready) return;
-    final before = _status;
+    await _sync();
+    if (_status == PushStatus.on && _auth.isSignedIn) received.value++;
+  }
+
+  /// Android's own question, the first time the app opens and once more a week
+  /// after a refusal. Android itself stays silent after two refusals.
+  Future<void> _askThenSync() async {
     await _refreshStatus();
-    if (_status != PushStatus.on || !_auth.isSignedIn) return;
-    received.value++;
-    if (before != PushStatus.on) await _register();
+    if (_status != PushStatus.on && _prefs.getString(choiceKey) != 'off' && _isTimeToAsk()) {
+      final first = _prefs.getInt(askAgainKey) == null;
+      await _prefs.setInt(askAgainKey, first ? DateTime.now().add(_askAgainAfter).millisecondsSinceEpoch : 0);
+      if (!await _client.askPermission()) await _prefs.setBool(refusedKey, true);
+    }
+    await _sync();
+  }
+
+  bool _isTimeToAsk() {
+    final at = _prefs.getInt(askAgainKey);
+    return at == null || (at != 0 && DateTime.now().millisecondsSinceEpoch >= at);
   }
 
   /// On every launch and sign-in: tokens rotate, and phones change hands.
   Future<void> _sync() async {
     await _refreshStatus();
-    if (_status == PushStatus.on && _auth.isSignedIn) await _register();
+    if (_status == PushStatus.on) {
+      if (_auth.isSignedIn) await _register();
+    } else if (_prefs.getString(choiceKey) == 'on') {
+      // Turned off in the phone's settings since: the server forgets this phone.
+      if (_auth.isSignedIn) _token ??= await _client.getToken();
+      await unregister();
+      await _dropToken();
+    }
   }
 
   Future<void> _refreshStatus() async {
     final allowed = await _client.isAllowed();
     if (allowed) {
       await _prefs.remove(refusedKey);
-      _setStatus(_prefs.getString(choiceKey) == 'on' ? PushStatus.on : PushStatus.off);
+      _setStatus(_prefs.getString(choiceKey) == 'off' ? PushStatus.off : PushStatus.on);
     } else {
       _setStatus(_prefs.getBool(refusedKey) == true ? PushStatus.blocked : PushStatus.off);
     }
@@ -151,18 +178,11 @@ class PushService extends ChangeNotifier {
   Future<void> enable() async {
     if (await _client.askPermission()) {
       await _register();
-      await _prefs.setString(choiceKey, 'on');
+      if (_prefs.getString(choiceKey) == 'off') await _prefs.remove(choiceKey);
     } else {
       await _prefs.setBool(refusedKey, true);
     }
     await _refreshStatus();
-  }
-
-  Future<void> disable() async {
-    await _prefs.setString(choiceKey, 'off');
-    await _refreshStatus();
-    await unregister();
-    await _dropToken();
   }
 
   Future<void> openSettings() => _client.openSettings();
@@ -170,12 +190,14 @@ class PushService extends ChangeNotifier {
   Future<void> _register() => _serial(() async {
     final token = await _client.getToken();
     if (token == null) throw StateError('Firebase gave no token.');
-    if (_auth.isSignedIn) await _send(token);
+    // Already sent since this launch or sign-in.
+    if (_auth.isSignedIn && token != _token) await _send(token);
   });
 
   Future<void> _send(String token) async {
     await _api.post('devices', body: {'token': token, 'platform': 'android'});
     _token = token;
+    await _prefs.setString(choiceKey, 'on');
   }
 
   /// Before signing out, while the account's token still works. Never throws.
@@ -192,6 +214,7 @@ class PushService extends ChangeNotifier {
 
   Future<void> _dropToken() => _serial(() async {
     _token = null;
+    if (_prefs.getString(choiceKey) == 'on') await _prefs.remove(choiceKey);
     try {
       await _client.deleteToken();
     } catch (_) {

@@ -8,12 +8,11 @@ import '../ui/ui.dart';
 
 const pushDismissedUntilKey = 'sq.push.dismissedUntil';
 
-/// "Get notified on this phone" (`AppPushCard.vue`).
+/// The way back for a phone that has notifications off (`AppPushCard.vue`).
 ///
-/// Asks in our own words first, because Android stops asking after a refusal
-/// or two. With [manage] (the profile) it always shows where things stand and
-/// can turn it off. Without it (home, the inbox) it is an invitation: gone once
-/// notifications are on or blocked, and for 30 days after "Not now".
+/// Nowhere to be seen once they are on: there is no switch to turn them off, the
+/// phone's settings do that. With [manage] (the profile) it stays for as long as
+/// they are off; elsewhere (home, the inbox) "Not now" hides it for 30 days.
 class PushCard extends StatefulWidget {
   const PushCard({super.key, this.manage = false, this.margin = EdgeInsets.zero});
 
@@ -57,8 +56,8 @@ class _PushCardState extends State<PushCard> {
     final dismissed =
         DateTime.now().millisecondsSinceEpoch < (context.read<SharedPreferences>().getInt(pushDismissedUntilKey) ?? 0);
 
-    final visible = widget.manage ? status != PushStatus.unavailable : status == PushStatus.off && !dismissed;
-    if (!visible) return const SizedBox.shrink();
+    final off = status == PushStatus.off || status == PushStatus.blocked;
+    if (!off || (dismissed && !widget.manage)) return const SizedBox.shrink();
 
     return Padding(
       padding: widget.margin,
@@ -73,15 +72,13 @@ class _PushCardState extends State<PushCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.manage ? 'Notifications' : 'Get notified',
+                    'Notifications are off',
                     style: AppText.display(size: 16, weight: FontWeight.w700, color: AppColors.ink900),
                   ),
                   Text(
-                    switch (status) {
-                      PushStatus.on => 'On for this phone.',
-                      PushStatus.blocked => "Blocked. Allow notifications for Hywill in your phone's settings.",
-                      _ => 'Badges, new levels and messages from us, even when the app is closed.',
-                    },
+                    status == PushStatus.blocked
+                        ? "Allow them for Hywill in your phone's settings, and hear about the Daily Quiz, badges and new levels."
+                        : 'Turn them on to hear about the Daily Quiz, badges and new levels.',
                     style: AppText.body(size: 14, color: AppColors.ink500),
                   ),
                   if (_failed) ...[
@@ -96,20 +93,9 @@ class _PushCardState extends State<PushCard> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      switch (status) {
-                        PushStatus.on => UiButton(
-                          label: 'Turn off',
-                          variant: UiButtonVariant.secondary,
-                          loading: _busy,
-                          onPressed: () => _run(push.disable),
-                        ),
-                        PushStatus.blocked => UiButton(
-                          label: 'Open settings',
-                          variant: UiButtonVariant.secondary,
-                          onPressed: () => _run(push.openSettings),
-                        ),
-                        _ => UiButton(label: 'Turn on', loading: _busy, onPressed: () => _run(push.enable)),
-                      },
+                      status == PushStatus.blocked
+                          ? UiButton(label: 'Open settings', onPressed: () => _run(push.openSettings))
+                          : UiButton(label: 'Turn on', loading: _busy, onPressed: () => _run(push.enable)),
                       if (!widget.manage)
                         UiButton(label: 'Not now', variant: UiButtonVariant.ghost, onPressed: _dismiss),
                     ],

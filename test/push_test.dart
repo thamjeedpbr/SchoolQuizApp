@@ -12,6 +12,7 @@ import 'package:hywill/services/push_client.dart';
 import 'package:hywill/services/push_service.dart';
 import 'package:hywill/state/auth_store.dart';
 import 'package:hywill/widgets/app/push_card.dart';
+import 'package:hywill/widgets/ui/ui.dart';
 
 class FakeClient implements PushClient {
   bool configured = true;
@@ -25,8 +26,11 @@ class FakeClient implements PushClient {
   int settingsOpened = 0;
   String? live;
 
+  /// Android's question stays on the screen until this completes.
+  Completer<void>? answering;
+
   final token = StreamController<String>.broadcast(sync: true);
-  final foreground = StreamController<PushText>.broadcast(sync: true);
+  final foreground = StreamController<void>.broadcast(sync: true);
   final tap = StreamController<NotificationTarget>.broadcast(sync: true);
 
   @override
@@ -36,6 +40,7 @@ class FakeClient implements PushClient {
   @override
   Future<bool> askPermission() async {
     asked++;
+    await answering?.future;
     return allowed = answer;
   }
 
@@ -48,7 +53,7 @@ class FakeClient implements PushClient {
   @override
   Stream<String> get onToken => token.stream;
   @override
-  Stream<PushText> get onForeground => foreground.stream;
+  Stream<void> get onForeground => foreground.stream;
   @override
   Stream<NotificationTarget> get onTap => tap.stream;
   @override
@@ -105,8 +110,66 @@ void main() {
     expect(push.status, PushStatus.unavailable);
   });
 
-  test('nothing is asked or registered until the family turns it on', () async {
+  int inDays(int days) => DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
+
+  test('the first launch asks, before anybody signs in, and signing in registers', () async {
+    await setUpWith(signedIn: false);
+    await push.start();
+    await settle();
+    expect(client.asked, 1);
+    expect(push.status, PushStatus.on);
+    expect(api.calls, isEmpty);
+    expect(client.tokens, 0);
+
+    signIn();
+    await settle();
+    expect(api.calls, ['POST devices token-1']);
+  });
+
+  test('somebody already signed in is registered as soon as they allow it, once', () async {
+    client.answering = Completer();
     await setUpWith();
+    await push.start();
+    await settle();
+    expect(api.calls, isEmpty);
+
+    client.answering!.complete();
+    await settle();
+    // Android's question closing also brings the app back to the front.
+    await push.resumed();
+    expect(api.calls, ['POST devices token-1']);
+  });
+
+  test('a phone that allows it already is not asked', () async {
+    client.allowed = true;
+    await setUpWith();
+    await push.start();
+    await settle();
+    expect(client.asked, 0);
+    expect(api.calls, ['POST devices token-1']);
+  });
+
+  test('a refusal is asked about once more, a week later, and never again', () async {
+    client.answer = false;
+    await setUpWith();
+    await push.start();
+    await settle();
+    expect(push.status, PushStatus.blocked);
+    expect(prefs.getInt(PushService.askAgainKey), inInclusiveRange(inDays(6), inDays(7)));
+
+    for (final (at, asked) in [(inDays(1), 0), (inDays(-1), 1), (0, 0)]) {
+      client.asked = 0;
+      await setUpWith(saved: {PushService.refusedKey: true, PushService.askAgainKey: at});
+      await push.start();
+      await settle();
+      expect(client.asked, asked, reason: '$at');
+      if (asked == 1) expect(prefs.getInt(PushService.askAgainKey), 0);
+    }
+  });
+
+  test('a family that turned it off when there was a switch stays off', () async {
+    client.allowed = true;
+    await setUpWith(saved: {PushService.choiceKey: 'off'});
     await push.start();
     await settle();
     expect(push.status, PushStatus.off);
@@ -116,6 +179,16 @@ void main() {
     await push.enable();
     expect(push.status, PushStatus.on);
     expect(api.calls, ['POST devices token-1']);
+  });
+
+  test("turned off in the phone's settings, the server forgets the phone", () async {
+    await setUpWith(saved: {PushService.choiceKey: 'on', PushService.askAgainKey: 0});
+    client.live = 'old';
+    await push.start();
+    await settle();
+    expect(api.calls, ['DELETE devices old']);
+    expect(client.live, isNull);
+    expect(prefs.getString(PushService.choiceKey), isNull);
   });
 
   test('every launch registers again, and so does a new token', () async {
@@ -130,25 +203,30 @@ void main() {
     expect(api.calls.last, 'POST devices rotated');
   });
 
-  test('a refusal is blocked, until it is allowed in the settings', () async {
+  test("allowing it later in the phone's settings turns it on", () async {
     client.answer = false;
     await setUpWith();
     await push.start();
-    await push.enable();
+    await settle();
     expect(push.status, PushStatus.blocked);
     expect(api.calls, isEmpty);
 
     client.allowed = true;
     await push.resumed();
-    expect(push.status, PushStatus.off);
+    expect(push.status, PushStatus.on);
+    expect(api.calls, ['POST devices token-1']);
   });
 
-  test('a failed registration does not claim to be on', () async {
+  test('a registration that failed is tried again when the app comes back', () async {
     await setUpWith();
-    await push.start();
     api.offline = true;
-    await expectLater(push.enable(), throwsA(anything));
-    expect(push.status, PushStatus.off);
+    await push.start();
+    await settle();
+    expect(api.calls, isEmpty);
+
+    api.offline = false;
+    await push.resumed();
+    expect(api.calls, ['POST devices token-1']);
   });
 
   test('signing out unregisters before the session is revoked', () async {
@@ -184,24 +262,10 @@ void main() {
     expect(api.calls.last, 'POST devices token-2');
   });
 
-  test('turning off tells the server and stays off next launch', () async {
+  test('a push with the app open refreshes the bell and the inbox', () async {
     await setUpWith();
     await push.start();
-    await push.enable();
-    await push.disable();
-    expect(push.status, PushStatus.off);
-    expect(api.calls.last, 'DELETE devices token-1');
-    expect(prefs.getString(PushService.choiceKey), 'off');
-  });
-
-  test('a push with the app open refreshes the bell and shows a banner', () async {
-    await setUpWith();
-    PushText? shown;
-    push.banner = (t) => shown = t;
-    await push.start();
-    client.foreground.add((title: 'New badge', body: 'Well done', target: const NotificationTarget(destination: 'badges')));
-    expect(shown?.title, 'New badge');
-    expect(shown?.target.path, '/app/rewards');
+    client.foreground.add(null);
     expect(push.received.value, 1);
   });
 
@@ -240,28 +304,38 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('invites, and goes once turned on', (tester) async {
+    testWidgets('is nowhere once they are on: there is no way to turn them off', (tester) async {
+      client.allowed = true;
       await setUpWith();
+      await show(tester, manage: true);
+      expect(find.byType(UiButton), findsNothing);
+    });
+
+    testWidgets('turns them back on for a family that had them off', (tester) async {
+      client.allowed = true;
+      await setUpWith(saved: {PushService.choiceKey: 'off'});
       await show(tester);
       await tester.tap(find.text('Turn on'));
       await tester.pumpAndSettle();
       expect(push.status, PushStatus.on);
-      expect(find.text('Get notified'), findsNothing);
+      expect(find.text('Notifications are off'), findsNothing);
     });
 
-    testWidgets('"Not now" hides the invitation, never the profile control', (tester) async {
+    testWidgets('"Not now" hides it, but never in the profile', (tester) async {
+      client.answer = false;
       await setUpWith();
       await show(tester);
       await tester.tap(find.text('Not now'));
       await tester.pump();
-      expect(find.text('Get notified'), findsNothing);
+      expect(find.text('Notifications are off'), findsNothing);
       await show(tester, manage: true);
-      expect(find.text('Turn on'), findsOneWidget);
+      expect(find.text('Open settings'), findsOneWidget);
     });
 
     testWidgets('blocked leads to the phone settings', (tester) async {
-      await setUpWith(saved: {PushService.refusedKey: true});
-      await show(tester, manage: true);
+      client.answer = false;
+      await setUpWith();
+      await show(tester);
       await tester.tap(find.text('Open settings'));
       await tester.pump();
       expect(client.settingsOpened, 1);
@@ -271,7 +345,7 @@ void main() {
       client.configured = false;
       await setUpWith();
       await show(tester, manage: true);
-      expect(find.text('Notifications'), findsNothing);
+      expect(find.text('Notifications are off'), findsNothing);
     });
   });
 }

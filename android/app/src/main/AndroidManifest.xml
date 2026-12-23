@@ -61,7 +61,7 @@
             </intent-filter>
         </activity>
         <!-- Push notifications. The channel is made in MainActivity. No Firebase
-             token until the family turns notifications on. -->
+             token until notifications are allowed and somebody is signed in. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="general" />
