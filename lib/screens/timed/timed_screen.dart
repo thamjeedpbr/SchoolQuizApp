@@ -3,7 +3,8 @@
 // The lists come from `GET feed/timed-options`: the subjects and exams an
 // administrator ticked for Timed Quiz, and only choices with a question behind
 // them. Everything starts on "All", so Start works with no choosing, and a
-// failed list simply leaves the filters out.
+// failed list simply leaves the filters out. Question type is not a choice:
+// the minute mixes every type at random.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,6 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../services/features.dart';
-import '../../services/play_modes.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/shared.dart';
@@ -31,7 +31,6 @@ class _TimedScreenState extends State<TimedScreen> {
 
   int? _subjectId;
   int? _examCategoryId;
-  String? _type;
   String? _difficulty;
 
   @override
@@ -58,7 +57,6 @@ class _TimedScreenState extends State<TimedScreen> {
         'timed': '1',
         if (_subjectId != null) 'subject_id': '$_subjectId',
         if (_examCategoryId != null) 'exam_category_id': '$_examCategoryId',
-        'type': ?_type,
         'difficulty': ?_difficulty,
       }).toString();
 
@@ -91,13 +89,6 @@ class _TimedScreenState extends State<TimedScreen> {
                 [for (final c in o.examCategories) UiOption(c.id, c.shortName ?? c.name)],
                 _examCategoryId,
                 (v) => _examCategoryId = v,
-              ),
-              ..._group<String>(
-                'Question type',
-                'All types',
-                [for (final t in o.types) UiOption(t.value, QuizTypes.byType(t.value)?.title ?? t.label)],
-                _type,
-                (v) => _type = v,
               ),
               ..._group<String>('How hard?', 'Mixed', [for (final d in o.difficulties) UiOption(d.value, d.label)], _difficulty, (v) => _difficulty = v),
             ],

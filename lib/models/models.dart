@@ -1443,19 +1443,16 @@ class TimedOptions {
   TimedOptions({
     this.subjects = const [],
     this.examCategories = const [],
-    this.types = const [],
     this.difficulties = const [],
   });
 
   final List<Subject> subjects;
   final List<ExamCategory> examCategories;
-  final List<TimedChoice> types;
   final List<TimedChoice> difficulties;
 
   factory TimedOptions.fromJson(Map<String, dynamic> j) => TimedOptions(
         subjects: asList(j['subjects'], Subject.fromJson),
         examCategories: asList(j['exam_categories'], ExamCategory.fromJson),
-        types: asList(j['types'], TimedChoice.fromJson),
         difficulties: asList(j['difficulties'], TimedChoice.fromJson),
       );
 }
