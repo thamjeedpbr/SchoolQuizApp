@@ -12,6 +12,7 @@ import '../services/phone_verification.dart';
 const _tokenKey = 'sq.token';
 const _studentKey = 'sq.student';
 const _accountKey = 'sq.account';
+const _signUpKey = 'sq.signup';
 
 /// Where the journey map remembers the last stage it showed a child on.
 String lastStageKey(int? studentId) => 'sq.stage.${studentId ?? 0}';
@@ -40,6 +41,16 @@ class AuthStore extends ChangeNotifier {
   bool get isSignedIn => token != null;
   List<Student> get students => account?.students ?? const [];
   bool get hasSeveralChildren => students.length > 1;
+
+  /// The sign-up this phone started and has not finished: its number, and the
+  /// reference that lets the server hand the typed details back to it alone.
+  void rememberSignUp(String phone, String reference) =>
+      unawaited(_prefs.setStringList(_signUpKey, [phone, reference]));
+  void forgetSignUp() => unawaited(_prefs.remove(_signUpKey));
+  String? signUpReference(String phone) {
+    final kept = _prefs.getStringList(_signUpKey);
+    return kept != null && kept.length == 2 && kept.first == phone ? kept.last : null;
+  }
 
   /// Read whatever the last session left behind. Called once, at boot.
   void restore() {
@@ -202,10 +213,26 @@ class AuthService {
   /// With phone verification on, sign-up is two calls: the form is saved here and
   /// becomes an account once the number is proven, even if the app is closed by
   /// then. [finishRegistration] signs this phone in to it.
-  Future<PhoneVerificationStart> startRegistration(Map<String, dynamic> payload) async =>
-      PhoneVerificationStart.fromJson(
-        asMap(await api.post('auth/register/start', body: payload, anonymous: true)) ?? const {},
-      );
+  Future<PhoneVerificationStart> startRegistration(Map<String, dynamic> payload) async {
+    final started = PhoneVerificationStart.fromJson(
+      asMap(await api.post('auth/register/start', body: payload, anonymous: true)) ?? const {},
+    );
+    store.rememberSignUp('${payload['phone']}', started.reference);
+    return started;
+  }
+
+  /// Is this number free? `registered`, `new`, or `pending` with the details of
+  /// a sign-up this phone left unfinished (never its password).
+  Future<({String status, Map<String, dynamic>? details})> checkRegistrationPhone(String phone) async {
+    final data = asMap(
+      await api.post(
+        'auth/register/check',
+        body: {'phone': phone, 'reference': store.signUpReference(phone)},
+        anonymous: true,
+      ),
+    );
+    return (status: asStr(data?['status']) ?? 'new', details: asMap(data?['details']));
+  }
 
   Future<void> finishRegistration(String reference) async {
     final data = await api.post(
@@ -213,6 +240,7 @@ class AuthService {
       body: {'reference': reference, 'device_name': _deviceName},
       anonymous: true,
     );
+    store.forgetSignUp();
     _setSessionFrom(data);
   }
 

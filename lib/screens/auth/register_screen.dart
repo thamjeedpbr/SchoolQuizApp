@@ -25,8 +25,8 @@ import 'auth_layout.dart';
 
 /// The order the fields appear in: focus lands on the FIRST problem.
 const _fieldOrder = [
-  'name',
   'phone',
+  'name',
   'password',
   'password_confirmation',
   'student_name',
@@ -70,6 +70,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   /// Required fields are only complained about once the form was submitted.
   bool _submitted = false;
+
+  /// The number is asked for alone. The rest of the form shows once the server
+  /// has said it is free, so nobody fills in a whole form to learn they have an
+  /// account.
+  bool _phoneDone = false;
+  bool _checkingPhone = false;
+  bool _phoneSubmitted = false;
+  String _lastPhone = '';
+
+  /// The form was filled in from a sign-up this phone left unfinished.
+  bool _welcomeBack = false;
 
   List<Grade> _allGrades = [];
   List<ExamCategory> _categories = [];
@@ -116,7 +127,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
       // LSS is the only exam offered for now, so it is chosen for the parent.
       final lss = _categories.where(_isAvailable).firstOrNull;
-      if (lss != null) _chooseExamCategory(lss);
+      // Set, not chosen: a class already filled in from a saved sign-up stays.
+      if (lss != null) setState(() => _examCategoryId = lss.id);
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -146,20 +158,79 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// turn "+91 98470 12345" into "+91 98470 " before the prefix was stripped.
   void _onPhone(String _) {
     cleanMobileField(_phone);
-    // "Already registered" was about the number that was there before.
+    final phone = _phone.text;
+    if (phone == _lastPhone) return setState(() {});
+    _lastPhone = phone;
     setState(() {
+      // "Already in use" was about the number that was there before.
       _fieldErrors.remove('phone');
+      _error = null;
+      _phoneDone = false;
+      _checkingPhone = false;
     });
+    // Typed or pasted in full: checked without waiting for a tap on Continue.
+    if (indianMobile.hasMatch(phone)) _checkPhone();
+  }
+
+  Future<void> _checkPhone() async {
+    final phone = _phone.text;
+    final auth = context.read<AuthService>();
+    setState(() => _checkingPhone = true);
+
+    var status = 'new';
+    Map<String, dynamic>? saved;
+    try {
+      (:status, details: saved) = await auth.checkRegistrationPhone(phone);
+    } catch (_) {
+      // Not worth stopping anybody for: signing up checks the number again.
+    }
+
+    // The number was changed while we asked.
+    if (!mounted || _phone.text != phone) return;
+
+    if (status == 'registered') {
+      setState(() {
+        _checkingPhone = false;
+        _fieldErrors = {'phone': 'This number is already in use. Log in, or use another number.'};
+      });
+      return;
+    }
+
+    setState(() {
+      _checkingPhone = false;
+      _phoneDone = true;
+      _welcomeBack = saved != null;
+      if (saved != null) _fill(saved);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus[_welcomeBack ? 'password' : 'name']!.requestFocus();
+    });
+  }
+
+  void _fill(Map<String, dynamic> saved) {
+    _name.text = asStr(saved['name']) ?? '';
+    _studentName.text = asStr(saved['student_name']) ?? '';
+    _gender = asStr(saved['gender']) ?? '';
+    _dob = asStr(saved['dob']) ?? '';
+    _gradeId = asIntOrNull(saved['grade_id']);
+    _school = SchoolChoice(
+      districtId: asIntOrNull(saved['district_id']),
+      subDistrictId: asIntOrNull(saved['sub_district_id']),
+      schoolId: asIntOrNull(saved['school_id']),
+      otherName: asStr(saved['school_name_other']),
+    );
+    _password.clear();
+    _confirm.clear();
   }
 
   Map<String, String> get _clientErrors {
     final errors = <String, String>{};
     final phone = _phone.text.trim();
 
-    final phoneError = mobileError(phone, submitted: _submitted);
+    final phoneError = mobileError(phone, submitted: _submitted || _phoneSubmitted);
     if (phoneError != null) errors['phone'] = phoneError;
 
-    if (!_submitted) return errors;
+    if (!_phoneDone || !_submitted) return errors;
 
     if (_name.text.trim().isEmpty) errors['name'] = 'Please enter your name.';
     if (_studentName.text.trim().isEmpty) errors['student_name'] = "Please enter the student's name.";
@@ -203,7 +274,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (_pending) return;
+    if (_pending || _checkingPhone) return;
+
+    if (!_phoneDone) {
+      setState(() => _phoneSubmitted = true);
+      if (indianMobile.hasMatch(_phone.text)) return _checkPhone();
+      return _focusFirstError();
+    }
 
     setState(() {
       _submitted = true;
@@ -355,26 +432,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             // --- Who is signing in -------------------------------------
             _legend('Who is signing in'),
             _field(
-              'name',
-              UiField(
-                label: 'Parent name',
-                hint: 'English capital letters. We change small letters for you.',
-                error: errors['name'],
-                required: true,
-                child: UiInput(
-                  controller: _name,
-                  english: const EnglishFormatter(capitals: true),
-                  focusNode: _focus['name'],
-                  invalid: errors['name'] != null,
-                  autofillHints: const [AutofillHints.name],
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _focus['phone']!.requestFocus(),
-                ),
-              ),
-            ),
-            gap,
-            _field(
               'phone',
               UiField(
                 label: 'WhatsApp number',
@@ -392,150 +449,180 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   autofillHints: const [AutofillHints.telephoneNumberNational],
                   textInputAction: TextInputAction.next,
                   onChanged: _onPhone,
-                  onSubmitted: (_) => _focus['password']!.requestFocus(),
+                  onSubmitted: (_) => _phoneDone ? _focus['name']!.requestFocus() : _submit(),
                 ),
               ),
             ),
-            gap,
-            _field(
-              'password',
-              UiField(
-                label: 'Password',
-                error: errors['password'],
-                hint: 'At least 6 characters.',
-                required: true,
-                child: UiInput(
-                  controller: _password,
-                  english: const EnglishFormatter(),
-                  focusNode: _focus['password'],
-                  invalid: errors['password'] != null,
-                  obscure: true,
-                  autofillHints: const [AutofillHints.newPassword],
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _focus['password_confirmation']!.requestFocus(),
+            if (_phoneDone) ...[
+              gap,
+              if (_welcomeBack) ...[
+                const UiAlert(
+                  'We kept what you typed last time. Check it, choose a password, and create the account.',
+                  title: 'Welcome back!',
+                  tone: UiAlertTone.success,
+                ),
+                gap,
+              ],
+              _field(
+                'name',
+                UiField(
+                  label: 'Parent name',
+                  hint: 'English capital letters. We change small letters for you.',
+                  error: errors['name'],
+                  required: true,
+                  child: UiInput(
+                    controller: _name,
+                    english: const EnglishFormatter(capitals: true),
+                    focusNode: _focus['name'],
+                    invalid: errors['name'] != null,
+                    autofillHints: const [AutofillHints.name],
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _focus['password']!.requestFocus(),
+                  ),
                 ),
               ),
-            ),
-            gap,
-            _field(
-              'password_confirmation',
-              UiField(
-                label: 'Confirm password',
-                error: errors['password_confirmation'],
-                required: true,
-                child: UiInput(
-                  controller: _confirm,
-                  english: const EnglishFormatter(),
-                  focusNode: _focus['password_confirmation'],
-                  invalid: errors['password_confirmation'] != null,
-                  obscure: true,
-                  autofillHints: const [AutofillHints.newPassword],
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _focus['student_name']!.requestFocus(),
+              gap,
+              _field(
+                'password',
+                UiField(
+                  label: 'Password',
+                  error: errors['password'],
+                  hint: 'At least 6 characters.',
+                  required: true,
+                  child: UiInput(
+                    controller: _password,
+                    english: const EnglishFormatter(),
+                    focusNode: _focus['password'],
+                    invalid: errors['password'] != null,
+                    obscure: true,
+                    autofillHints: const [AutofillHints.newPassword],
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _focus['password_confirmation']!.requestFocus(),
+                  ),
                 ),
               ),
-            ),
+              gap,
+              _field(
+                'password_confirmation',
+                UiField(
+                  label: 'Confirm password',
+                  error: errors['password_confirmation'],
+                  required: true,
+                  child: UiInput(
+                    controller: _confirm,
+                    english: const EnglishFormatter(),
+                    focusNode: _focus['password_confirmation'],
+                    invalid: errors['password_confirmation'] != null,
+                    obscure: true,
+                    autofillHints: const [AutofillHints.newPassword],
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _focus['student_name']!.requestFocus(),
+                  ),
+                ),
+              ),
 
-            // --- Who is studying ---------------------------------------
-            Container(
-              margin: const EdgeInsets.only(top: 20),
-              padding: const EdgeInsets.only(top: 20),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: AppColors.ink100)),
+              // --- Who is studying ---------------------------------------
+              Container(
+                margin: const EdgeInsets.only(top: 20),
+                padding: const EdgeInsets.only(top: 20),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.ink100)),
+                ),
+                child: _legend('Who is studying'),
               ),
-              child: _legend('Who is studying'),
-            ),
-            _field(
-              'student_name',
-              UiField(
-                label: 'Student name',
-                error: errors['student_name'],
-                hint: 'English capital letters. This name shows on the profile and leaderboards.',
-                required: true,
-                child: UiInput(
-                  controller: _studentName,
-                  english: const EnglishFormatter(capitals: true),
-                  focusNode: _focus['student_name'],
-                  invalid: errors['student_name'] != null,
-                  textInputAction: TextInputAction.done,
+              _field(
+                'student_name',
+                UiField(
+                  label: 'Student name',
+                  error: errors['student_name'],
+                  hint: 'English capital letters. This name shows on the profile and leaderboards.',
+                  required: true,
+                  child: UiInput(
+                    controller: _studentName,
+                    english: const EnglishFormatter(capitals: true),
+                    focusNode: _focus['student_name'],
+                    invalid: errors['student_name'] != null,
+                    textInputAction: TextInputAction.done,
+                  ),
                 ),
               ),
-            ),
-            gap,
-            _field(
-              'dob',
-              UiField(
-                label: 'Date of birth',
-                error: errors['dob'],
-                hint: age == null ? 'Optional.' : 'Age $age',
-                child: DobField(
-                  value: _dob,
-                  invalid: errors['dob'] != null,
-                  onChanged: (v) => setState(() => _dob = v),
+              gap,
+              _field(
+                'dob',
+                UiField(
+                  label: 'Date of birth',
+                  error: errors['dob'],
+                  hint: age == null ? 'Optional.' : 'Age $age',
+                  child: DobField(
+                    value: _dob,
+                    invalid: errors['dob'] != null,
+                    onChanged: (v) => setState(() => _dob = v),
+                  ),
                 ),
               ),
-            ),
-            gap,
-            _field(
-              'gender',
-              UiField(
-                label: 'Gender',
-                error: errors['gender'],
-                required: true,
-                child: GenderChoice(
-                  value: _gender,
-                  invalid: errors['gender'] != null,
-                  onChanged: (v) => setState(() {
-                    _gender = v;
-                    _fieldErrors.remove('gender');
-                  }),
+              gap,
+              _field(
+                'gender',
+                UiField(
+                  label: 'Gender',
+                  error: errors['gender'],
+                  required: true,
+                  child: GenderChoice(
+                    value: _gender,
+                    invalid: errors['gender'] != null,
+                    onChanged: (v) => setState(() {
+                      _gender = v;
+                      _fieldErrors.remove('gender');
+                    }),
+                  ),
                 ),
               ),
-            ),
-            gap,
-            _field('exam_category_id', _examPicker(errors['exam_category_id'])),
-            gap,
-            _field(
-              'grade_id',
-              UiField(
-                label: 'Class',
-                error: errors['grade_id'],
-                required: true,
-                child: UiSelect<int>(
-                  options: _gradeOptions,
-                  value: _gradeId,
-                  invalid: errors['grade_id'] != null,
-                  disabled: _examCategoryId == null,
-                  placeholder: _examCategoryId != null ? 'Choose a class' : 'Choose an exam first',
-                  icon: '🎒',
-                  onChanged: (v) => setState(() => _gradeId = v),
+              gap,
+              _field('exam_category_id', _examPicker(errors['exam_category_id'])),
+              gap,
+              _field(
+                'grade_id',
+                UiField(
+                  label: 'Class',
+                  error: errors['grade_id'],
+                  required: true,
+                  child: UiSelect<int>(
+                    options: _gradeOptions,
+                    value: _gradeId,
+                    invalid: errors['grade_id'] != null,
+                    disabled: _examCategoryId == null,
+                    placeholder: _examCategoryId != null ? 'Choose a class' : 'Choose an exam first',
+                    icon: '🎒',
+                    onChanged: (v) => setState(() => _gradeId = v),
+                  ),
                 ),
               ),
-            ),
-            gap,
-            SchoolCascade(
-              value: _school,
-              errors: errors,
-              fieldKeys: {
-                for (final k in ['district_id', 'sub_district_id', 'school_id', 'school_name_other']) k: _keys[k]!,
-              },
-              otherFocus: _focus['school_name_other'],
-              onChanged: (v) => setState(() {
-                _school = v;
-                // A server message about the old choice no longer applies.
-                for (final k in ['district_id', 'sub_district_id', 'school_id', 'school_name_other']) {
-                  _fieldErrors.remove(k);
-                }
-              }),
-            ),
+              gap,
+              SchoolCascade(
+                value: _school,
+                errors: errors,
+                fieldKeys: {
+                  for (final k in ['district_id', 'sub_district_id', 'school_id', 'school_name_other']) k: _keys[k]!,
+                },
+                otherFocus: _focus['school_name_other'],
+                onChanged: (v) => setState(() {
+                  _school = v;
+                  // A server message about the old choice no longer applies.
+                  for (final k in ['district_id', 'sub_district_id', 'school_id', 'school_name_other']) {
+                    _fieldErrors.remove(k);
+                  }
+                }),
+              ),
+            ],
             const SizedBox(height: 20),
             UiButton(
-              label: 'Create my account',
+              label: _phoneDone ? 'Create my account' : 'Continue',
               size: UiButtonSize.lg,
               block: true,
-              loading: _pending,
+              loading: _pending || _checkingPhone,
               onPressed: _submit,
             ),
           ],
