@@ -104,6 +104,9 @@ void main() {
     await settle(tester);
   }
 
+  int past() => DateTime.now().subtract(const Duration(minutes: 1)).millisecondsSinceEpoch;
+  int future() => DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch;
+
   final prompt = find.byType(PushPrompt);
   Finder button(String label) => find.descendant(of: prompt, matching: find.text(label));
 
@@ -128,7 +131,7 @@ void main() {
     expect(api.posts, contains('devices'));
   });
 
-  testWidgets('"Not now" is the end of it', (tester) async {
+  testWidgets('"Not now" is respected for a week', (tester) async {
     await open(tester);
     await tester.tap(button('Not now'));
     await settle(tester);
@@ -140,6 +143,38 @@ void main() {
     await settle(tester);
     expect(prompt, findsNothing);
     expect(prefs.getBool(pushAskedKey), isTrue);
+    final again = DateTime.fromMillisecondsSinceEpoch(prefs.getInt(pushAskAgainKey)!);
+    expect(again.difference(DateTime.now()).inHours, inInclusiveRange(166, 168));
+  });
+
+  testWidgets('a week later it asks once more, and never again', (tester) async {
+    await open(tester, saved: {'sq.guide_seen': true, pushAskedKey: true, pushAskAgainKey: past()});
+    expect(prompt, findsOneWidget);
+    await tester.tap(button('Not now'));
+    await settle(tester);
+    expect(prefs.getInt(pushAskAgainKey), 0);
+
+    router.go('/app/quizzes');
+    await settle(tester);
+    router.go('/app');
+    await settle(tester);
+    expect(prompt, findsNothing);
+  });
+
+  testWidgets('a phone asked before dates were kept waits a week from now', (tester) async {
+    await open(tester, saved: {'sq.guide_seen': true, pushAskedKey: true});
+    expect(prompt, findsNothing);
+    expect(prefs.getInt(pushAskAgainKey), greaterThan(DateTime.now().millisecondsSinceEpoch));
+  });
+
+  testWidgets('"Not now" on the card holds the question until it runs out', (tester) async {
+    final due = {'sq.guide_seen': true, pushAskedKey: true, pushAskAgainKey: past()};
+    await open(tester, saved: {...due, pushDismissedUntilKey: future()});
+    expect(prompt, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    await open(tester, saved: {...due, pushDismissedUntilKey: past()});
+    expect(prompt, findsOneWidget);
   });
 
   testWidgets('a refusal closes it, a failure lets them try again', (tester) async {
@@ -160,10 +195,12 @@ void main() {
   testWidgets('a family that has already answered is not asked', (tester) async {
     for (final saved in <Map<String, Object>>[
       {PushService.choiceKey: 'on'},
-      {PushService.choiceKey: 'off'},
-      {PushService.refusedKey: true},
-      {pushDismissedUntilKey: 1},
-      {pushAskedKey: true},
+      // Turned off, or refused: not even when the week is up.
+      {PushService.choiceKey: 'off', pushAskedKey: true, pushAskAgainKey: past()},
+      {PushService.refusedKey: true, pushAskedKey: true, pushAskAgainKey: past()},
+      {pushDismissedUntilKey: future()},
+      {pushAskedKey: true, pushAskAgainKey: future()},
+      {pushAskedKey: true, pushAskAgainKey: 0},
     ]) {
       await open(tester, saved: {'sq.guide_seen': true, ...saved});
       expect(prompt, findsNothing, reason: '$saved');

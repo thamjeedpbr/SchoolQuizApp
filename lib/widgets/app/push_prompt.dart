@@ -12,11 +12,35 @@ import 'welcome_guide.dart';
 
 const pushAskedKey = 'sq.push.asked';
 
-/// Asks about notifications once per phone, on the home screen after log-in.
+/// When to ask the second time (epoch milliseconds); 0 once that is done.
+const pushAskAgainKey = 'sq.push.askAgainAt';
+
+const _askAgainAfter = Duration(days: 7);
+
+int _inAWeek() => DateTime.now().add(_askAgainAfter).millisecondsSinceEpoch;
+
+/// Whether it is time to ask: never asked, or a week since the first time.
+bool _isTimeToAsk(SharedPreferences prefs) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  // "Not now" on the card keeps its own, longer promise.
+  if (now < (prefs.getInt(pushDismissedUntilKey) ?? 0)) return false;
+  if (prefs.getBool(pushAskedKey) != true) return true;
+
+  final again = prefs.getInt(pushAskAgainKey);
+  if (again == null) {
+    // Asked by a version that kept no date: the week starts now.
+    prefs.setInt(pushAskAgainKey, _inAWeek()).ignore();
+    return false;
+  }
+  return again != 0 && now >= again;
+}
+
+/// Asks about notifications on the home screen after log-in, and once more a week
+/// later if they are still off: twice per phone, never more.
 ///
 /// In our own words first: Android's question comes only after "Turn on",
-/// because it stops asking after a refusal or two. However this is closed it
-/// does not come back; [PushCard] stays on the home screen and in Profile.
+/// because it stops asking after a refusal or two. A refusal there, or turning
+/// notifications off, is final; [PushCard] stays in Profile.
 ///
 /// Safe to call again and again. It waits its turn behind the welcome guide,
 /// the "complete your profile" gate and anything else over the home screen,
@@ -27,20 +51,17 @@ Future<void> maybeAskAboutPush(BuildContext context) async {
   final student = auth.student;
 
   if (context.read<PushService>().status != PushStatus.off || student == null) return;
-  if (prefs.getBool(pushAskedKey) == true ||
-      prefs.getString(PushService.choiceKey) != null ||
-      prefs.getInt(pushDismissedUntilKey) != null) {
-    return;
-  }
+  if (prefs.getString(PushService.choiceKey) != null || !_isTimeToAsk(prefs)) return;
 
   // The account as saved on the phone may not know yet that something is missing.
   await auth.settled();
-  if (!context.mounted || prefs.getBool(pushAskedKey) == true) return;
+  if (!context.mounted || !_isTimeToAsk(prefs)) return;
 
   if (prefs.getBool(welcomeGuideSeenKey) != true || ProfileNeeds.of(auth.account, auth.student).any) return;
   if (ModalRoute.of(context)?.isCurrent != true || Navigator.of(context, rootNavigator: true).canPop()) return;
 
   final malayalam = student.mediumPreference != 'en';
+  prefs.setInt(pushAskAgainKey, prefs.getBool(pushAskedKey) == true ? 0 : _inAWeek()).ignore();
   prefs.setBool(pushAskedKey, true).ignore();
   await showUiSheet<void>(
     context,
