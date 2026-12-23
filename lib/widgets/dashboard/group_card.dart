@@ -68,7 +68,7 @@ class DashboardGroupCard extends StatelessWidget {
                   children: [
                     Text(
                       group.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body(size: AppText.base, weight: FontWeight.w700, color: AppColors.ink900),
                     ),
