@@ -157,14 +157,23 @@ void main() {
     expect(find.byType(TopperCertificateSheet), findsNothing);
   });
 
-  testWidgets('a used or expired link says what to do, and signs nobody in', (tester) async {
+  testWidgets('a used or expired link goes to log-in, and signs nobody in', (tester) async {
     final (router, store, _) = await _open(tester, 'https://hywill.in/auth/whatsapp?r=old');
 
-    expect(find.text('This link has expired'), findsOneWidget);
+    expect(router.state.uri.path, '/auth/login');
+    expect(find.text('That link no longer works'), findsOneWidget);
     expect(store.isSignedIn, isFalse);
 
     // A new link over the failed one is tried afresh.
     await _push(tester, 'https://hywill.in/auth/whatsapp?r=good');
+    expect(store.isSignedIn, isTrue);
+    expect(router.state.uri.toString(), '/app');
+  });
+
+  testWidgets('a used link tapped again while signed in just opens the app', (tester) async {
+    final (router, store, _) = await _open(tester, 'https://hywill.in/auth/whatsapp?r=good');
+
+    await _push(tester, 'https://hywill.in/auth/whatsapp?r=old');
     expect(store.isSignedIn, isTrue);
     expect(router.state.uri.toString(), '/app');
   });
@@ -181,13 +190,13 @@ void main() {
     expect(store.isSignedIn, isTrue);
   });
 
-  testWidgets('an expired reset link from WhatsApp says to send "menu"', (tester) async {
+  testWidgets('an expired reset link from WhatsApp goes to log-in', (tester) async {
     await _open(tester, 'https://hywill.in/auth/reset-password?login=9847012345&verification=v&via=whatsapp');
 
     expect(find.text('Six-digit code'), findsNothing);
     await tester.tap(find.text('Change my password'));
     await _settle(tester);
-    expect(find.text('This link has expired. Send "menu" to us on WhatsApp for a new one.'), findsOneWidget);
+    expect(find.text('That link no longer works'), findsOneWidget);
   });
 
   testWidgets('"Open app" leaves a half-filled sign-up where it is', (tester) async {

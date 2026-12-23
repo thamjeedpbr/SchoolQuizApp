@@ -21,6 +21,9 @@ class _FakeApi extends ApiClient {
   /// The first proof comes back PHONE_NOT_VERIFIED (it expired on the way).
   bool rejectFirstProof;
   final posts = <String, List<Map<String, dynamic>>>{};
+
+  /// The form `auth/register/start` was given to keep.
+  Map<String, dynamic>? saved;
   int _starts = 0;
   Map<String, dynamic>? registered;
   final schoolPages = <int>[];
@@ -86,15 +89,17 @@ class _FakeApi extends ApiClient {
     final sent = Map<String, dynamic>.from(body! as Map);
     posts.putIfAbsent(path, () => []).add(sent);
     switch (path) {
-      case 'auth/phone/start':
+      case 'auth/register/start':
+        if (registerError != null) throw registerError!;
+        saved = sent;
         _starts++;
         return {'reference': 'ref-$_starts', 'method': 'otp', 'expires_in': 600, 'whatsapp': null};
       case 'auth/phone/verify':
         return {'status': 'verified'};
     }
     // Not `expect`: this can run inside a pending enterText, which test guards refuse.
-    if (path != 'auth/register') throw StateError('unexpected POST $path');
-    registered = sent;
+    if (path != 'auth/register' && path != 'auth/register/finish') throw StateError('unexpected POST $path');
+    if (path == 'auth/register') registered = sent;
     if (rejectFirstProof) {
       rejectFirstProof = false;
       throw ApiError('PHONE_NOT_VERIFIED', 'Please verify your WhatsApp number again.', 422);
@@ -265,8 +270,8 @@ void main() {
 
     await submit(tester);
 
-    expect(api.posts['auth/phone/start'], isNull);
-    expect(api.registered!['phone_verification'], isNull);
+    expect(api.posts['auth/register/start'], isNull);
+    expect(api.registered, isNotNull);
   });
 
   Future<void> typeCode(WidgetTester tester) async {
@@ -275,7 +280,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('with verification on, the number is proved first and the proof is sent', (tester) async {
+  testWidgets('with verification on, the form is saved, the number proved, then signed in', (tester) async {
     final api = _FakeApi(method: 'otp');
     await open(tester, api);
     await fillAccount(tester);
@@ -284,21 +289,20 @@ void main() {
 
     await submit(tester);
     expect(api.registered, isNull);
-    expect(api.posts['auth/phone/start'], [
-      {'phone': '9847012345', 'purpose': 'register'},
-    ]);
+    expect(api.saved!['phone'], '9847012345');
+    expect(api.saved!['school_id'], 501);
 
     await typeCode(tester);
 
     expect(api.posts['auth/phone/verify'], [
       {'reference': 'ref-1', 'code': '123456'},
     ]);
-    expect(api.registered!['phone_verification'], 'ref-1');
-    expect(api.registered!['school_id'], 501);
+    expect(api.posts['auth/register/finish']!.single['reference'], 'ref-1');
+    expect(api.registered, isNull);
     expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('going back keeps the form, and a stale proof asks again', (tester) async {
+  testWidgets('going back keeps the form, and a stale proof returns to it', (tester) async {
     final api = _FakeApi(method: 'otp', rejectFirstProof: true);
     await open(tester, api);
     await fillAccount(tester);
@@ -313,11 +317,30 @@ void main() {
 
     await submit(tester);
     await typeCode(tester);
-    // The server refused ref-2: verify again, then it goes through.
-    expect(api.registered!['phone_verification'], 'ref-2');
+    // The server refused ref-2: back at the form, which goes through again.
+    expect(find.text('Please verify your WhatsApp number again.'), findsOneWidget);
+    await submit(tester);
     await typeCode(tester);
 
-    expect(api.registered!['phone_verification'], 'ref-3');
+    expect(api.posts['auth/register/finish']!.last['reference'], 'ref-3');
     expect(find.text('HOME'), findsOneWidget);
+  });
+
+  testWidgets('a number already registered is said on the form, not the verify step', (tester) async {
+    final api = _FakeApi(
+      method: 'whatsapp',
+      registerError: ApiError('VALIDATION_FAILED', 'The given data was invalid.', 422, {
+        'phone': ['This WhatsApp number is already registered.'],
+      }),
+    );
+    await open(tester, api);
+    await fillAccount(tester);
+    await tester.tap(find.text('GLPS ANANDAPURAM'));
+    await tester.pumpAndSettle();
+
+    await submit(tester);
+
+    expect(find.text('Verify your WhatsApp number'), findsNothing);
+    expect(find.text('This WhatsApp number is already registered.'), findsOneWidget);
   });
 }

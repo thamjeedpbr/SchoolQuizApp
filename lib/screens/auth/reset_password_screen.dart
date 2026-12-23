@@ -82,12 +82,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       router.go('/app');
     } on ApiError catch (e) {
       if (!mounted) return;
+      final expired = _verification != null && e.code == 'INVALID_RESET_CODE';
+      if (expired && widget.fromWhatsapp) {
+        router.go('/auth/login?link=expired');
+        return;
+      }
       setState(() {
-        _error = _verification != null && e.code == 'INVALID_RESET_CODE'
-            ? (widget.fromWhatsapp
-                ? 'This link has expired. Send "menu" to us on WhatsApp for a new one.'
-                : 'That check has expired. Please start again.')
-            : e.message;
+        _error = expired ? 'That check has expired. Please start again.' : e.message;
         _fieldErrors = apiFieldErrors(e);
       });
     } catch (_) {
