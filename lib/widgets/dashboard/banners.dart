@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/models.dart';
 import '../../router.dart';
 import '../../theme/tokens.dart';
+import 'banner_celebration.dart';
 import 'common.dart';
 
 /// The banner slot on the home screen (`DashboardBanners.vue`).
@@ -134,9 +135,12 @@ class DashboardBannerCard extends StatelessWidget {
 
   bool get _isFullImage => banner.layout == 'image' && (banner.imageUrl ?? '').isNotEmpty;
   bool get _hasLink => (banner.linkUrl ?? '').isNotEmpty;
+  bool get _isTappable => _hasLink || (banner.tapAnimation ?? '').isNotEmpty;
 
   /// An in-app path routes; anything else opens outside the app.
   void _open(BuildContext context) {
+    playBannerCelebration(context, banner.tapAnimation);
+
     final url = banner.linkUrl;
     if (url == null || url.isEmpty) return;
     if (url.startsWith('/')) {
@@ -150,10 +154,11 @@ class DashboardBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = _isFullImage ? _fullImage() : _houseCard();
-    if (!_hasLink) return card;
+    if (!_isTappable) return card;
 
     return Semantics(
-      link: true,
+      link: _hasLink,
+      button: !_hasLink,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(context),

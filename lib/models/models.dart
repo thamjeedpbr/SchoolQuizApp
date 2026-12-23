@@ -164,6 +164,7 @@ class Banner {
     this.linkUrl,
     this.layout = 'card',
     this.imageUrl,
+    this.tapAnimation,
   });
 
   final int id;
@@ -179,6 +180,9 @@ class Banner {
   final String layout;
   final String? imageUrl;
 
+  /// The animation a tap plays, by name. One we do not know plays nothing.
+  final String? tapAnimation;
+
   factory Banner.fromJson(Map<String, dynamic> j) => Banner(
         id: asInt(j['id']),
         tag: asStr(j['tag']),
@@ -188,6 +192,7 @@ class Banner {
         linkUrl: asStr(j['link_url']),
         layout: asStr(j['layout']) ?? 'card',
         imageUrl: asStr(j['image_url']),
+        tapAnimation: asStr(j['tap_animation']),
       );
 }
 
