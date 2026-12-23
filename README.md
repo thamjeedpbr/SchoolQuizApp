@@ -48,6 +48,14 @@ The Android emulator cannot resolve `schoolquiz.test`; use
 | `AUTO_SUBMIT_MS` | `0` | Pause before a one-tap answer is sent |
 | `IN_APP_CHECKOUT` | `false` | See *Payments* below |
 
+## Screenshots
+
+An administrator picks which screens block screenshots and screen recording (admin
+panel: System → Settings → *Screenshots in the app*; only the questions by default).
+`lib/services/screenshot_guard.dart` reads the list from `GET /app-config`, maps each
+route to a screen key, and tells `MainActivity` / `AppDelegate` to block or allow. A
+new route needs a key in `screenKey()`, or it can always be captured.
+
 ## Release
 
 App id / bundle id: **`com.hywill.learning`** (change in

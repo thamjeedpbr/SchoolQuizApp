@@ -14,12 +14,14 @@ const welcomeGuideSeenKey = 'sq.guide_seen';
 /// first time the app is opened on this device, with one button that leads to
 /// the tutorial. However it is closed, it does not come back: the tutorial
 /// stays in Profile.
-Future<void> maybeShowWelcomeGuide(BuildContext context) async {
+///
+/// True when it is on its way to the tutorial, so nothing else should open here.
+Future<bool> maybeShowWelcomeGuide(BuildContext context) async {
   final prefs = context.read<SharedPreferences>();
   final student = context.read<AuthStore>().student;
 
   // An account with no student yet has that to set up first.
-  if (student == null || prefs.getBool(welcomeGuideSeenKey) == true) return;
+  if (student == null || prefs.getBool(welcomeGuideSeenKey) == true) return false;
 
   final wantsTutorial = await showUiSheet<bool>(
     context,
@@ -28,7 +30,9 @@ Future<void> maybeShowWelcomeGuide(BuildContext context) async {
   );
 
   await prefs.setBool(welcomeGuideSeenKey, true);
-  if (wantsTutorial == true && context.mounted) openPath(context, '/app/tutorial');
+  if (wantsTutorial != true || !context.mounted) return false;
+  openPath(context, '/app/tutorial');
+  return true;
 }
 
 /// What the sheet holds. Pops `true` for "show me", `false` for "not now".

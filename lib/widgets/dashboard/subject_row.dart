@@ -9,7 +9,7 @@ import '../shared.dart';
 import '../ui/ui.dart';
 import 'common.dart';
 
-/// The subjects, as cards three to a line
+/// The subjects, as a grid of cards - three to a line on a phone
 /// (`DashboardSubjectRow.vue`). Each goes straight into the feed for that
 /// subject. Named subjects only - Random Quiz is the "all subjects" card.
 ///
@@ -58,7 +58,11 @@ class DashboardSubjectRow extends StatelessWidget {
 
     if (cards.isEmpty) return const SizedBox.shrink();
 
-    return EqualGrid(columns: 3, gap: 10, children: cards);
+    return EqualGrid(
+      columns: MediaQuery.sizeOf(context).width >= 640 ? 4 : 3,
+      gap: 10,
+      children: cards,
+    );
   }
 }
 

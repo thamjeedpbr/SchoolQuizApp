@@ -17,12 +17,15 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // No screenshots and no screen recording: the system shows a black
-        // window instead (and a blank card in the recent-apps switcher).
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        // window instead (and a blank card in the recent-apps switcher). On from
+        // the start; the app then lifts it on the screens where it is allowed.
+        blockScreenshots(true)
         createNotificationChannel()
+    }
+
+    private fun blockScreenshots(block: Boolean) {
+        val secure = WindowManager.LayoutParams.FLAG_SECURE
+        window.setFlags(if (block) secure else 0, secure)
     }
 
     /** The channel pushes arrive on - its id is named in AndroidManifest. */
@@ -52,6 +55,16 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 else -> result.notImplemented()
+            }
+        }
+
+        // Which screens block screenshots - lib/services/screenshot_guard.dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hywill/screenshots").setMethodCallHandler { call, result ->
+            if (call.method == "setBlocked") {
+                blockScreenshots(call.arguments as? Boolean ?: true)
+                result.success(null)
+            } else {
+                result.notImplemented()
             }
         }
 
