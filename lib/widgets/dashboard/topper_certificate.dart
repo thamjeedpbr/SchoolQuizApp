@@ -25,10 +25,23 @@ import '../../models/topper.dart';
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
 
+/// A special day finished - what the certificate is for when it is not a place.
+class DayCompletion {
+  const DayCompletion({required this.name, required this.correct, required this.total, this.completedAt});
+
+  final String name;
+  final int correct;
+  final int total;
+
+  /// The day the last question was answered; the certificate carries this date.
+  final DateTime? completedAt;
+}
+
 class CertificateData {
   const CertificateData({
     required this.name,
     required this.title,
+    this.completion,
     this.school,
     this.gender,
     this.exam,
@@ -36,7 +49,16 @@ class CertificateData {
   });
 
   final String name;
-  final TopperTitle title;
+
+  /// The place on a board - or null, for finishing a special day.
+  final TopperTitle? title;
+  final DayCompletion? completion;
+
+  /// The certificate's main line.
+  String get heading => title?.text ?? 'Completed ${completion?.name ?? 'the special day quiz'}';
+
+  String get standing =>
+      title?.standing ?? 'Answered all ${completion?.total ?? 0} questions, ${completion?.correct ?? 0} right';
 
   /// The child's own school, when the title itself is not the school board.
   final String? school;
@@ -58,6 +80,11 @@ class CertificateData {
   /// What goes with the picture when it is shared.
   String get caption {
     final examText = exam != null ? 'the $exam exam' : 'the LSS and USS exams';
+    final title = this.title;
+    if (title == null) {
+      return 'I finished ${completion?.name ?? 'a special day quiz'} on Hywill! 🏆 '
+          'Practise for $examText with me: ${AppConfig.siteUrl}';
+    }
     // The overall board already reads "on Hywill"; every other one needs it added.
     final where = title.scope == 'overall' ? '' : ' on Hywill';
     return "I'm ${title.inSentence}$where! 🏆 Practise for $examText with me: ${AppConfig.siteUrl}";
@@ -157,7 +184,7 @@ class CertificatePainter extends CustomPainter {
       _image(canvas, logo, Rect.fromLTWH(card.left + 70, card.bottom - lh - 64, lw, lh));
     }
 
-    _rosette(canvas, w / 2, card.top + 60, data.title.rank);
+    _rosette(canvas, w / 2, card.top + 60, data.title?.rank);
 
     // The words.
     _text(canvas, 'Well done,', _body(34, FontWeight.w600, AppColors.ink500), w / 2, 500);
@@ -183,17 +210,17 @@ class CertificatePainter extends CustomPainter {
     );
 
     var y = nameBaseline + 120;
-    for (final line in _wrap(data.title.text, _display(54, AppColors.brand600, FontWeight.w700), 820).take(2)) {
+    for (final line in _wrap(data.heading, _display(54, AppColors.brand600, FontWeight.w700), 820).take(2)) {
       _text(canvas, line, _display(54, AppColors.brand600, FontWeight.w700), w / 2, y);
       y += 62;
     }
 
-    _text(canvas, data.title.standing, _body(30, FontWeight.w600, AppColors.ink500), w / 2, y + 6, maxWidth: 820);
+    _text(canvas, data.standing, _body(30, FontWeight.w600, AppColors.ink500), w / 2, y + 6, maxWidth: 820);
     y += 50;
 
     // The school, when the title has not already named it.
     final school = data.school;
-    if (school != null && school.isNotEmpty && data.title.scope != 'school') {
+    if (school != null && school.isNotEmpty && data.title?.scope != 'school') {
       _text(canvas, school, _body(30, FontWeight.w600, AppColors.ink500), w / 2, y + 6, maxWidth: 820);
       y += 46;
     }
@@ -210,9 +237,12 @@ class CertificatePainter extends CustomPainter {
 
     // Under the card, on the purple: the invitation.
     // The leaderboard offers a certificate at any place, so only claim what is true.
-    final boast = data.title.isTopper
+    final title = data.title;
+    final boast = title == null
+        ? 'I finished the whole quiz on Hywill!'
+        : title.isTopper
         ? "I'm a topper on Hywill!"
-        : data.title.rank <= 10
+        : title.rank <= 10
             ? "I'm in the top 10 on Hywill!"
             : "I'm on the Hywill leaderboard!";
     _text(
@@ -238,7 +268,7 @@ class CertificatePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CertificatePainter old) =>
-      old.data.title != data.title || old.data.name != data.name || old.images != images;
+      old.data.title != data.title || old.data.completion != data.completion || old.data.name != data.name || old.images != images;
 
   // --- text -----------------------------------------------------------------
 
@@ -316,7 +346,7 @@ class CertificatePainter extends CustomPainter {
 
   /// The medal: a scalloped gold rosette with two ribbon tails, the place
   /// ("1st", "4th", "10th") in the middle. The one loud thing on the paper.
-  static void _rosette(Canvas canvas, double cx, double cy, int rank) {
+  static void _rosette(Canvas canvas, double cx, double cy, int? rank) {
     void tail(double dx, Color colour) {
       canvas.drawPath(
         Path()
@@ -347,6 +377,19 @@ class CertificatePainter extends CustomPainter {
     final ring = Paint()..color = AppColors.accent300;
     for (var a = 0.0; a < math.pi * 2; a += 12 / 84) {
       canvas.drawCircle(Offset(cx + math.cos(a) * 84, cy + math.sin(a) * 84), 2, ring);
+    }
+
+    // No place to print - the day was finished, not won: a star instead.
+    if (rank == null) {
+      final star = Path();
+      for (var i = 0; i < 10; i++) {
+        final a = math.pi * i / 5 - math.pi / 2;
+        final r = i.isEven ? 62.0 : 27.0;
+        final p = Offset(cx + math.cos(a) * r, cy + 4 + math.sin(a) * r);
+        i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(star..close(), Paint()..color = AppColors.brand800);
+      return;
     }
 
     // The place: a big number and a small raised suffix, centred together.
@@ -426,6 +469,7 @@ Future<void> showTopperCertificate(
   BuildContext context, {
   required String name,
   required List<TopperTitle> titles,
+  DayCompletion? completion,
   String? school,
   String? gender,
   String? exam,
@@ -433,7 +477,14 @@ Future<void> showTopperCertificate(
   return showUiSheet<void>(
     context,
     title: 'Your certificate',
-    builder: (_) => TopperCertificateSheet(name: name, titles: titles, school: school, gender: gender, exam: exam),
+    builder: (_) => TopperCertificateSheet(
+      name: name,
+      titles: titles,
+      completion: completion,
+      school: school,
+      gender: gender,
+      exam: exam,
+    ),
   );
 }
 
@@ -442,6 +493,7 @@ class TopperCertificateSheet extends StatefulWidget {
     super.key,
     required this.name,
     required this.titles,
+    this.completion,
     this.school,
     this.gender,
     this.exam,
@@ -451,7 +503,9 @@ class TopperCertificateSheet extends StatefulWidget {
   });
 
   final String name;
+  /// Empty when this is for finishing a special day.
   final List<TopperTitle> titles;
+  final DayCompletion? completion;
   final String? school;
   final String? gender;
   final String? exam;
@@ -478,11 +532,12 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
   /// only that button shows the spinner.
   String? _busy;
   String? _note;
-  final _issuedOn = DateTime.now();
+  late final _issuedOn = widget.completion?.completedAt ?? DateTime.now();
 
   CertificateData get _data => CertificateData(
     name: widget.name,
-    title: widget.titles[_selected.clamp(0, widget.titles.length - 1)],
+    title: widget.titles.isEmpty ? null : widget.titles[_selected.clamp(0, widget.titles.length - 1)],
+    completion: widget.completion,
     school: widget.school,
     gender: widget.gender,
     exam: widget.exam,
@@ -583,7 +638,7 @@ class _TopperCertificateSheetState extends State<TopperCertificateSheet> {
                   )
                 : Semantics(
                     image: true,
-                    label: 'Certificate: ${widget.name}, ${data.title.text}',
+                    label: 'Certificate: ${widget.name}, ${data.heading}',
                     child: CustomPaint(painter: CertificatePainter(data, images)),
                   ),
           ),

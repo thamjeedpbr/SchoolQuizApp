@@ -187,6 +187,10 @@ class FeedSource extends PlaySource {
 }
 
 /// `useGroupFeed` - one curated set, fetched once and walked in order.
+///
+/// A special day comes five at a time (`?sets=1`): when the five run out it is
+/// fetched again, so [group] holds the new report and the next five wait in the
+/// queue - [exhausted] stays true until [loadNext] starts them.
 class GroupFeedSource extends PlaySource {
   GroupFeedSource(super.api, this.groupId);
 
@@ -194,12 +198,39 @@ class GroupFeedSource extends PlaySource {
   QuestionGroupDetail? group;
   final List<FeedQuestion> _queue = [];
 
-  /// Counts the whole group, including earlier sittings.
+  /// Answered since the group was last fetched - its own counts have the rest.
+  int _sinceLoad = 0;
+
+  /// The five being played on a special day, the whole group otherwise.
+  /// Counts earlier sittings either way.
   @override
   SetPosition get position {
-    final total = group?.progress.total ?? 0;
-    final done = (group?.progress.answered ?? 0) + answered;
+    final g = group;
+    // Between sets: the whole day, not the next five that have not begun.
+    final report = g?.report;
+    if (exhausted && report != null) return (done: report.attended, total: report.total);
+
+    var before = g?.progress.answered ?? 0;
+    var total = g?.progress.total ?? 0;
+
+    if (g != null && g.sets.isNotEmpty) {
+      // Every question attended: these are the missed ones, a set of their own.
+      final set = g.sets.where((s) => s.number == g.currentSet).firstOrNull;
+      before = set?.attended ?? 0;
+      total = set?.total ?? g.questions.length;
+    }
+
+    final done = before + _sinceLoad;
     return (done: done > total ? total : done, total: total);
+  }
+
+  Future<void> _fetch() async {
+    final g = QuestionGroupDetail.fromJson(asMap(await api.get('question-groups/$groupId?sets=1')) ?? const {});
+    group = g;
+    _queue
+      ..clear()
+      ..addAll(g.questions);
+    _sinceLoad = 0;
   }
 
   Future<void> _load() async {
@@ -208,11 +239,7 @@ class GroupFeedSource extends PlaySource {
     notifyListeners();
 
     try {
-      final g = QuestionGroupDetail.fromJson(asMap(await api.get('question-groups/$groupId')) ?? const {});
-      group = g;
-      _queue
-        ..clear()
-        ..addAll(g.questions);
+      await _fetch();
       _take();
     } on ApiError catch (e) {
       if (e.code == 'FEATURE_LOCKED') {
@@ -240,11 +267,32 @@ class GroupFeedSource extends PlaySource {
   /// built it.
   @override
   Future<void> loadNext(int? subjectId, String? type) async {
+    final shown = result;
     result = null;
     _clearError();
 
     if (group == null) {
       await _load();
+      return;
+    }
+
+    // The last of the five: fetch where that leaves the day before saying so.
+    if (group!.sets.isNotEmpty && _queue.isEmpty && !exhausted) {
+      loading = true;
+      notifyListeners();
+      try {
+        await _fetch();
+        question = null;
+        exhausted = true;
+      } catch (e) {
+        // The verdict goes back up, so "Next question" tries again - an
+        // answered question must not come back asking to be answered.
+        result = shown;
+        _setError(e, 'Could not open the next questions.');
+      } finally {
+        loading = false;
+        notifyListeners();
+      }
       return;
     }
 
@@ -271,6 +319,7 @@ class GroupFeedSource extends PlaySource {
       result = r;
 
       answered += 1;
+      _sinceLoad += 1;
       if (r.isCorrect) correct += 1;
       nextReviewAt = r.nextReviewAt;
     } on ApiError catch (e) {

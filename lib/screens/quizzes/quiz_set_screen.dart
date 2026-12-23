@@ -8,6 +8,7 @@ import '../../services/features.dart';
 import '../../router.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/quiz/special_day.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/subscription/subscription_required_prompt.dart';
 import '../../widgets/ui/ui.dart';
@@ -44,7 +45,7 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
   Future<void> _load() async {
     final api = context.read<ApiClient>();
     try {
-      final data = asMap(await api.get('question-groups/${widget.id}'));
+      final data = asMap(await api.get('question-groups/${widget.id}?sets=1'));
       if (!mounted) return;
       setState(() {
         _group = data == null ? null : QuestionGroupDetail.fromJson(data);
@@ -126,36 +127,40 @@ class _QuizSetScreenState extends State<QuizSetScreen> {
             Text(group.description!, style: AppText.body(size: AppText.base, color: AppColors.ink600)),
             gap,
           ],
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(color: AppColors.brand100, borderRadius: AppRadii.pillBorder),
-              child: Text(
-                '${group.progress.answered} / ${group.progress.total} answered',
-                style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
+          if (group.report != null)
+            SpecialDayView(group: group, onPlay: () => _start(group.id))
+          else ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: AppColors.brand100, borderRadius: AppRadii.pillBorder),
+                child: Text(
+                  '${group.progress.answered} / ${group.progress.total} answered',
+                  style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
+                ),
               ),
             ),
-          ),
-          gap,
-          QuizGroupContent(group: group),
-          gap,
-          // Nothing left: a finish line, not an error.
-          if (group.questions.isEmpty)
-            UiEmptyState(
-              emoji: '🏁',
-              title: 'You have finished this set',
-              description: 'Every question here is done. They will not be asked again — the ones you got wrong '
-                  'come back in your ordinary practice when they are due.',
-              child: UiButton(label: 'Back to home', onPressed: () => context.go('/app')),
-            )
-          else
-            UiButton(
-              label: group.progress.answered > 0 ? 'Carry on' : 'Start the questions',
-              size: UiButtonSize.lg,
-              block: true,
-              onPressed: () => _start(group.id),
-            ),
+            gap,
+            QuizGroupContent(group: group),
+            gap,
+            // Nothing left: a finish line, not an error.
+            if (group.questions.isEmpty)
+              UiEmptyState(
+                emoji: '🏁',
+                title: 'You have finished this set',
+                description: 'Every question here is done. They will not be asked again — the ones you got wrong '
+                    'come back in your ordinary practice when they are due.',
+                child: UiButton(label: 'Back to home', onPressed: () => context.go('/app')),
+              )
+            else
+              UiButton(
+                label: group.progress.answered > 0 ? 'Carry on' : 'Start the questions',
+                size: UiButtonSize.lg,
+                block: true,
+                onPressed: () => _start(group.id),
+              ),
+          ],
         ],
       ],
     );

@@ -25,6 +25,7 @@ import '../../services/sound.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/quiz/quiz.dart';
+import '../../widgets/quiz/special_day.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/subscription/subscription_required_prompt.dart';
 import '../../widgets/ui/countdown.dart';
@@ -903,6 +904,20 @@ class _PlayViewState extends State<_PlayView> {
             ]),
           ],
         ),
+      );
+    }
+
+    // Five of a special day done: how they went, and the next five.
+    if (_feed.exhausted && group?.report != null) {
+      return SpecialDaySetDone(
+        group: group!,
+        marks: _setMarks,
+        points: _setPoints,
+        level: _setLevel,
+        badges: _setBadges,
+        onNext: () => unawaited(_resume()),
+        // Usually opened from the day's own page; a link can land here directly.
+        onReport: () => context.canPop() ? context.pop() : context.go('/app/quizzes/${group.id}'),
       );
     }
 
