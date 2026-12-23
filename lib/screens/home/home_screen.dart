@@ -11,6 +11,7 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/app/push_card.dart';
+import '../../widgets/app/push_prompt.dart';
 import '../../widgets/app/welcome_guide.dart';
 import '../../widgets/app_header/app_header.dart';
 import '../../widgets/dashboard/action_grid.dart';
@@ -59,9 +60,29 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadAll();
     // The bell lights up while the screen is open, not only on the next visit.
     _received.addListener(_loadUnread);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) maybeShowWelcomeGuide(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final leaving = await maybeShowWelcomeGuide(context);
+      if (!leaving) _askAboutPush();
     });
+  }
+
+  /// Runs again when any of these changes: this screen comes back to the front,
+  /// the profile is completed, or Firebase is ready (it starts after the first
+  /// frame). Whichever is last lets the question through.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ModalRoute.isCurrentOf(context);
+    Provider.of<AuthStore>(context);
+    Provider.of<PushService>(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askAboutPush());
+  }
+
+  void _askAboutPush() {
+    // A certificate is about to open by itself.
+    if (!mounted || widget.openCertificate) return;
+    maybeAskAboutPush(context).ignore();
   }
 
   @override
