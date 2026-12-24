@@ -122,11 +122,10 @@ class PointsPill extends StatefulWidget {
   State<PointsPill> createState() => _PointsPillState();
 }
 
-class _PointsPillState extends State<PointsPill> with TickerProviderStateMixin {
-  late final AnimationController _count = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+class _PointsPillState extends State<PointsPill> with SingleTickerProviderStateMixin {
+  late final AnimationController _count = AnimationController(vsync: this, duration: Motion.slow);
   late int _from = widget.points;
   late int _to = widget.points;
-  bool _bumping = false;
 
   @override
   void didUpdateWidget(PointsPill old) {
@@ -136,16 +135,12 @@ class _PointsPillState extends State<PointsPill> with TickerProviderStateMixin {
     _from = _shown;
     _to = widget.points;
 
-    if (reduceMotion(context)) {
+    if (Motion.reduced(context)) {
       _from = _to;
       _count.value = 1;
       return;
     }
 
-    setState(() => _bumping = true);
-    Future.delayed(const Duration(milliseconds: 450), () {
-      if (mounted) setState(() => _bumping = false);
-    });
     _count.forward(from: 0);
   }
 
@@ -165,10 +160,10 @@ class _PointsPillState extends State<PointsPill> with TickerProviderStateMixin {
     return Semantics(
       label: '${widget.points} points this session',
       excludeSemantics: true,
-      child: AnimatedScale(
-        scale: _bumping ? 1.1 : 1,
-        duration: motionDuration(context, const Duration(milliseconds: 300)),
-        curve: twEase,
+      child: Pulse(
+        trigger: widget.points,
+        peak: 1.12,
+        duration: Motion.enter,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
@@ -228,8 +223,8 @@ class QuizSetTimer extends StatelessWidget {
                 label: '$clock left in this set',
                 excludeSemantics: true,
                 child: AnimatedDefaultTextStyle(
-                  duration: motionDuration(context, twDuration),
-                  curve: twEase,
+                  duration: Motion.of(context, Motion.fast),
+                  curve: Motion.standard,
                   style: AppText.display(size: AppText.sm, color: urgent ? AppColors.accent600 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),
@@ -248,12 +243,12 @@ class QuizSetTimer extends StatelessWidget {
             alignment: Alignment.centerLeft,
             // Linear, not eased: a clock that slows as it empties is lying.
             child: AnimatedFractionallySizedBox(
-              duration: motionDuration(context, const Duration(milliseconds: 200)),
+              duration: Motion.of(context, Motion.base),
               curve: Curves.linear,
               widthFactor: fraction.clamp(0.0, 1.0),
               heightFactor: 1,
               child: AnimatedContainer(
-                duration: motionDuration(context, const Duration(milliseconds: 200)),
+                duration: Motion.of(context, Motion.base),
                 decoration: BoxDecoration(color: tone, borderRadius: AppRadii.pillBorder),
               ),
             ),
@@ -320,7 +315,7 @@ class QuizAutoSubmitBar extends StatelessWidget {
             alignment: Alignment.centerLeft,
             // Eases across the gaps between the 40ms ticks; none under reduced motion.
             child: AnimatedFractionallySizedBox(
-              duration: motionDuration(context, const Duration(milliseconds: 75)),
+              duration: Motion.of(context, const Duration(milliseconds: 75)),
               curve: Curves.linear,
               widthFactor: progress.clamp(0.0, 1.0),
               heightFactor: 1,

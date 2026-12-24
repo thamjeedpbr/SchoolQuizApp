@@ -210,28 +210,3 @@ abstract final class JourneyArt {
 <path d="M69 1h7l-2 2.5 2 2.5h-7Z" fill="$_pink500"/>
 ''');
 }
-
-// ---------------------------------------------------------------------------
-// Motion helpers - the CSS keyframes, evaluated against one shared clock.
-// ---------------------------------------------------------------------------
-
-/// Progress 0..1 through a looping animation of [period] seconds at time [t].
-/// [delay] is the CSS `animation-delay` (negative starts part-way through).
-double loopAt(double t, double period, [double delay = 0]) => ((t - delay) % period) / period;
-
-/// A keyframed value: [stops] are 0..1 offsets, [values] what to hold there,
-/// and [curve] the timing function applied per segment, as CSS does.
-double keyframes(double p, List<double> stops, List<double> values, [Curve curve = Curves.linear]) {
-  if (p <= stops.first) return values.first;
-  for (var i = 1; i < stops.length; i++) {
-    if (p <= stops[i]) {
-      final span = stops[i] - stops[i - 1];
-      final local = span <= 0 ? 1.0 : (p - stops[i - 1]) / span;
-      return values[i - 1] + (values[i] - values[i - 1]) * curve.transform(local.clamp(0.0, 1.0));
-    }
-  }
-  return values.last;
-}
-
-/// `ease-in-out` back and forth: 0 at the ends, 1 at the middle.
-double pingPong(double p) => keyframes(p, const [0, 0.5, 1], const [0, 1, 0], Curves.easeInOut);

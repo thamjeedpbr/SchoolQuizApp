@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,7 +150,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     if (!mounted || _walking || widget.levels.isEmpty) return;
 
     if (_standing < _current) {
-      if (MediaQuery.disableAnimationsOf(context)) {
+      if (Motion.reduced(context)) {
         setState(() => _standing = _current);
         _position.value = _current.toDouble();
       } else {
@@ -162,7 +164,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
             return;
           }
         }
-        await Future<void>.delayed(const Duration(milliseconds: 350));
+        await Future<void>.delayed(Motion.enter);
 
         while (mounted && _standing < _current) {
           final from = _standing;
@@ -187,10 +189,11 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
             _moving = false;
             _opened = from + 1;
           });
-          if (_standing < _current) await Future<void>.delayed(const Duration(milliseconds: 450));
+          HapticFeedback.lightImpact();
+          if (_standing < _current) await Future<void>.delayed(Motion.enter);
         }
-        _walking = false;
         if (!mounted) return;
+        setState(() => _walking = false);
         context.read<Sound>().levelUp();
       }
     }
@@ -215,7 +218,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Reduced motion freezes all of it, as main.css does on the web.
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = Motion.reduced(context);
     if (reduce && _ticker.isActive) {
       _ticker.stop();
       _time.value = 0;
@@ -302,14 +305,23 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                   ),
                 ),
 
-                // Light coming off the road already walked.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _MotePainter(motes: _motes(points, _standing, sx), time: _time, intro: _intro),
+                // Light coming off the road already walked - and nothing at all,
+                // not even a tick, before there is any.
+                if (_standing >= 1)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _MotePainter(
+                            motes: _motes(points, _standing, sx),
+                            glint: _moving || _walking ? null : _glintAt(points, sx),
+                            time: _time,
+                            intro: _intro,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
 
                 if (points.isNotEmpty)
                   _fadeIn(0, 0.2, _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx)),
@@ -332,40 +344,51 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                     child: IgnorePointer(
                       child: AnimatedBuilder(
                         animation: Listenable.merge([_position, _time, _intro]),
-                        child: JourneyPin(student: student),
+                        child: RepaintBoundary(child: JourneyPin(student: student)),
                         builder: (_, child) {
-                          final at = _pinAt(points, _position.value, sx);
+                          final pin = _pinAt(points, _position.value, sx);
                           // Drops in once the road is drawn, then bobs gently
                           // while standing still - "you are here".
-                          final drop = _slice(_intro.value, 0.78, 1, Curves.bounceOut);
+                          final drop = segment(_intro.value, 0.78, 1, Curves.bounceOut);
                           final idle = _moving || _walking ? 0.0 : pingPong(loopAt(_time.value, 1.6));
-                          final lift = -60 * (1 - drop) - 7 * idle;
+                          // 0 on the ground, 1 at the top of a hop or a bob.
+                          final air = math.max(pin.hop, idle * 0.5);
+                          final lift = -60 * (1 - drop) - 7 * idle - 26 * pin.hop;
                           return Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              // Its shadow on the disc, shrinking as it lifts.
+                              // Its shadow stays on the ground, shrinking and
+                              // fading as the pin leaves it.
                               Positioned(
-                                left: at.dx - 12,
-                                top: at.dy - 4,
-                                child: Opacity(
-                                  opacity: (0.35 * drop * (1 - 0.5 * idle)).clamp(0.0, 1.0),
-                                  child: Transform.scale(
-                                    scale: 1 - 0.3 * idle,
-                                    child: Container(
-                                      width: 24,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.brand900,
-                                        borderRadius: BorderRadius.all(Radius.elliptical(12, 4)),
-                                      ),
+                                left: pin.at.dx - 12,
+                                top: pin.at.dy - 4,
+                                child: Transform.scale(
+                                  scale: 1 - 0.4 * air,
+                                  child: Container(
+                                    width: 24,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.brand900
+                                          .withValues(alpha: (0.35 * drop * (1 - 0.6 * air)).clamp(0.0, 1.0)),
+                                      borderRadius: const BorderRadius.all(Radius.elliptical(12, 4)),
                                     ),
                                   ),
                                 ),
                               ),
                               Positioned(
-                                left: at.dx - JourneyPin.width / 2,
-                                top: at.dy - JourneyPin.height + lift,
-                                child: Opacity(opacity: drop.clamp(0.0, 1.0), child: child),
+                                left: pin.at.dx - JourneyPin.width / 2,
+                                top: pin.at.dy - JourneyPin.height + lift,
+                                child: Opacity(
+                                  opacity: drop.clamp(0.0, 1.0),
+                                  // Leans into the walk and squashes as it
+                                  // lands, pivoting on its tip.
+                                  child: Transform(
+                                    alignment: Alignment.bottomCenter,
+                                    transform: Matrix4.rotationZ(pin.lean)
+                                      ..scaleByDouble(1 + pin.squash * 0.5, 1 - pin.squash, 1, 1),
+                                    child: child,
+                                  ),
+                                ),
                               ),
                             ],
                           );
@@ -383,14 +406,36 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     });
   }
 
-  /// The pin's tip: on the disc's upper half, or mid-hop along the road.
-  Offset _pinAt(List<Offset> points, double position, double sx) {
+  /// Hops a stage. Three, landing on the ground at both ends.
+  static const _hops = 3;
+
+  /// Where the pin's tip rests - on the disc's upper half, or along the road -
+  /// and how it is carrying itself there.
+  ///
+  /// `hop` is 0 on the ground and 1 at the top of a hop; `squash` is how far it
+  /// flattens as it touches down; `lean` is the tilt into the direction of
+  /// travel, in radians.
+  ({Offset at, double hop, double squash, double lean}) _pinAt(List<Offset> points, double position, double sx) {
     final i = position.floor().clamp(0, points.length - 1);
     final t = position - i;
-    final at = t > 0 && i + 1 < points.length ? _roadHead(points[i], points[i + 1], t).last : points[i];
-    // Three little hops a stage, on the ground at both ends.
-    final hop = math.sin(t * math.pi * 3).abs();
-    return Offset(at.dx * sx, at.dy - 22 - hop * 26);
+    if (t <= 0 || i + 1 >= points.length) {
+      return (at: Offset(points[i].dx * sx, points[i].dy - 22), hop: 0, squash: 0, lean: 0);
+    }
+
+    final at = _roadHead(points[i], points[i + 1], t).last;
+    final hop = math.sin(t * math.pi * _hops).abs();
+    // The last sliver before each touch-down, and the first after it.
+    final squash = 0.14 * math.pow(1 - hop, 6);
+    // Into the bend: the road runs left or right of straight down.
+    final heading = (points[i + 1].dx - points[i].dx).sign;
+    final lean = heading * 0.16 * math.sin(t * math.pi);
+    return (at: Offset(at.dx * sx, at.dy - 22), hop: hop, squash: squash.toDouble(), lean: lean);
+  }
+
+  /// The glint's path down the gold road: the milestones walked, in pixels.
+  List<Offset>? _glintAt(List<Offset> points, double sx) {
+    if (_standing < 1 || points.length < 2) return null;
+    return [for (var i = 0; i <= _standing && i < points.length; i++) Offset(points[i].dx * sx, points[i].dy)];
   }
 
   Widget _node(int i, Offset point, double sx) {
@@ -436,7 +481,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
         animation: _intro,
         child: child.child,
         builder: (_, inner) {
-          final k = _slice(_intro.value, from, to);
+          final k = segment(_intro.value, from, to, Curves.easeOutCubic);
           return Opacity(opacity: k, child: Transform.translate(offset: Offset(0, 10 * (1 - k)), child: inner));
         },
       ),
@@ -467,7 +512,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                     valueListenable: _time,
                     child: const Text('🚩', style: TextStyle(fontSize: 12, height: 1.3)),
                     builder: (_, t, child) => Transform.rotate(
-                      angle: (-12 + 24 * pingPong(loopAt(t, 2.4))) * math.pi / 180,
+                      angle: deg(-12 + 24 * pingPong(loopAt(t, 2.4))),
                       alignment: Alignment.bottomLeft,
                       child: child,
                     ),
@@ -682,18 +727,20 @@ class JourneyPin extends StatelessWidget {
   }
 }
 
-/// Twelve sparks thrown out from the point this is placed on, once.
+/// A level opening: a gold ring rolls out from the disc and two rings of
+/// sparks fly after it, once.
 class _OpenSparks extends StatelessWidget {
   const _OpenSparks({super.key});
 
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeOut,
-        builder: (_, t, _) => CustomPaint(painter: _SparkPainter(t)),
+      // Finished, and so painting nothing, at once under reduced motion.
+      child: Entrance(
+        duration: Motion.slow,
+        curve: Curves.linear,
+        builder: (t, _) => CustomPaint(painter: _SparkPainter(t)),
+        child: const SizedBox.shrink(),
       ),
     );
   }
@@ -703,12 +750,38 @@ class _SparkPainter extends CustomPainter {
   _SparkPainter(this.t);
   final double t;
 
+  static const _count = 12;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (t >= 1) return;
-    final paint = Paint()..color = AppColors.accent300.withValues(alpha: 1 - t);
-    for (var i = 0; i < 12; i++) {
-      canvas.drawCircle(Offset.fromDirection(i / 12 * 2 * math.pi, 74 * t), 5 * (1 - t), paint);
+
+    // The ring: out fast, thinning as it goes.
+    final ring = segment(t, 0, 0.6, Motion.out);
+    if (ring < 1) {
+      canvas.drawCircle(
+        Offset.zero,
+        lerp(JourneyNode.disc / 2, 78, ring),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = lerp(7, 1, ring)
+          ..color = AppColors.accent300.withValues(alpha: 0.9 * (1 - ring)),
+      );
+    }
+
+    // The sparks: every other one smaller, later and whiter, so the burst has
+    // depth rather than being one ring of dots.
+    final paint = Paint();
+    for (var i = 0; i < _count; i++) {
+      final near = i.isOdd;
+      final k = segment(t, near ? 0.12 : 0, near ? 0.9 : 1, Motion.out);
+      if (k <= 0 || k >= 1) continue;
+      paint.color = (near ? AppColors.white : AppColors.accent300).withValues(alpha: 1 - k);
+      canvas.drawCircle(
+        Offset.fromDirection(i / _count * 2 * math.pi, (near ? 52 : 84) * k),
+        (near ? 3.5 : 5.5) * (1 - k),
+        paint,
+      );
     }
   }
 
@@ -724,10 +797,18 @@ class _Mote {
 }
 
 class _MotePainter extends CustomPainter {
-  _MotePainter({required this.motes, required this.time, required this.intro}) : super(repaint: time);
+  _MotePainter({required this.motes, required this.glint, required this.time, required this.intro})
+      : super(repaint: time);
   final List<_Mote> motes;
+
+  /// The milestones the glint runs through, or null when there is none.
+  final List<Offset>? glint;
   final ValueListenable<double> time;
   final Animation<double> intro;
+
+  /// Seconds the glint spends on one stretch, and resting between runs.
+  static const _glintStretch = 0.5;
+  static const _glintRest = 4.5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -744,10 +825,26 @@ class _MotePainter extends CustomPainter {
       paint.color = AppColors.white.withValues(alpha: o);
       canvas.drawCircle(Offset(m.x, m.y + 3 - 18 * e), 3 * (0.4 + 0.6 * e), paint);
     }
+
+    // A glint of light running down the gold road, then a rest.
+    final path = glint;
+    if (path == null) return;
+    final stretches = path.length - 1;
+    final run = stretches * _glintStretch;
+    final at = t % (run + _glintRest);
+    if (at >= run) return;
+    final along = at / _glintStretch;
+    final i = along.floor().clamp(0, stretches - 1);
+    final spot = _roadHead(path[i], path[i + 1], along - i).last;
+    // Fades in over the first stretch and out over the last.
+    final o = math.min(1.0, math.min(along, stretches - along) * 2);
+    canvas
+      ..drawCircle(spot, 9, paint..color = AppColors.white.withValues(alpha: 0.35 * o))
+      ..drawCircle(spot, 4.5, paint..color = AppColors.white.withValues(alpha: 0.9 * o));
   }
 
   @override
-  bool shouldRepaint(_MotePainter old) => old.motes != motes;
+  bool shouldRepaint(_MotePainter old) => old.motes != motes || old.glint != glint;
 }
 
 /// Five strokes make a road rather than a line, widest first: the shadow it
@@ -829,19 +926,26 @@ class _RoadPainter extends CustomPainter {
     }
   }
 
+  /// The whole road, measured once per painter rather than once per frame.
+  /// It is one unbroken line, so one metric covers it.
+  late final Path? _full = _road(0, points.length - 1);
+  late final PathMetric? _fullMetric = _full?.computeMetrics().firstOrNull;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final full = _road(0, points.length - 1);
-    if (full == null) return;
+    final full = _full;
+    final metric = _fullMetric;
+    if (full == null || metric == null) return;
     final fraction = drawn();
     if (fraction <= 0) return;
-    final whole = _upTo(full, fraction);
+    final reached = metric.length * fraction;
+    final whole = fraction >= 1 ? full : metric.extractPath(0, reached);
 
     // The gold follows the drawing pen: never past where the road has reached.
     var walked = _walked();
     if (walked != null && fraction < 1) {
       final walkedLength = _length(walked);
-      if (walkedLength > 0) walked = _upTo(walked, (_length(full) * fraction / walkedLength).clamp(0.0, 1.0));
+      if (walkedLength > 0) walked = _upTo(walked, (reached / walkedLength).clamp(0.0, 1.0));
     }
 
     canvas
@@ -858,17 +962,20 @@ class _RoadPainter extends CustomPainter {
     }
 
     _dots(canvas, whole, AppColors.ink400.withValues(alpha: 0.55));
+
+    // While the road is still drawing, a bright tip leads the eye down it.
+    if (fraction < 1) {
+      final at = metric.getTangentForOffset(reached)?.position;
+      if (at != null) {
+        canvas
+          ..drawCircle(at, 17, Paint()..color = AppColors.accent300.withValues(alpha: 0.45))
+          ..drawCircle(at, 9, Paint()..color = AppColors.white);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_RoadPainter old) => old.points != points || old.sx != sx;
-}
-
-/// The slice [start]..[end] of a 0..1 intro, eased.
-double _slice(double t, double start, double end, [Curve curve = Curves.easeOutCubic]) {
-  if (t <= start) return 0;
-  if (t >= end) return 1;
-  return curve.transform((t - start) / (end - start));
 }
 
 /// Scales and fades [child] up over its slice of the shared intro. Once the
@@ -896,7 +1003,7 @@ class _PopIn extends StatelessWidget {
       builder: (_, child) {
         // The same two wrappers at rest as in motion, so the node underneath
         // keeps its state when the intro finishes.
-        final k = _slice(intro.value, start, end, Curves.easeOutBack);
+        final k = segment(intro.value, start, end, Curves.easeOutBack);
         return Opacity(
           opacity: k.clamp(0.0, 1.0),
           child: Transform.scale(scale: 0.3 + 0.7 * k, alignment: alignment, child: child),

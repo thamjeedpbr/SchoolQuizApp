@@ -17,7 +17,7 @@ import 'journey_art.dart';
 /// Three states, three treatments, and none of them is green:
 ///
 ///   done     solid purple, gold tick    a place they have been
-///   current  accent pink, pinging ring  the one thing to tap
+///   current  accent pink, glow, ripples and a turning ring  the one thing to tap
 ///   locked   flat grey, padlock         visible, but plainly not yet
 ///
 /// A level already reached wears a gold NEW badge while new questions wait on
@@ -61,6 +61,12 @@ class JourneyNode extends StatefulWidget {
 }
 
 class _JourneyNodeState extends State<JourneyNode> {
+  /// One beat of the current level's glow; a ripple leaves every half beat.
+  static const _rippleSeconds = 2.2;
+
+  /// How far past the disc a ripple travels before it has faded.
+  static const _rippleReach = JourneyNode.disc * 0.35;
+
   bool _down = false;
 
   JourneyLevel get level => widget.level;
@@ -139,22 +145,24 @@ class _JourneyNodeState extends State<JourneyNode> {
 
     // The current disc breathes - the one thing on the screen to tap.
     if (isCurrent) {
-      discFace = ValueListenableBuilder<double>(
-        valueListenable: widget.time,
-        child: RepaintBoundary(child: discFace),
-        builder: (_, t, child) => Transform.scale(scale: 1 + 0.07 * pingPong(loopAt(t, 2.6)), child: child),
+      discFace = RepaintBoundary(
+        child: ValueListenableBuilder<double>(
+          valueListenable: widget.time,
+          child: RepaintBoundary(child: discFace),
+          builder: (_, t, child) => Transform.scale(scale: 1 + 0.07 * pingPong(loopAt(t, 2.6)), child: child),
+        ),
       );
     }
 
     if (widget.justOpened) {
-      discFace = TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 700),
-        child: discFace,
-        builder: (_, t, child) => Transform.scale(
+      discFace = Entrance(
+        duration: Motion.slow,
+        curve: Curves.linear,
+        builder: (t, child) => Transform.scale(
           scale: keyframes(t, const [0, 0.45, 0.7, 1], const [0.6, 1.35, 0.94, 1], Curves.easeOut),
           child: child,
         ),
+        child: discFace,
       );
     }
 
@@ -177,7 +185,7 @@ class _JourneyNodeState extends State<JourneyNode> {
                     valueListenable: widget.time,
                     builder: (_, t, _) {
                       // Frozen under reduced motion: a steady, gentle halo.
-                      final k = t == 0 ? 0.5 : pingPong(loopAt(t, 2.6));
+                      final k = t == 0 ? 0.5 : pingPong(loopAt(t, _rippleSeconds));
                       return Transform.scale(
                         scale: 0.9 + 0.15 * k,
                         child: DecoratedBox(
@@ -200,26 +208,39 @@ class _JourneyNodeState extends State<JourneyNode> {
               ),
             ),
 
-          // The ping is a sibling of the disc, so the tap target never grows.
+          // Two ripples leaving the disc half a beat apart, so the "here"
+          // signal never blinks off. Painted, not built: nothing rebuilds per
+          // frame, and the tap target never grows.
           if (isCurrent)
-            Positioned.fill(
-              child: ValueListenableBuilder<double>(
-                valueListenable: widget.time,
-                builder: (_, t, _) {
-                  final p = const Cubic(0, 0, 0.2, 1).transform(loopAt(t, 1));
-                  return Opacity(
-                    opacity: t == 0 ? 0 : (1 - p),
-                    child: Transform.scale(
-                      scale: 1 + p,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.pink400.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                  );
-                },
+            Positioned(
+              left: -_rippleReach,
+              top: -_rippleReach,
+              right: -_rippleReach,
+              bottom: -_rippleReach,
+              child: IgnorePointer(
+                child: RepaintBoundary(child: CustomPaint(painter: _RipplePainter(widget.time))),
+              ),
+            ),
+
+          // A dashed ring turning slowly round the disc - the one thing on the
+          // map that is always moving, so the eye finds it first. Painted once;
+          // only its angle changes.
+          if (isCurrent)
+            Positioned(
+              left: -8,
+              top: -8,
+              right: -8,
+              bottom: -8,
+              // A boundary each side of the turn: the ring is painted once, and
+              // turning it never repaints the node around it.
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: widget.time,
+                    child: const RepaintBoundary(child: CustomPaint(painter: _OrbitPainter())),
+                    builder: (_, t, child) => Transform.rotate(angle: loopAt(t, 12) * 2 * math.pi, child: child),
+                  ),
+                ),
               ),
             ),
 
@@ -240,33 +261,38 @@ class _JourneyNodeState extends State<JourneyNode> {
             ),
           ),
 
-          AnimatedScale(
-            scale: _down ? 0.95 : 1,
-            duration: const Duration(milliseconds: 200),
-            child: discFace,
-          ),
+          PressScale(down: _down, scale: 0.94, child: discFace),
 
-          // Status pip: gold tick for cleared, grey padlock for locked.
-          if (!isCurrent)
-            Positioned(
-              right: -4,
-              bottom: -2,
-              child: Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: level.state == 'done' ? AppColors.accent400 : AppColors.ink400,
-                  border: Border.all(color: AppColors.white, width: 2),
-                ),
-                child: SvgPicture.string(
-                  level.state == 'done' ? _tick : _padlock,
-                  width: 14,
-                  height: 14,
-                ),
-              ),
+          // Status pip: gold tick for cleared, grey padlock for locked. It pops
+          // when the state turns - the tick landing as the pin walks past.
+          Positioned(
+            right: -4,
+            bottom: -2,
+            child: AnimatedSwitcher(
+              duration: Motion.of(context, Motion.enter),
+              reverseDuration: Motion.of(context, Motion.fast),
+              switchInCurve: Motion.bounce,
+              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+              child: isCurrent
+                  ? const SizedBox.shrink(key: ValueKey('current'))
+                  : Container(
+                      key: ValueKey(level.state),
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: level.state == 'done' ? AppColors.accent400 : AppColors.ink400,
+                        border: Border.all(color: AppColors.white, width: 2),
+                      ),
+                      child: SvgPicture.string(
+                        level.state == 'done' ? _tick : _padlock,
+                        width: 14,
+                        height: 14,
+                      ),
+                    ),
             ),
+          ),
         ],
       ),
     );
@@ -371,6 +397,52 @@ class _JourneyNodeState extends State<JourneyNode> {
       '<path d="M6.5 9V7a3.5 3.5 0 1 1 7 0v2M5.5 9h9v7h-9z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>';
 }
 
+/// The current level's two ripples: pink discs growing from the disc's own
+/// size to 1.7x, fading as they go. Nothing at all on a frozen clock.
+class _RipplePainter extends CustomPainter {
+  _RipplePainter(this.time) : super(repaint: time);
+  final ValueListenable<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    if (t == 0) return;
+    final paint = Paint();
+    for (final delay in const [0.0, _JourneyNodeState._rippleSeconds / 2]) {
+      final p = Curves.easeOut.transform(loopAt(t, _JourneyNodeState._rippleSeconds, delay));
+      paint.color = AppColors.pink400.withValues(alpha: 0.6 * (1 - p));
+      canvas.drawCircle(size.center(Offset.zero), JourneyNode.disc / 2 * (1 + 0.7 * p), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter old) => old.time != time;
+}
+
+/// The current level's dashed ring: white, 3px, sixteen dashes.
+class _OrbitPainter extends CustomPainter {
+  const _OrbitPainter();
+
+  static const _dashes = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.white.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 1.5);
+    const step = 2 * math.pi / _dashes;
+    for (var i = 0; i < _dashes; i++) {
+      canvas.drawArc(rect, i * step, step * 0.5, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrbitPainter old) => false;
+}
+
 /// Three gold stars on every cleared milestone's tag, each twinkling on its own
 /// beat. They pop in the moment a level turns "done", including mid-walk as the
 /// pin passes it. Still, and fully shown, under reduced motion.
@@ -389,7 +461,7 @@ class _ClearedStars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = Motion.reduced(context);
     final total = _stars.last.pop + _popMs;
 
     return RepaintBoundary(

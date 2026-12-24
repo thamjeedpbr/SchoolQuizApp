@@ -242,7 +242,19 @@ class _HomeScreenState extends State<HomeScreen> {
             onCertificate: best == null ? null : () => _openCertificate(student, best),
           ),
         ),
-        for (final block in blocks) ...[const SizedBox(height: 12), block],
+        // The page's one entrance: its blocks slide up, a beat apart. No fade
+        // of their own - the tab's fade covers it, and a move alone is free.
+        // Keyed by place, so a skeleton swapping for content does not replay.
+        for (final (i, block) in blocks.indexed) ...[
+          const SizedBox(height: 12),
+          Entrance(
+            key: ValueKey(i),
+            style: EntranceStyle.rise,
+            delay: Motion.stagger * i,
+            builder: (k, child) => Transform.translate(offset: Offset(0, 14 * (1 - k)), child: child),
+            child: block,
+          ),
+        ],
         // Last, under the fold: an invitation, never in the way of practising.
         const PushCard(margin: EdgeInsets.only(top: 12)),
       ],

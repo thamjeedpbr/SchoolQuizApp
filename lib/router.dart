@@ -27,6 +27,7 @@ import 'screens/timed/timed_screen.dart';
 import 'screens/tutorial/tutorial_screen.dart';
 import 'services/features.dart';
 import 'state/auth_store.dart';
+import 'theme/motion.dart';
 import 'widgets/app/app_shell.dart';
 import 'widgets/profile/profile_completion_gate.dart';
 
@@ -75,10 +76,18 @@ void openFromOutside(GoRouter router, String path) {
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);
 
-  Page<void> page(GoRouterState state, Widget child) {
+  Page<void> page(BuildContext context, GoRouterState state, Widget child) {
     final scoped = StudentScoped(child: child);
     if (_tabs.contains(state.uri.path)) {
-      return NoTransitionPage(key: state.pageKey, child: scoped);
+      return CustomTransitionPage(
+        key: state.pageKey,
+        child: scoped,
+        // A short fade rather than a cut; nothing under reduced motion.
+        transitionDuration: Motion.of(context, Motion.fast),
+        reverseTransitionDuration: Duration.zero,
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation.drive(CurveTween(curve: Motion.out)), child: child),
+      );
     }
     return MaterialPage(key: state.pageKey, child: scoped);
   }
@@ -203,33 +212,34 @@ GoRouter buildRouter(AuthStore auth) {
         // An older account missing sign-up's newer details is stopped here.
         builder: (context, state, child) => ProfileCompletionGate(child: AppShell(location: state.uri.path, child: child)),
         routes: [
-          GoRoute(path: '/app', pageBuilder: (c, s) => page(s, HomeScreen(openCertificate: s.uri.queryParameters['certificate'] == '1'))),
-          GoRoute(path: '/app/quizzes', pageBuilder: (c, s) => page(s, const QuizzesScreen())),
+          GoRoute(path: '/app', pageBuilder: (c, s) => page(c, s, HomeScreen(openCertificate: s.uri.queryParameters['certificate'] == '1'))),
+          GoRoute(path: '/app/quizzes', pageBuilder: (c, s) => page(c, s, const QuizzesScreen())),
           GoRoute(
             path: '/app/quizzes/type/:type',
-            pageBuilder: (c, s) => page(s, QuizTypeScreen(type: s.pathParameters['type'] ?? 'quiz')),
+            pageBuilder: (c, s) => page(c, s, QuizTypeScreen(type: s.pathParameters['type'] ?? 'quiz')),
           ),
           GoRoute(
             path: '/app/quizzes/:id',
-            pageBuilder: (c, s) => page(s, QuizSetScreen(id: int.tryParse(s.pathParameters['id'] ?? '') ?? 0)),
+            pageBuilder: (c, s) => page(c, s, QuizSetScreen(id: int.tryParse(s.pathParameters['id'] ?? '') ?? 0)),
           ),
           // Old links to curated sets.
           GoRoute(path: '/app/groups', redirect: (_, _) => '/app/quizzes'),
           GoRoute(path: '/app/groups/:id', redirect: (_, s) => '/app/quizzes/${s.pathParameters['id']}'),
-          GoRoute(path: '/app/journey', pageBuilder: (c, s) => page(s, const JourneyScreen())),
+          GoRoute(path: '/app/journey', pageBuilder: (c, s) => page(c, s, const JourneyScreen())),
           GoRoute(
             path: '/app/leaderboards',
-            pageBuilder: (c, s) => page(s, LeaderboardsScreen(query: s.uri.queryParameters)),
+            pageBuilder: (c, s) => page(c, s, LeaderboardsScreen(query: s.uri.queryParameters)),
           ),
-          GoRoute(path: '/app/timed', pageBuilder: (c, s) => page(s, const TimedScreen())),
-          GoRoute(path: '/app/tutorial', pageBuilder: (c, s) => page(s, const TutorialScreen())),
-          GoRoute(path: '/app/profile', pageBuilder: (c, s) => page(s, const ProfileScreen())),
-          GoRoute(path: '/app/progress', pageBuilder: (c, s) => page(s, const ProgressScreen())),
-          GoRoute(path: '/app/rewards', pageBuilder: (c, s) => page(s, const RewardsScreen())),
-          GoRoute(path: '/app/notifications', pageBuilder: (c, s) => page(s, const NotificationsScreen())),
+          GoRoute(path: '/app/timed', pageBuilder: (c, s) => page(c, s, const TimedScreen())),
+          GoRoute(path: '/app/tutorial', pageBuilder: (c, s) => page(c, s, const TutorialScreen())),
+          GoRoute(path: '/app/profile', pageBuilder: (c, s) => page(c, s, const ProfileScreen())),
+          GoRoute(path: '/app/progress', pageBuilder: (c, s) => page(c, s, const ProgressScreen())),
+          GoRoute(path: '/app/rewards', pageBuilder: (c, s) => page(c, s, const RewardsScreen())),
+          GoRoute(path: '/app/notifications', pageBuilder: (c, s) => page(c, s, const NotificationsScreen())),
           GoRoute(
             path: '/app/subscription',
             pageBuilder: (c, s) => page(
+              c,
               s,
               SubscriptionScreen(
                 unlock: s.uri.queryParameters['unlock'],
@@ -237,8 +247,8 @@ GoRouter buildRouter(AuthStore auth) {
               ),
             ),
           ),
-          GoRoute(path: '/app/practice', pageBuilder: (c, s) => page(s, const PracticeScreen())),
-          GoRoute(path: '/app/help', pageBuilder: (c, s) => page(s, const SupportListScreen())),
+          GoRoute(path: '/app/practice', pageBuilder: (c, s) => page(c, s, const PracticeScreen())),
+          GoRoute(path: '/app/help', pageBuilder: (c, s) => page(c, s, const SupportListScreen())),
         ],
       ),
     ],

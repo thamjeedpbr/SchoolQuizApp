@@ -118,12 +118,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
       if (y >= screen * 0.2 && y <= screen * 0.7) return;
 
       final target = (_scroll.offset + y - screen / 2).clamp(0.0, _scroll.position.maxScrollExtent);
-      if (MediaQuery.of(context).disableAnimations) {
+      if (Motion.reduced(context)) {
         _scroll.jumpTo(target);
         return;
       }
       // A beat first, so the eye catches the road starting to draw.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await Future<void>.delayed(Motion.base);
       if (!mounted || !_scroll.hasClients) return;
       final distance = (target - _scroll.offset).abs();
       _scroll.animateTo(
@@ -142,7 +142,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
     final target = _scroll.offset + top - MediaQuery.sizeOf(context).height / 2;
     _scroll.animateTo(
       target.clamp(0.0, _scroll.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 700),
+      duration: Motion.slow,
       curve: Curves.easeInOutCubic,
     );
   }
@@ -271,6 +271,7 @@ class _HeroLevel extends StatelessWidget {
         // This level only: the road has no end, so there is no whole to be a share of.
         UiProgressBar(
           value: journey.level.percent,
+          growIn: true,
           tone: UiBarTone.white,
           track: AppColors.white.withValues(alpha: 0.25),
         ),
@@ -351,21 +352,7 @@ class _FixItButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `animate-pop-in`: 280ms on the web's bounce - scale .94 -> 1, up 6px,
-    // fading in through the same curve.
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
-      duration: const Duration(milliseconds: 280),
-      builder: (_, v, child) {
-        final k = kPopEase.transform(v);
-        return Opacity(
-          opacity: k.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, 6 * (1 - k)),
-            child: Transform.scale(scale: 0.94 + 0.06 * k, child: child),
-          ),
-        );
-      },
+    return Entrance(
       child: Semantics(
         button: true,
         label: locked ? 'Smart Revision: unlock with a plan' : 'Smart Revision: $total questions to revise',

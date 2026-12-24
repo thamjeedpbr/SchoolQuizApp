@@ -92,33 +92,26 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-
     // The ticket: gold because it stands for something to be won.
-    Widget badge = Container(
-      width: 72,
-      height: 72,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: AppGradients.warm,
-        border: Border.all(color: AppColors.white, width: 4),
-        boxShadow: AppShadows.lift,
+    final badge = Entrance(
+      duration: Motion.hero,
+      builder: (k, child) => Transform.scale(
+        scale: 0.6 + 0.4 * k,
+        child: Transform.rotate(angle: (1 - k) * -0.35, child: child),
       ),
-      child: const Emoji('🎟️', size: 34),
-    );
-    if (!reduce) {
-      badge = TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 650),
-        curve: kPopEase,
-        child: badge,
-        builder: (_, k, child) => Transform.scale(
-          scale: 0.6 + 0.4 * k,
-          child: Transform.rotate(angle: (1 - k) * -0.35, child: child),
+      child: Container(
+        width: 72,
+        height: 72,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppGradients.warm,
+          border: Border.all(color: AppColors.white, width: 4),
+          boxShadow: AppShadows.lift,
         ),
-      );
-    }
+        child: const Emoji('🎟️', size: 34),
+      ),
+    );
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 12, 24, 20 + MediaQuery.paddingOf(context).bottom),

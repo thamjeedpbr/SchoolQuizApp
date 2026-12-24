@@ -172,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
               _error = null;
             }),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: Motion.of(context, Motion.fast),
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(

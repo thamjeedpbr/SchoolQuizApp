@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 
 /// What plays when a child taps a banner with a tap animation
@@ -14,7 +15,7 @@ import '../../theme/tokens.dart';
 ///
 /// Plays nothing for a name this version does not know, or with animations off.
 void playBannerCelebration(BuildContext context, String? name) {
-  if (name != 'republic_day' || MediaQuery.disableAnimationsOf(context)) return;
+  if (name != 'republic_day' || Motion.reduced(context)) return;
 
   // The root overlay outlives the home screen the tap is about to leave.
   final overlay = Overlay.maybeOf(context, rootOverlay: true);

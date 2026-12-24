@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// How "match the following" works, shown rather than told: a finger carries an
 /// answer into its box, over and over, until the child has seen enough.
@@ -25,7 +24,7 @@ class _QuizMatchGuideState extends State<QuizMatchGuide> with SingleTickerProvid
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Without motion: the finished picture, answer in its box.
-    if (reduceMotion(context)) {
+    if (Motion.reduced(context)) {
       _loop.value = 0.8;
     } else if (!_loop.isAnimating) {
       _loop.repeat();

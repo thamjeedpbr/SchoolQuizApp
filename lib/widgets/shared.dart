@@ -364,7 +364,7 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                         ),
                         AnimatedRotation(
                           turns: _open ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 200),
+                          duration: Motion.of(context, Motion.base),
                           child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.brand700),
                         ),
                       ],
@@ -372,8 +372,8 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                   ),
                 ),
                 AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.out,
                   child: _open
                       ? DecoratedBox(
                           decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))),
@@ -409,10 +409,10 @@ class _QuizPhotoCarouselState extends State<QuizPhotoCarousel> {
 
   void _go(int index) {
     final target = index.clamp(0, widget.photos.length - 1);
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _pages.jumpToPage(target);
     } else {
-      _pages.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      _pages.animateToPage(target, duration: Motion.pop, curve: Motion.standard);
     }
   }
 
@@ -488,7 +488,7 @@ class _QuizPhotoCarouselState extends State<QuizPhotoCarousel> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(3, 8, 3, 8),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+                        duration: Motion.of(context, Motion.base),
                         width: i == _current ? 20 : 8,
                         height: 8,
                         decoration: BoxDecoration(

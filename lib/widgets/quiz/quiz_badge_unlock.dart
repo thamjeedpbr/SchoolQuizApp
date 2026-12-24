@@ -18,7 +18,6 @@ import '../../theme/tokens.dart';
 import '../reward/reward_badge_icon.dart';
 import '../ui/ui.dart';
 import 'quiz_level_up.dart';
-import 'quiz_motion.dart';
 
 enum _Entrance { drive, fly, pop }
 
@@ -84,7 +83,7 @@ class _QuizBadgeUnlockState extends State<QuizBadgeUnlock> with TickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = reduceMotion(context);
+    _still = Motion.reduced(context);
     if (_still) {
       _stage.value = 1;
       _rays.stop();
@@ -198,13 +197,13 @@ class _QuizBadgeUnlockState extends State<QuizBadgeUnlock> with TickerProviderSt
           child: Transform.scale(scale: lerp(0.5, 1, k), child: icon),
         );
       case _Entrance.pop:
-        final k = bounceOut.transform(raw);
+        final k = Motion.bounce.transform(raw);
         return Transform.rotate(angle: deg(lerp(-160, 0, k)), child: Transform.scale(scale: k, child: icon));
     }
   }
 
   Widget _buildStage(double ms, Size screen) {
-    final medal = bounceOut.transform(segment(ms, 1000, 1500));
+    final medal = Motion.bounce.transform(segment(ms, 1000, 1500));
     final spark = segment(ms, 1500, 2400, Curves.easeOut);
     final words = segment(ms, 1600, 2100, Curves.easeOut);
     final cta = segment(ms, 2000, 2400, Curves.easeOut);

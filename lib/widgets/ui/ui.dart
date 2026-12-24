@@ -9,24 +9,16 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 
 import 'english_input.dart';
 
+export '../../theme/motion.dart';
+
 // ---------------------------------------------------------------------------
 // UiButton
 // ---------------------------------------------------------------------------
-
-/// Tailwind's default transition curve, `cubic-bezier(.4, 0, .2, 1)`.
-const kTwEase = Cubic(0.4, 0, 0.2, 1);
-
-/// The web's bounce, `cubic-bezier(.34, 1.56, .64, 1)` (`animate-pop-in`).
-const kPopEase = Cubic(0.34, 1.56, 0.64, 1);
-
-/// [ms], or nothing when the phone asks for reduced motion - the web's
-/// `prefers-reduced-motion` rule collapses every transition the same way.
-Duration motionMs(BuildContext context, int ms) =>
-    MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duration(milliseconds: ms);
 
 enum UiButtonVariant { primary, secondary, ghost, white, danger, success }
 
@@ -123,16 +115,14 @@ class _UiButtonState extends State<UiButton> {
         onTapUp: isDisabled ? null : (_) => setState(() => _down = false),
         onTapCancel: isDisabled ? null : () => setState(() => _down = false),
         onTap: isDisabled ? null : widget.onPressed,
-        child: AnimatedScale(
-          scale: _down ? 0.97 : 1,
-          duration: motionMs(context, 150),
-          curve: kTwEase,
+        child: PressScale(
+          down: _down,
           // The web does not transition opacity: disabled snaps to half.
           child: Opacity(
             opacity: (widget.disabled || (widget.onPressed == null && !widget.loading)) ? 0.5 : (widget.loading ? 0.5 : 1),
             child: AnimatedContainer(
-              duration: motionMs(context, 150),
-              curve: kTwEase,
+              duration: Motion.of(context, Motion.fast),
+              curve: Motion.standard,
               height: h,
               width: widget.block ? double.infinity : null,
               padding: EdgeInsets.symmetric(horizontal: px),
@@ -185,10 +175,10 @@ class UiCard extends StatelessWidget {
   }
 }
 
-/// A tap target that shrinks a touch when pressed - the web app's
-/// `active:scale-[0.97]` / hover lift, as one reusable wrapper.
+/// A tap target that shrinks a touch when pressed and springs back - the web
+/// app's `active:scale` / hover lift, as one reusable wrapper.
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, required this.onTap, this.scale = 0.97, this.enabled = true});
+  const Pressable({super.key, required this.child, required this.onTap, this.scale = 0.96, this.enabled = true});
   final Widget child;
   final VoidCallback onTap;
   final double scale;
@@ -212,12 +202,7 @@ class _PressableState extends State<Pressable> {
         onTapUp: (_) => setState(() => _down = false),
         onTapCancel: () => setState(() => _down = false),
         onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _down ? widget.scale : 1,
-          duration: motionMs(context, 150),
-          curve: kTwEase,
-          child: widget.child,
-        ),
+        child: PressScale(down: _down, scale: widget.scale, child: widget.child),
       ),
     );
   }
@@ -691,25 +676,34 @@ class UiSelect<T> extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// The web's `<UiModal>` on a phone: a panel at the bottom with rounded top
-/// corners. It does not slide up - the backdrop fades (200ms) and
-/// the panel pops in (280ms, scale .94 -> 1, up 6px, fading in) on the web's
-/// bounce curve. Opened on the root navigator, above the floating bottom nav.
+/// corners. The backdrop fades while the panel slides up the last stretch of
+/// the screen and settles; closing sends it back down. Under reduced motion it
+/// is simply there. Opened on the root navigator, above the floating bottom nav.
 Future<T?> showUiModal<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool dismissible = true,
   double maxHeightFactor = 0.88,
 }) {
-  final reduce = MediaQuery.disableAnimationsOf(context);
   return showGeneralDialog<T>(
     context: context,
     useRootNavigator: true,
     barrierDismissible: dismissible,
     barrierLabel: 'Close',
     barrierColor: AppColors.ink900.withValues(alpha: 0.5),
-    transitionDuration: reduce ? Duration.zero : const Duration(milliseconds: 200),
-    transitionBuilder: (ctx, animation, _, child) =>
-        FadeTransition(opacity: CurvedAnimation(parent: animation, curve: kTwEase), child: child),
+    // Also how long it takes to leave, so kept short.
+    transitionDuration: Motion.of(context, Motion.pop),
+    transitionBuilder: (ctx, animation, _, child) => FadeTransition(
+      opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
+      // A fifth of its own height: far enough to read as "from below",
+      // short enough that a tall sheet does not race.
+      child: SlideTransition(
+        position: animation.drive(
+          Tween(begin: const Offset(0, 0.2), end: Offset.zero).chain(CurveTween(curve: Motion.out)),
+        ),
+        child: child,
+      ),
+    ),
     pageBuilder: (ctx, _, _) {
       final mq = MediaQuery.of(ctx);
       return SafeArea(
@@ -718,66 +712,17 @@ Future<T?> showUiModal<T>(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 448, maxHeight: (mq.size.height - mq.padding.top) * maxHeightFactor),
-            child: _PopInPanel(
-              child: Material(
-                color: AppColors.white,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                clipBehavior: Clip.antiAlias,
-                child: Builder(builder: builder),
-              ),
+            child: Material(
+              color: AppColors.white,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+              clipBehavior: Clip.antiAlias,
+              child: Builder(builder: builder),
             ),
           ),
         ),
       );
     },
   );
-}
-
-class _PopInPanel extends StatefulWidget {
-  const _PopInPanel({required this.child});
-  final Widget child;
-
-  @override
-  State<_PopInPanel> createState() => _PopInPanelState();
-}
-
-class _PopInPanelState extends State<_PopInPanel> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.value = 1;
-    } else if (_c.value == 0 && !_c.isAnimating) {
-      _c.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (context, child) {
-        // CSS runs every property of the keyframe through the same curve.
-        final k = kPopEase.transform(_c.value);
-        return Opacity(
-          opacity: k.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, 6 * (1 - k)),
-            child: Transform.scale(scale: 0.94 + 0.06 * k, alignment: Alignment.bottomCenter, child: child),
-          ),
-        );
-      },
-    );
-  }
 }
 
 Future<T?> showUiSheet<T>(
@@ -842,12 +787,23 @@ Future<T?> showUiSheet<T>(
 enum UiBarTone { brand, accent, correct, white }
 
 class UiProgressBar extends StatelessWidget {
-  const UiProgressBar({super.key, required this.value, this.max = 100, this.tone = UiBarTone.brand, this.small = false, this.track});
+  const UiProgressBar({
+    super.key,
+    required this.value,
+    this.max = 100,
+    this.tone = UiBarTone.brand,
+    this.small = false,
+    this.track,
+    this.growIn = false,
+  });
   final num value;
   final num max;
   final UiBarTone tone;
   final bool small;
   final Color? track;
+
+  /// Fill from empty the first time it is shown, rather than appear full.
+  final bool growIn;
 
   @override
   Widget build(BuildContext context) {
@@ -869,12 +825,12 @@ class UiProgressBar extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         alignment: Alignment.centerLeft,
-        // Drawn at its value on first paint, as on the web; only a change
-        // animates (500ms, Tailwind `ease-out`).
+        // Drawn at its value on first paint unless [growIn]; after that only
+        // a change animates.
         child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: pct, end: pct),
-          duration: motionMs(context, 500),
-          curve: const Cubic(0, 0, 0.2, 1),
+          tween: Tween(begin: growIn ? 0 : pct, end: pct),
+          duration: Motion.of(context, Motion.slow),
+          curve: Motion.out,
           builder: (_, v, _) => FractionallySizedBox(
             widthFactor: v,
             heightFactor: 1,
@@ -909,7 +865,7 @@ class _UiSkeletonState extends State<UiSkeleton> with SingleTickerProviderStateM
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _c.stop();
       _c.value = 0;
     } else if (!_c.isAnimating) {
@@ -958,7 +914,7 @@ class _UiSpinnerState extends State<UiSpinner> with SingleTickerProviderStateMix
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();

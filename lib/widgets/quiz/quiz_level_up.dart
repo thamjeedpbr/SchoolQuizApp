@@ -9,7 +9,6 @@ import '../../models/models.dart';
 import '../../services/sound.dart';
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// The one celebration that owns the whole screen: a level finished.
 ///
@@ -65,7 +64,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = reduceMotion(context);
+    _still = Motion.reduced(context);
     if (_still) {
       _stage.value = 1;
       _rays.stop();
@@ -133,27 +132,27 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
     final o = (ms / 1900).clamp(0.0, 1.0);
     double oldScale, oldOpacity, oldX = 0, oldRot = 0;
     if (o < 0.2) {
-      final k = bounceOut.transform(o / 0.2);
+      final k = Motion.bounce.transform(o / 0.2);
       oldScale = lerp(0.2, 1.08, k);
       oldOpacity = k.clamp(0.0, 1.0);
     } else if (o < 0.28) {
-      oldScale = lerp(1.08, 1, bounceOut.transform((o - 0.2) / 0.08));
+      oldScale = lerp(1.08, 1, Motion.bounce.transform((o - 0.2) / 0.08));
       oldOpacity = 1;
     } else if (o < 0.7) {
       oldScale = 1;
       oldOpacity = 1;
     } else {
-      final k = bounceOut.transform((o - 0.7) / 0.3);
+      final k = Motion.bounce.transform((o - 0.7) / 0.3);
       oldScale = lerp(1, 0.5, k);
       oldOpacity = (1 - k).clamp(0.0, 1.0);
       oldX = lerp(0, -0.7 * screen.width, k);
       oldRot = lerp(0, -30, k);
     }
-    final tickScale = bounceOut.transform(segment(ms, 600, 1000));
+    final tickScale = Motion.bounce.transform(segment(ms, 600, 1000));
 
     // 1.5s on: the new level zooms in from the right and lands with a bounce.
     final nRaw = segment(ms, 1500, 2200);
-    final n = bounceOut.transform(nRaw);
+    final n = Motion.bounce.transform(nRaw);
     final newX = lerp(0.6 * screen.width, 0, n);
     final newScale = lerp(0.4, 1, n);
     final newRot = lerp(30, 0, n);

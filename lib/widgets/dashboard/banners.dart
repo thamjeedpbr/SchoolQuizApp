@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
 import '../../router.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import 'banner_celebration.dart';
 import 'common.dart';
@@ -32,11 +33,11 @@ class _DashboardBannersState extends State<DashboardBanners> {
   }
 
   void _go(int index) {
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = Motion.reduced(context);
     if (reduce) {
       _controller.jumpToPage(index);
     } else {
-      _controller.animateToPage(index, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      _controller.animateToPage(index, duration: Motion.pop, curve: Motion.out);
     }
   }
 
@@ -104,7 +105,7 @@ class _DashboardBannersState extends State<DashboardBanners> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+                        duration: Motion.of(context, Motion.base),
                         height: 8,
                         width: i == _current ? 24 : 8,
                         decoration: BoxDecoration(

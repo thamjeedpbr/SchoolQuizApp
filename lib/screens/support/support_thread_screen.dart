@@ -225,7 +225,7 @@ class _SupportThreadScreenState extends State<SupportThreadScreen> {
                   onTap: _send,
                   enabled: _canSend,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
+                    duration: Motion.of(context, Motion.fast),
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
