@@ -210,6 +210,7 @@ class _PlayViewState extends State<_PlayView> {
               );
 
     _feed.addListener(_onFeed);
+    playAtRest = _atRest;
     _start();
   }
 
@@ -222,6 +223,8 @@ class _PlayViewState extends State<_PlayView> {
   @override
   void dispose() {
     announcePlayClosed();
+    // Unless another quiz has already taken this one's place.
+    if (playAtRest == _atRest) playAtRest = null;
     _clearReveal();
     _nextDay?.cancel();
     _feed
@@ -273,6 +276,12 @@ class _PlayViewState extends State<_PlayView> {
   bool get _canSubmit => _pending != null && !_feed.submitting;
 
   bool get _autoSubmits => !_graded && _feed.question != null && _auto.supports(_feed.question!.type);
+
+  /// See [playAtRest].
+  bool _atRest() =>
+      !_celebrating &&
+      !_feed.loading &&
+      (_checkpoint != null || _needsPlan || _feed.exhausted || (_dailyFeed?.unavailable ?? false));
 
   bool get _isSet => _groupFeed != null || _dailyFeed != null;
 

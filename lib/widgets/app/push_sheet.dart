@@ -29,7 +29,8 @@ class PushPrompt with WidgetsBindingObserver {
   final AuthStore _auth;
   final GoRouter _router;
 
-  /// Google Play may be about to put its own "Update available" sheet up.
+  /// A compulsory update is on the screen, waiting for its turn, or still being
+  /// looked for. It comes first.
   final bool Function()? updateAsking;
 
   static const awayLongEnough = Duration(minutes: 30);
@@ -39,16 +40,11 @@ class PushPrompt with WidgetsBindingObserver {
   /// screen change or just before the page opens a pop-up of its own.
   static const _calmLooks = 2;
 
-  /// Play answers in a moment or not at all; the sheet does not wait for ever.
-  static const _updateLooks = 10;
-
   /// The sheet is on the screen.
-  bool get isOpen => _open;
   bool _open = false;
 
   Timer? _timer;
   int _calm = 0;
-  int _waitedForUpdate = 0;
   DateTime? _leftAt;
 
   void start() {
@@ -75,7 +71,6 @@ class PushPrompt with WidgetsBindingObserver {
   void _opened() {
     if (_open) return;
     _calm = 0;
-    _waitedForUpdate = 0;
     _timer?.cancel();
     _timer = Timer.periodic(_look, (_) => _tick());
   }
@@ -89,28 +84,15 @@ class PushPrompt with WidgetsBindingObserver {
 
     _calm = _isClear() ? _calm + 1 : 0;
     if (_calm < _calmLooks) return;
-    if ((updateAsking?.call() ?? false) && ++_waitedForUpdate <= _updateLooks) return;
+    if (updateAsking?.call() ?? false) return;
 
     _timer?.cancel();
     _show().ignore();
   }
 
   bool _isClear() {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return false;
     if (!_auth.isSignedIn || ProfileNeeds.of(_auth.account, _auth.student).any) return false;
-
-    final uri = _router.state.uri;
-    // The home screen is about to open a certificate.
-    if (!canInterruptForUpdate(uri.path) || uri.queryParameters.containsKey('certificate')) return false;
-
-    // Every pop-up opens on the root navigator, above the pages.
-    Route<dynamic>? top;
-    rootNavigatorKey.currentState?.popUntil((route) {
-      top = route;
-      return true;
-    });
-    return top?.settings is Page;
+    return canInterruptForUpdate(_router.state.uri.path) && screenIsClear(_router);
   }
 
   Future<void> _show() async {

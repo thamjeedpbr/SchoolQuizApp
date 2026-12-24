@@ -45,15 +45,27 @@ and the run fails with its message.
 
 ## In-app updates
 
-The app offers a new version when it is opened (`lib/services/app_update.dart`,
-Google Play's flexible in-app update). Play shows its own "Update available"
-sheet, downloads while the child carries on, and the update installs when they
-next leave the app or tap **Restart**. It never asks during a quiz, and after a
-"no" waits a day before offering the same version again.
+**Every release is compulsory.** The app asks Google Play in the background on a
+fresh start and each time it comes back to the front (`lib/services/app_update.dart`).
+When Play has a newer version, a sheet comes up with one button, **Update**, and no
+way to close it (`lib/widgets/app/update_sheet.dart`).
 
-Nothing to do per release: whatever Play serves to that person's track is
-offered. It only works in a copy installed from Play, so to try it, install one
-version from the testing link, release a higher one, then reopen the app.
+- *Update* starts Play's own full-screen (immediate) update, or opens the Play Store
+  page when that cannot start. Cancelled, failed or half-finished: the sheet is still there.
+- **Only a clear answer from Play counts.** No internet, no answer within 10 seconds, a
+  copy that did not come from Play, or an iPhone: the app opens as usual.
+- It waits for the end of a quiz (the summary after five questions, or the finish line),
+  a help desk message, a sign-up or password reset, and any other pop-up. It comes before
+  the "Turn on notifications" sheet, never together with it.
+- Malayalam or English follows the student's medium; English when signed out.
+
+Nothing to do per release: whatever Play serves to that person's track is required. So a
+release interrupts everybody on that track - do not send out several a day. Versions up to
+1.0.30 do not have this: those families only get the older "Update available" offer.
+
+It only works in a copy installed from Play. To try it, install one version that has this
+sheet from the testing link, release a higher one, then reopen the app. Check that
+cancelling, and leaving the app half-way through the download, both lead back to the sheet.
 
 ## One-time setup
 

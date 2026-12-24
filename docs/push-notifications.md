@@ -40,7 +40,7 @@ offered anywhere.
   are on, the profile says so and offers nothing.
 - **A sheet each time the app is opened with them off**, signed in only: on a fresh start, or
   coming back after 30 minutes. Once per opening; it waits for a clear screen, never over a
-  question, a form or another pop-up. *Turn on* asks Android, or opens the phone's settings
+  question, a form or another pop-up, and a compulsory update (`docs/release.md`) comes first. *Turn on* asks Android, or opens the phone's settings
   when Android will not ask. An opening where Android put its own question gets no sheet.
 - A family that used the old *Turn off* stays off until they tap *Turn on*.
 - **Always in the phone's notification bar**, never as a message inside the app. App closed or

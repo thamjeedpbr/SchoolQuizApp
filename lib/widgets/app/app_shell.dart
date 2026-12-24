@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config.dart';
-import '../../services/app_update.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
@@ -73,59 +72,7 @@ class AppShell extends StatelessWidget {
           Positioned.fill(child: child),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const UpdateReadyCard(),
-          AppBottomNav(location: location),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown above the tab bar once a new version is downloaded. Lives in the
-/// shell, so it never appears over a quiz.
-class UpdateReadyCard extends StatelessWidget {
-  const UpdateReadyCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final update = context.watch<AppUpdate>();
-    if (!update.ready) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 512),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: AppRadii.cardBorder,
-              boxShadow: AppShadows.lift,
-              border: Border.all(color: AppColors.brand200),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Update ready', style: AppText.display(size: 16, color: AppColors.ink900)),
-                      Text('Restart to use the new version.', style: AppText.body(size: AppText.sm, color: AppColors.ink600)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                UiButton(label: 'Restart', size: UiButtonSize.md, onPressed: update.install),
-              ],
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: AppBottomNav(location: location),
     );
   }
 }

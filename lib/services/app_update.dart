@@ -3,119 +3,112 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:in_app_update/in_app_update.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Whether an update may ask, or restart the app, while [path] is open. Not
-/// part-way through a quiz, a help desk message or a sign-up form: what has
-/// been typed or answered there would be lost.
+/// Whether a pop-up about the app itself may open over [path]. Not part-way
+/// through a quiz, a help desk message, a sign-up or a password reset: an update
+/// restarts the app, and what was answered or typed there would be lost.
 bool canInterruptForUpdate(String path) =>
-    path != '/app/play' && !path.startsWith('/app/help/') && !path.startsWith('/auth/');
+    path != '/app/play' && !path.startsWith('/app/help/') && (path == '/auth/login' || !path.startsWith('/auth/'));
 
-/// Keeps the app current without a trip to the Play Store.
+/// Knows whether Google Play has a newer version, which the family then has to
+/// install ([UpdatePrompt] shows the sheet).
 ///
-/// When the app is opened it asks Google Play whether a newer version exists.
-/// If so, Play shows its own "Update available" sheet; on a yes it downloads
-/// while the child carries on. The finished download installs the next time
-/// they leave the app, or at once from the "Restart" card ([ready]).
-///
-/// Android only, and only for a copy installed from Play: anywhere else the
-/// check fails quietly and nothing is shown.
+/// Play is asked in the background on a fresh start, and each time the app comes
+/// back to the front. Only a clear "there is a newer one" counts: no internet,
+/// no answer, a copy that did not come from Play or a phone that is not Android
+/// all leave the app open as usual.
 class AppUpdate extends ChangeNotifier with WidgetsBindingObserver {
-  AppUpdate(this._prefs, {required this.canInterrupt});
+  /// How long Play gets to answer before the app carries on without it.
+  static const answerWithin = Duration(seconds: 10);
 
-  final SharedPreferences _prefs;
+  /// Play has a newer version than this one.
+  bool get needed => _needed;
+  bool _needed = false;
 
-  /// See [canInterruptForUpdate].
-  final bool Function() canInterrupt;
+  /// Play is being asked, so [needed] may be about to change.
+  bool get checking => _checking;
+  bool _checking = false;
 
-  static const _declinedAtKey = 'sq.update.declinedAt';
-  static const _declinedVersionKey = 'sq.update.declinedVersion';
+  /// Play's last answer. Good for starting one update only.
+  AppUpdateInfo? _info;
 
-  /// How long a "no thanks" is respected before the same version is offered again.
-  static const _askAgainAfter = Duration(days: 1);
-
-  /// A new version is downloaded and only needs a restart.
-  bool get ready => _ready;
-  bool _ready = false;
-
-  /// Play's own sheet may be about to open, or is open.
-  bool get asking => _asking;
-  bool _asking = false;
-
-  bool _busy = false;
+  bool _away = false;
+  bool _disposed = false;
 
   static bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   void start() {
     if (!_supported) return;
     WidgetsBinding.instance.addObserver(this);
-    // After the first frame: Play draws its sheet over a running activity.
+    // After the first frame, so that opening the app waits for nothing.
     WidgetsBinding.instance.addPostFrameCallback((_) => check());
   }
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _asking = false; // Play's sheet is closed; a yes is still downloading.
+    if (state == AppLifecycleState.paused) {
+      _away = true;
+    } else if (state == AppLifecycleState.resumed && _away) {
+      _away = false;
       check();
     }
-    // Out of sight, Play installs without covering the screen. Not from the
-    // help desk: picking a screenshot also sends the app to the background.
-    if (state == AppLifecycleState.paused && _ready && canInterrupt()) install();
   }
 
   Future<void> check() async {
-    if (_busy || _ready) return;
-    _busy = _asking = true;
+    if (_checking) return;
+    _checking = true;
+    var needed = false;
     try {
-      final info = await InAppUpdate.checkForUpdate();
+      final info = _info = await InAppUpdate.checkForUpdate().timeout(answerWithin);
+      needed = switch (info.updateAvailability) {
+        UpdateAvailability.updateAvailable => true,
+        // Started earlier and never finished.
+        UpdateAvailability.developerTriggeredUpdateInProgress => true,
+        _ => false,
+      };
+    } catch (_) {
+      _info = null; // Not known, so not needed: never lock a child out.
+    }
+    if (_disposed) return;
+    _checking = false;
+    _needed = needed;
+    notifyListeners();
+  }
 
-      // Downloaded earlier, but the app was closed before it was installed.
-      if (info.installStatus == InstallStatus.downloaded) return _markReady();
-
-      if (info.updateAvailability != UpdateAvailability.updateAvailable || !info.flexibleUpdateAllowed) return;
-
-      final version = info.availableVersionCode ?? 0;
-      if (_declinedRecently(version) || !canInterrupt()) return;
-
-      // Resolves once the download is finished, not when they tap Update.
-      final result = await InAppUpdate.startFlexibleUpdate();
-      if (result == AppUpdateResult.success) {
-        _markReady();
-      } else if (result == AppUpdateResult.userDeniedUpdate) {
-        await _prefs.setInt(_declinedVersionKey, version);
-        await _prefs.setInt(_declinedAtKey, DateTime.now().millisecondsSinceEpoch);
+  /// Google Play's own full-screen update, or the app's page in the Play Store
+  /// when that cannot start. A finished update closes the app; coming back from
+  /// here means it was cancelled or did not work. Throws when neither opened.
+  Future<void> update() async {
+    try {
+      final info = _info ?? await InAppUpdate.checkForUpdate().timeout(answerWithin);
+      _info = null;
+      if (info.immediateUpdateAllowed &&
+          await InAppUpdate.performImmediateUpdate() != AppUpdateResult.inAppUpdateFailed) {
+        return;
       }
     } catch (_) {
-      // No Play Store, no network, a failed download: the app works as it is,
-      // and the next opening tries again.
-    } finally {
-      _busy = _asking = false;
+      // Play could not start it: its store page is the other way.
     }
+    await _openStore();
   }
 
-  /// Installs the downloaded version. Play closes the app, and reopens it if
-  /// it was on screen.
-  void install() {
-    if (!_ready) return;
-    // Never awaited: the plugin does not answer this call.
-    InAppUpdate.completeFlexibleUpdate().ignore();
-  }
-
-  bool _declinedRecently(int version) {
-    if (_prefs.getInt(_declinedVersionKey) != version) return false;
-    final at = DateTime.fromMillisecondsSinceEpoch(_prefs.getInt(_declinedAtKey) ?? 0);
-    return DateTime.now().difference(at) < _askAgainAfter;
-  }
-
-  void _markReady() {
-    _ready = true;
-    notifyListeners();
+  static Future<void> _openStore() async {
+    const id = 'com.hywill.learning';
+    for (final page in ['market://details?id=$id', 'https://play.google.com/store/apps/details?id=$id']) {
+      try {
+        if (await launchUrl(Uri.parse(page), mode: LaunchMode.externalApplication)) return;
+      } catch (_) {
+        // No Play Store app on the phone: the browser next.
+      }
+    }
+    throw StateError('The Play Store did not open');
   }
 }
