@@ -17,6 +17,7 @@ import 'services/screenshot_guard.dart';
 import 'services/sound.dart';
 import 'state/auth_store.dart';
 import 'theme/tokens.dart';
+import 'widgets/app/push_sheet.dart';
 import 'widgets/subscription/subscription_required_prompt.dart';
 
 Future<void> main() async {
@@ -117,7 +118,7 @@ class _HywillAppState extends State<HywillApp> {
   late final _links = AppLinkObserver(_router, widget.auth);
   late final AppUpdate _update = AppUpdate(
     widget.prefs,
-    canInterrupt: () => canInterruptForUpdate(_router.state.uri.path),
+    canInterrupt: () => canInterruptForUpdate(_router.state.uri.path) && !_pushPrompt.isOpen,
   );
 
   late final _screenshots = ScreenshotGuard(widget.prefs, widget.api, _router);
@@ -125,6 +126,8 @@ class _HywillAppState extends State<HywillApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
     ..open = (target) => _opener.open(target).ignore();
+
+  late final PushPrompt _pushPrompt = PushPrompt(_push, widget.auth, _router, updateAsking: () => _update.asking);
 
   late final NotificationOpener _opener = NotificationOpener(
     router: _router,
@@ -157,6 +160,7 @@ class _HywillAppState extends State<HywillApp> {
     widget.authService.onSigningOut = _push.unregister;
     // After the first frame, so a tapped notification has a router to open in.
     WidgetsBinding.instance.addPostFrameCallback((_) => _push.start().ignore());
+    _pushPrompt.start();
     _planOnResume;
   }
 
@@ -164,6 +168,7 @@ class _HywillAppState extends State<HywillApp> {
   void dispose() {
     WidgetsBinding.instance.removeObserver(_links);
     _planOnResume.dispose();
+    _pushPrompt.dispose();
     _update.dispose();
     _screenshots.dispose();
     _push.dispose();
