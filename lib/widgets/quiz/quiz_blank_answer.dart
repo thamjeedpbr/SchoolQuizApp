@@ -8,7 +8,7 @@ import 'quiz_motion.dart';
 
 /// Fill in the blanks: one text box per blank.
 ///
-/// The accepted answers never reach the app before grading - the server sends
+/// The answers never reach the app before grading - the server sends
 /// only the blank positions - so this cannot check anything. It collects text
 /// and hands it over as `{blanks: {"1": "Kerala"}}`.
 class QuizBlankAnswer extends StatefulWidget {
@@ -18,7 +18,7 @@ class QuizBlankAnswer extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.disabled = false,
-    this.acceptedAnswers,
+    this.correctAnswers,
     this.isCorrect,
   });
 
@@ -27,8 +27,8 @@ class QuizBlankAnswer extends StatefulWidget {
   final ValueChanged<Map<String, String>> onChanged;
   final bool disabled;
 
-  /// After grading: what the server would have accepted.
-  final List<String>? acceptedAnswers;
+  /// After grading: the correct word for each blank, keyed by position.
+  final Map<int, String>? correctAnswers;
 
   /// Null until graded, then the verdict for the whole question.
   final bool? isCorrect;
@@ -124,16 +124,16 @@ class _QuizBlankAnswerState extends State<QuizBlankAnswer> {
               border: outline(border),
             ),
           ),
-        ],
-        if (widget.acceptedAnswers != null && widget.acceptedAnswers!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: 'Accepted: ', style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.ink600)),
-              TextSpan(text: widget.acceptedAnswers!.join(', ')),
-            ]),
-            style: AppText.body(size: AppText.sm, color: AppColors.ink600),
-          ),
+          if (widget.correctAnswers?[positions[i]] case final word? when word.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: 'Correct answer: ', style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.ink600)),
+                TextSpan(text: word),
+              ]),
+              style: AppText.body(size: AppText.sm, color: AppColors.ink600),
+            ),
+          ],
         ],
       ],
     );
