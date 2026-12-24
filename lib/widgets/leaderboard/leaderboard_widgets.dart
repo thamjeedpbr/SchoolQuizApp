@@ -460,32 +460,15 @@ class _PodiumPlace extends StatelessWidget {
           ),
         ),
         if (first) const Positioned(top: -26, child: Emoji('👑', size: 26)),
-        Positioned(
-          bottom: -8,
-          child: Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: first ? AppColors.accent400 : AppColors.white,
-              border: Border.all(color: AppColors.brand600, width: 2),
-            ),
-            child: Text('$place', style: AppText.display(size: 12, color: AppColors.ink900, height: 1)),
-          ),
-        ),
+        Positioned(right: -6, bottom: -6, child: Emoji(_medals[place]!, size: 20)),
       ],
     );
 
-    final Decoration pedestalLook = first
-        ? const BoxDecoration(
-            gradient: AppGradients.warm,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          )
-        : BoxDecoration(
-            color: AppColors.white.withValues(alpha: place == 2 ? 0.92 : 0.78),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          );
+    final (Color step, Color number) = switch (place) {
+      1 => (AppColors.accent400, AppColors.ink900),
+      2 => (AppColors.brand400, AppColors.white),
+      _ => (AppColors.brand500, AppColors.white),
+    };
 
     return Semantics(
       label: 'Place $place: ${s.name}${entry.isMe ? ' (you)' : ''}, ${fmtNum(entry.points)} points',
@@ -513,15 +496,7 @@ class _PodiumPlace extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       if (entry.isMe)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                          decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadii.pillBorder),
-                          child: Text(
-                            'You',
-                            style: AppText.body(size: 11, weight: FontWeight.w800, color: AppColors.brand700),
-                          ),
-                        ),
+                        const Padding(padding: EdgeInsets.only(bottom: 4), child: _YouPill()),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
@@ -549,8 +524,11 @@ class _PodiumPlace extends StatelessWidget {
                     width: double.infinity,
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 10),
-                    decoration: pedestalLook,
-                    child: Emoji(_medals[place]!, size: first ? 30 : 24),
+                    decoration: BoxDecoration(
+                      color: step,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    ),
+                    child: Text('$place', style: AppText.display(size: 30, color: number, height: 1.1)),
                   ),
                 ),
               ),
@@ -602,13 +580,13 @@ class LeaderboardRow extends StatelessWidget {
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: me ? AppColors.brand600 : AppColors.ink100),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: me ? AppColors.pink500 : AppColors.brand50),
                 child: FittedBox(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       '${entry.rank}',
-                      style: AppText.display(size: 15, color: me ? AppColors.white : AppColors.ink600, height: 1),
+                      style: AppText.display(size: 15, color: me ? AppColors.white : AppColors.brand700, height: 1),
                     ),
                   ),
                 ),
@@ -630,7 +608,7 @@ class LeaderboardRow extends StatelessWidget {
                             style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.ink800),
                           ),
                         ),
-                        if (me) ...[const SizedBox(width: 6), const UiChip('You', tone: UiTone.brand)],
+                        if (me) ...[const SizedBox(width: 6), const _YouPill()],
                       ],
                     ),
                     if (sub.isNotEmpty)
@@ -647,7 +625,7 @@ class LeaderboardRow extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(fmtNum(entry.points), style: AppText.display(size: 16, color: AppColors.ink900, height: 1.4)),
+                  Text('⭐ ${fmtNum(entry.points)}', style: AppText.display(size: 16, color: AppColors.ink900, height: 1.4)),
                   Text('${entry.accuracy.round()}% right', style: AppText.body(size: 11, color: AppColors.ink500)),
                 ],
               ),
@@ -677,9 +655,23 @@ class LeaderboardRow extends StatelessWidget {
   }
 }
 
+/// The "YOU" beside the child's own name, on every part of a board.
+class _YouPill extends StatelessWidget {
+  const _YouPill({this.color = AppColors.pink500});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: color, borderRadius: AppRadii.pillBorder),
+        child: Text('YOU', style: AppText.body(size: 10.5, weight: FontWeight.w800, color: AppColors.white, height: 1.3)),
+      );
+}
+
 /// "🏆 Certificate", the small pink pill on the child's own place.
 class LeaderboardCertificateButton extends StatelessWidget {
-  const LeaderboardCertificateButton({super.key, required this.onPressed});
+  const LeaderboardCertificateButton({super.key, required this.onPressed, this.label = 'Certificate'});
+  final String label;
   final VoidCallback onPressed;
 
   @override
@@ -706,7 +698,7 @@ class LeaderboardCertificateButton extends StatelessWidget {
               children: [
                 const UiIcon('certificate', size: 24, fallback: Emoji('🏆', size: 13)),
                 const SizedBox(width: 6),
-                Text('Certificate', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
+                Text(label, style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
               ],
             ),
           ),
@@ -771,10 +763,10 @@ class LeaderboardYouCard extends StatelessWidget {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadii.pillBorder),
+            decoration: BoxDecoration(color: AppColors.pink500, borderRadius: AppRadii.pillBorder),
             child: Text(
               st == null ? '–' : '#${fmtNum(st.rank)}',
-              style: AppText.display(size: 16, color: AppColors.brand700, height: 1),
+              style: AppText.display(size: 16, color: AppColors.white, height: 1),
             ),
           ),
           const SizedBox(width: 10),
@@ -785,13 +777,24 @@ class LeaderboardYouCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('You', style: AppText.body(size: 15, weight: FontWeight.w800, color: AppColors.white, height: 1.25)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.white, height: 1.25),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _YouPill(color: AppColors.white.withValues(alpha: 0.2)),
+                  ],
+                ),
                 Text(
                   st == null
                       ? 'Not on this board yet - answer to join!'
-                      : st.outOf != null
-                          ? 'of ${fmtNum(st.outOf!)} · keep climbing!'
-                          : 'Keep climbing!',
+                      : '${ordinal(st.rank)}${st.outOf != null ? ' of ${fmtNum(st.outOf!)}' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.white.withValues(alpha: 0.8)),
@@ -806,7 +809,7 @@ class LeaderboardYouCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text('⭐ ${fmtNum(st.points)}',
-                    style: AppText.display(size: 16, color: AppColors.accent300, height: 1.2)),
+                    style: AppText.display(size: 16, color: AppColors.white, height: 1.2)),
                 if (onCertificate != null) LeaderboardCertificateButton(onPressed: onCertificate!),
               ],
             )
@@ -1182,6 +1185,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Center(
                               child: LeaderboardCertificateButton(
+                                label: 'Get my certificate',
                                 onPressed: () => showBoardCertificate(context, _certificate!),
                               ),
                             ),

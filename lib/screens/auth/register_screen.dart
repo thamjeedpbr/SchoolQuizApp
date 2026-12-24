@@ -449,7 +449,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 label: 'WhatsApp number',
                 error: errors['phone'],
                 required: true,
-                hint: "Indian numbers only. You log in with it, and we use WhatsApp to reach you about the student's account.",
+                hint: 'You will log in with this number. Indian numbers only.',
                 child: UiInput(
                   controller: _phone,
                   focusNode: _focus['phone'],

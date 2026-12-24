@@ -134,14 +134,15 @@ void main() {
     for (final mine in [2, 7]) {
       await tester.pumpWidget(_host(_FakeApi(mine: mine, me: null, certificate: title(mine)), _card((_) {})));
       await tester.pumpAndSettle();
-      expect(find.text('Certificate'), findsOneWidget, reason: 'place $mine');
+      expect(find.text(mine <= 3 ? 'Get my certificate' : 'Certificate'), findsOneWidget, reason: 'place $mine');
+      expect(find.text('YOU'), findsOneWidget, reason: 'place $mine');
       await tester.pumpWidget(const SizedBox());
     }
 
     // Certificates switched off: the API sends no title.
     await tester.pumpWidget(_host(_FakeApi(mine: 7, me: null), _card((_) {})));
     await tester.pumpAndSettle();
-    expect(find.text('Certificate'), findsNothing);
+    expect(find.textContaining('ertificate'), findsNothing);
   });
 
   testWidgets('a child not on the board gets no rank', (tester) async {
