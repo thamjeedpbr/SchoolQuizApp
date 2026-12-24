@@ -24,7 +24,7 @@ class _QuizMatchGuideState extends State<QuizMatchGuide> with SingleTickerProvid
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Without motion: the finished picture, answer in its box.
-    if (reduceMotion(context)) {
+    if (Motion.reduced(context)) {
       _loop.value = 0.8;
     } else if (!_loop.isAnimating) {
       _loop.repeat();

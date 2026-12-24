@@ -231,7 +231,7 @@ class _Choice extends StatelessWidget {
         onTap: onTap,
         // `transition-colors`: Tailwind's default 150ms curve.
         child: AnimatedContainer(
-          duration: motionDuration(context, Motion.fast),
+          duration: Motion.of(context, Motion.fast),
           curve: Motion.standard,
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.all(14),

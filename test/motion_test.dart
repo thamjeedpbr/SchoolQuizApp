@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hywill/models/models.dart';
 import 'package:hywill/services/sound.dart';
-import 'package:hywill/theme/tokens.dart';
 import 'package:hywill/widgets/journey/journey_map.dart';
 import 'package:hywill/widgets/journey/journey_node.dart';
 import 'package:hywill/widgets/quiz/quiz_option_button.dart';
@@ -220,16 +219,21 @@ void main() {
           still: still,
         );
 
-    testWidgets('the current level keeps its ring, without ripples, under reduced motion', (tester) async {
+    testWidgets('the current level ripples on a running clock, and not at all under reduced motion', (tester) async {
+      final paints_ = find.descendant(of: find.byType(JourneyNode), matching: find.byType(CustomPaint));
+
+      // Moving: the ripple layer draws its discs; the dashed ring draws arcs.
+      await tester.pumpWidget(node('current', time: 1));
+      expect(paints_, findsNWidgets(2));
+      expect(tester.renderObject(paints_.first), paints..circle()..circle());
+
+      // Frozen clock: the ring is still there, and no ripple is drawn.
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(node('current', still: true));
       expect(tester.hasRunningAnimations, isFalse);
-      // The frozen clock (0) keeps the dashed ring and draws no ripple discs.
-      Finder inNode(Type type) => find.descendant(of: find.byType(JourneyNode), matching: find.byType(type));
-      expect(inNode(CustomPaint), findsOneWidget);
-      final pink = tester
-          .widgetList<DecoratedBox>(inNode(DecoratedBox))
-          .where((box) => (box.decoration as BoxDecoration).color == AppColors.pink400);
-      expect(pink, isEmpty);
+      expect(paints_, findsNWidgets(2));
+      expect(tester.renderObject(paints_.first), isNot(paints..circle()));
+      expect(tester.renderObject(paints_.last), paints..arc());
     });
 
     testWidgets('the tick pops in when a level is cleared, and is simply there under reduced motion', (tester) async {

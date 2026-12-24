@@ -829,7 +829,7 @@ class LeaderboardYouCard extends StatelessWidget {
       explicitChildNodes: onCertificate != null,
       label: st == null ? 'You are not on this board yet' : 'Your place: ${st.rank}, ${fmtNum(st.points)} points',
       child: Entrance(
-        duration: const Duration(milliseconds: 420),
+        duration: Motion.enter,
         builder: (k, child) => Opacity(
           opacity: k.clamp(0.0, 1.0),
           child: Transform.translate(offset: Offset(0, 28 * (1 - k)), child: child),
@@ -966,7 +966,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
         query: {...query, 'per_page': widget.limit},
       );
       if (!mounted || id != _request) return;
-      final animate = !silent && !MediaQuery.disableAnimationsOf(context);
+      final animate = !silent && !Motion.reduced(context);
       setState(() {
         _entries = page.items.take(widget.limit).toList();
         _total = asIntOrNull(page.meta.extra['out_of']) ?? page.meta.total;

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import 'quiz_motion.dart';
 
@@ -62,7 +63,7 @@ class QuizStarBurstState extends State<QuizStarBurst> with SingleTickerProviderS
   bool _playing = false;
 
   void play() {
-    if (!mounted || reduceMotion(context)) return;
+    if (!mounted || Motion.reduced(context)) return;
     setState(() => _playing = true);
     _c.forward(from: 0);
   }

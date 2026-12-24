@@ -29,6 +29,9 @@ abstract final class Motion {
   /// A larger arrival: a sheet, a card, a star slotting in.
   static const enter = Duration(milliseconds: 360);
 
+  /// The one thing a sheet or card is about, landing with a flourish.
+  static const hero = Duration(milliseconds: 520);
+
   /// A scripted moment: a spring, a bar filling, a scroll to a place.
   static const slow = Duration(milliseconds: 700);
 
@@ -57,12 +60,6 @@ abstract final class Motion {
   /// [d], or nothing under reduced motion.
   static Duration of(BuildContext context, Duration d) => reduced(context) ? Duration.zero : d;
 }
-
-/// Whether the system asked for less motion.
-bool reduceMotion(BuildContext context) => Motion.reduced(context);
-
-/// [d], or nothing under reduced motion.
-Duration motionDuration(BuildContext context, Duration d) => Motion.of(context, d);
 
 // ---------------------------------------------------------------------------
 // Timeline helpers - CSS keyframes, evaluated against a clock.

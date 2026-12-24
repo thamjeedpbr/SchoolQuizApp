@@ -176,7 +176,7 @@ class UiCard extends StatelessWidget {
 }
 
 /// A tap target that shrinks a touch when pressed and springs back - the web
-/// app's `active:scale-[0.97]` / hover lift, as one reusable wrapper.
+/// app's `active:scale` / hover lift, as one reusable wrapper.
 class Pressable extends StatefulWidget {
   const Pressable({super.key, required this.child, required this.onTap, this.scale = 0.96, this.enabled = true});
   final Widget child;
@@ -693,18 +693,17 @@ Future<T?> showUiModal<T>(
     barrierColor: AppColors.ink900.withValues(alpha: 0.5),
     // Also how long it takes to leave, so kept short.
     transitionDuration: Motion.of(context, Motion.pop),
-    transitionBuilder: (ctx, animation, _, child) {
-      final slide = CurvedAnimation(parent: animation, curve: Motion.out, reverseCurve: Motion.exit);
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: const Interval(0, 0.6), reverseCurve: Motion.exit),
-        // A fifth of its own height: far enough to read as "from below",
-        // short enough that a tall sheet does not race.
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.2), end: Offset.zero).animate(slide),
-          child: child,
+    transitionBuilder: (ctx, animation, _, child) => FadeTransition(
+      opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
+      // A fifth of its own height: far enough to read as "from below",
+      // short enough that a tall sheet does not race.
+      child: SlideTransition(
+        position: animation.drive(
+          Tween(begin: const Offset(0, 0.2), end: Offset.zero).chain(CurveTween(curve: Motion.out)),
         ),
-      );
-    },
+        child: child,
+      ),
+    ),
     pageBuilder: (ctx, _, _) {
       final mq = MediaQuery.of(ctx);
       return SafeArea(
@@ -829,8 +828,8 @@ class UiProgressBar extends StatelessWidget {
         // Drawn at its value on first paint unless [growIn]; after that only
         // a change animates.
         child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: growIn && !Motion.reduced(context) ? 0 : pct, end: pct),
-          duration: Motion.of(context, growIn ? Motion.slow : const Duration(milliseconds: 500)),
+          tween: Tween(begin: growIn ? 0 : pct, end: pct),
+          duration: Motion.of(context, Motion.slow),
           curve: Motion.out,
           builder: (_, v, _) => FractionallySizedBox(
             widthFactor: v,
@@ -866,7 +865,7 @@ class _UiSkeletonState extends State<UiSkeleton> with SingleTickerProviderStateM
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _c.stop();
       _c.value = 0;
     } else if (!_c.isAnimating) {
@@ -915,7 +914,7 @@ class _UiSpinnerState extends State<UiSpinner> with SingleTickerProviderStateMix
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();

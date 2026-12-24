@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/models.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../ui/sticky_header.dart';
 import 'quiz_match_guide.dart';
@@ -316,7 +317,7 @@ class _QuizMatchAnswerState extends State<QuizMatchAnswer> {
             behavior: HitTestBehavior.opaque,
             onTap: _locked ? null : () => _tapCard(card.id),
             child: AnimatedContainer(
-              duration: motionDuration(context, Motion.fast),
+              duration: Motion.of(context, Motion.fast),
               curve: Motion.standard,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(

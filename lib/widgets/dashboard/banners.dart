@@ -33,7 +33,7 @@ class _DashboardBannersState extends State<DashboardBanners> {
   }
 
   void _go(int index) {
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = Motion.reduced(context);
     if (reduce) {
       _controller.jumpToPage(index);
     } else {

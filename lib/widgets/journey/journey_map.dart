@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -149,7 +150,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
     if (!mounted || _walking || widget.levels.isEmpty) return;
 
     if (_standing < _current) {
-      if (MediaQuery.disableAnimationsOf(context)) {
+      if (Motion.reduced(context)) {
         setState(() => _standing = _current);
         _position.value = _current.toDouble();
       } else {
@@ -189,7 +190,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
             _opened = from + 1;
           });
           HapticFeedback.lightImpact();
-          if (_standing < _current) await Future<void>.delayed(const Duration(milliseconds: 450));
+          if (_standing < _current) await Future<void>.delayed(Motion.enter);
         }
         if (!mounted) return;
         setState(() => _walking = false);
@@ -217,7 +218,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Reduced motion freezes all of it, as main.css does on the web.
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = Motion.reduced(context);
     if (reduce && _ticker.isActive) {
       _ticker.stop();
       _time.value = 0;
@@ -304,19 +305,23 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                   ),
                 ),
 
-                // Light coming off the road already walked.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _MotePainter(
-                        motes: _motes(points, _standing, sx),
-                        glint: _moving || _walking ? null : _glintAt(points, sx),
-                        time: _time,
-                        intro: _intro,
+                // Light coming off the road already walked - and nothing at all,
+                // not even a tick, before there is any.
+                if (_standing >= 1)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _MotePainter(
+                            motes: _motes(points, _standing, sx),
+                            glint: _moving || _walking ? null : _glintAt(points, sx),
+                            time: _time,
+                            intro: _intro,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
 
                 if (points.isNotEmpty)
                   _fadeIn(0, 0.2, _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx)),
@@ -339,7 +344,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                     child: IgnorePointer(
                       child: AnimatedBuilder(
                         animation: Listenable.merge([_position, _time, _intro]),
-                        child: JourneyPin(student: student),
+                        child: RepaintBoundary(child: JourneyPin(student: student)),
                         builder: (_, child) {
                           final pin = _pinAt(points, _position.value, sx);
                           // Drops in once the road is drawn, then bobs gently
@@ -357,17 +362,15 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                               Positioned(
                                 left: pin.at.dx - 12,
                                 top: pin.at.dy - 4,
-                                child: Opacity(
-                                  opacity: (0.35 * drop * (1 - 0.6 * air)).clamp(0.0, 1.0),
-                                  child: Transform.scale(
-                                    scale: 1 - 0.4 * air,
-                                    child: Container(
-                                      width: 24,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.brand900,
-                                        borderRadius: BorderRadius.all(Radius.elliptical(12, 4)),
-                                      ),
+                                child: Transform.scale(
+                                  scale: 1 - 0.4 * air,
+                                  child: Container(
+                                    width: 24,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.brand900
+                                          .withValues(alpha: (0.35 * drop * (1 - 0.6 * air)).clamp(0.0, 1.0)),
+                                      borderRadius: const BorderRadius.all(Radius.elliptical(12, 4)),
                                     ),
                                   ),
                                 ),
@@ -509,7 +512,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                     valueListenable: _time,
                     child: const Text('🚩', style: TextStyle(fontSize: 12, height: 1.3)),
                     builder: (_, t, child) => Transform.rotate(
-                      angle: (-12 + 24 * pingPong(loopAt(t, 2.4))) * math.pi / 180,
+                      angle: deg(-12 + 24 * pingPong(loopAt(t, 2.4))),
                       alignment: Alignment.bottomLeft,
                       child: child,
                     ),
@@ -732,10 +735,12 @@ class _OpenSparks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 900),
-        builder: (_, t, _) => CustomPaint(painter: _SparkPainter(t)),
+      // Finished, and so painting nothing, at once under reduced motion.
+      child: Entrance(
+        duration: Motion.slow,
+        curve: Curves.linear,
+        builder: (t, _) => CustomPaint(painter: _SparkPainter(t)),
+        child: const SizedBox.shrink(),
       ),
     );
   }
@@ -921,19 +926,26 @@ class _RoadPainter extends CustomPainter {
     }
   }
 
+  /// The whole road, measured once per painter rather than once per frame.
+  /// It is one unbroken line, so one metric covers it.
+  late final Path? _full = _road(0, points.length - 1);
+  late final PathMetric? _fullMetric = _full?.computeMetrics().firstOrNull;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final full = _road(0, points.length - 1);
-    if (full == null) return;
+    final full = _full;
+    final metric = _fullMetric;
+    if (full == null || metric == null) return;
     final fraction = drawn();
     if (fraction <= 0) return;
-    final whole = _upTo(full, fraction);
+    final reached = metric.length * fraction;
+    final whole = fraction >= 1 ? full : metric.extractPath(0, reached);
 
     // The gold follows the drawing pen: never past where the road has reached.
     var walked = _walked();
     if (walked != null && fraction < 1) {
       final walkedLength = _length(walked);
-      if (walkedLength > 0) walked = _upTo(walked, (_length(full) * fraction / walkedLength).clamp(0.0, 1.0));
+      if (walkedLength > 0) walked = _upTo(walked, (reached / walkedLength).clamp(0.0, 1.0));
     }
 
     canvas
@@ -953,8 +965,7 @@ class _RoadPainter extends CustomPainter {
 
     // While the road is still drawing, a bright tip leads the eye down it.
     if (fraction < 1) {
-      final tip = whole.computeMetrics().lastOrNull;
-      final at = tip?.getTangentForOffset(tip.length)?.position;
+      final at = metric.getTangentForOffset(reached)?.position;
       if (at != null) {
         canvas
           ..drawCircle(at, 17, Paint()..color = AppColors.accent300.withValues(alpha: 0.45))

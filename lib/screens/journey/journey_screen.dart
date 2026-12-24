@@ -118,7 +118,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       if (y >= screen * 0.2 && y <= screen * 0.7) return;
 
       final target = (_scroll.offset + y - screen / 2).clamp(0.0, _scroll.position.maxScrollExtent);
-      if (MediaQuery.of(context).disableAnimations) {
+      if (Motion.reduced(context)) {
         _scroll.jumpTo(target);
         return;
       }

@@ -7,8 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/motion.dart';
 
-export '../../theme/motion.dart';
-
 /// A colour as `#rrggbb`, for inline SVG.
 String svgHex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
@@ -44,7 +42,7 @@ class Shake extends StatefulWidget {
 }
 
 class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 400)); // the keyframe's own length
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
 
   @override
   void initState() {
@@ -59,7 +57,7 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
   }
 
   void _play() {
-    if (!mounted || reduceMotion(context)) return;
+    if (!mounted || Motion.reduced(context)) return;
     _c.forward(from: 0);
   }
 
@@ -70,17 +68,12 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
   }
 
   /// The keyframes: 10%/90% -2px, 30%/70% +4px, 50% -4px.
-  static double _x(double t) {
-    const stops = [0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0];
-    const values = [0.0, -2.0, 4.0, -4.0, 4.0, -2.0, 0.0];
-    for (var i = 1; i < stops.length; i++) {
-      if (t <= stops[i]) {
-        final k = Curves.ease.transform((t - stops[i - 1]) / (stops[i] - stops[i - 1]));
-        return lerp(values[i - 1], values[i], k);
-      }
-    }
-    return 0;
-  }
+  static double _x(double t) => keyframes(
+        t,
+        const [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1],
+        const [0, -2, 4, -4, 4, -2, 0],
+        Curves.ease,
+      );
 
   @override
   Widget build(BuildContext context) {

@@ -293,7 +293,7 @@ class _PlayViewState extends State<_PlayView> {
 
   static String _num(num n) => n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(1);
 
-  bool _still() => reduceMotion(context);
+  bool _still() => Motion.reduced(context);
 
   // --- Actions ---------------------------------------------------------------
 
@@ -659,7 +659,6 @@ class _PlayViewState extends State<_PlayView> {
               Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: Motion.of(context, Motion.pop),
-                  // `transition: opacity 0.3s ease`, both ways.
                   switchInCurve: Curves.ease,
                   switchOutCurve: Curves.ease,
                   child: _levelUpOpen

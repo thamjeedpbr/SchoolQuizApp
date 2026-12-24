@@ -151,9 +151,6 @@ class _LevelHero extends StatelessWidget {
   const _LevelHero({required this.level});
   final JourneyLevel level;
 
-  /// Slower than a plain pop: this is the sheet's one moment.
-  static const _pop = Duration(milliseconds: 520);
-
   @override
   Widget build(BuildContext context) {
     final (Color numberColour, Color ring) = switch (level.state) {
@@ -175,7 +172,7 @@ class _LevelHero extends StatelessWidget {
       child: Text('${level.number}', style: AppText.display(size: 28, color: numberColour, height: 1)),
     );
     disc = Entrance(
-      duration: _pop,
+      duration: Motion.hero,
       builder: (k, child) => Transform.scale(
         scale: 0.5 + 0.5 * k,
         child: Transform.rotate(angle: (1 - k) * -0.4, child: child),
@@ -190,7 +187,7 @@ class _LevelHero extends StatelessWidget {
             for (var i = 0; i < 3; i++)
               Entrance(
                 delay: Duration(milliseconds: 180 + i * 120),
-                duration: _pop,
+                duration: Motion.hero,
                 builder: (k, child) => Opacity(
                   opacity: k.clamp(0.0, 1.0),
                   child: Transform.scale(scale: 0.4 + 0.6 * k, child: child),

@@ -484,7 +484,7 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Reduced motion: the shapes stay, the movement stops (and so does the clock).
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       if (_ticker.isActive) _ticker.stop();
     } else if (!_ticker.isActive) {
       _ticker.start();

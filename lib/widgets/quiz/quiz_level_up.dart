@@ -64,7 +64,7 @@ class _QuizLevelUpState extends State<QuizLevelUp> with TickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = reduceMotion(context);
+    _still = Motion.reduced(context);
     if (_still) {
       _stage.value = 1;
       _rays.stop();

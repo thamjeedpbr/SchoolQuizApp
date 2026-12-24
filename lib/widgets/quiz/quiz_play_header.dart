@@ -135,7 +135,7 @@ class _PointsPillState extends State<PointsPill> with SingleTickerProviderStateM
     _from = _shown;
     _to = widget.points;
 
-    if (reduceMotion(context)) {
+    if (Motion.reduced(context)) {
       _from = _to;
       _count.value = 1;
       return;
@@ -163,7 +163,7 @@ class _PointsPillState extends State<PointsPill> with SingleTickerProviderStateM
       child: Pulse(
         trigger: widget.points,
         peak: 1.12,
-        duration: const Duration(milliseconds: 450),
+        duration: Motion.enter,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
@@ -223,7 +223,7 @@ class QuizSetTimer extends StatelessWidget {
                 label: '$clock left in this set',
                 excludeSemantics: true,
                 child: AnimatedDefaultTextStyle(
-                  duration: motionDuration(context, Motion.fast),
+                  duration: Motion.of(context, Motion.fast),
                   curve: Motion.standard,
                   style: AppText.display(size: AppText.sm, color: urgent ? AppColors.accent600 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
@@ -315,7 +315,7 @@ class QuizAutoSubmitBar extends StatelessWidget {
             alignment: Alignment.centerLeft,
             // Eases across the gaps between the 40ms ticks; none under reduced motion.
             child: AnimatedFractionallySizedBox(
-              duration: motionDuration(context, const Duration(milliseconds: 75)),
+              duration: Motion.of(context, const Duration(milliseconds: 75)),
               curve: Curves.linear,
               widthFactor: progress.clamp(0.0, 1.0),
               heightFactor: 1,

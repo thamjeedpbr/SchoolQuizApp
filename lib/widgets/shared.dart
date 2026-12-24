@@ -409,7 +409,7 @@ class _QuizPhotoCarouselState extends State<QuizPhotoCarousel> {
 
   void _go(int index) {
     final target = index.clamp(0, widget.photos.length - 1);
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (Motion.reduced(context)) {
       _pages.jumpToPage(target);
     } else {
       _pages.animateToPage(target, duration: Motion.pop, curve: Motion.standard);

@@ -3,8 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
-import 'quiz_motion.dart';
 
 /// Fill in the blanks: one text box per blank.
 ///
@@ -77,7 +77,7 @@ class _QuizBlankAnswerState extends State<QuizBlankAnswer> {
     // `transition-colors`: border, fill and text ease to the verdict over 150ms.
     return TweenAnimationBuilder<_BoxColors>(
       tween: _BoxColorsTween(end: _BoxColors(toBorder, toFill, toText)),
-      duration: motionDuration(context, Motion.fast),
+      duration: Motion.of(context, Motion.fast),
       curve: Motion.standard,
       builder: (context, c, _) => _build(revealed, positions, c.border, c.fill, c.text),
     );

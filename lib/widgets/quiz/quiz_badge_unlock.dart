@@ -83,7 +83,7 @@ class _QuizBadgeUnlockState extends State<QuizBadgeUnlock> with TickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = reduceMotion(context);
+    _still = Motion.reduced(context);
     if (_still) {
       _stage.value = 1;
       _rays.stop();

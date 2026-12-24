@@ -94,21 +94,21 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     // The ticket: gold because it stands for something to be won.
     final badge = Entrance(
-      duration: const Duration(milliseconds: 650),
+      duration: Motion.hero,
       builder: (k, child) => Transform.scale(
         scale: 0.6 + 0.4 * k,
         child: Transform.rotate(angle: (1 - k) * -0.35, child: child),
       ),
       child: Container(
-      width: 72,
-      height: 72,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: AppGradients.warm,
-        border: Border.all(color: AppColors.white, width: 4),
-        boxShadow: AppShadows.lift,
-      ),
+        width: 72,
+        height: 72,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppGradients.warm,
+          border: Border.all(color: AppColors.white, width: 4),
+          boxShadow: AppShadows.lift,
+        ),
         child: const Emoji('🎟️', size: 34),
       ),
     );
