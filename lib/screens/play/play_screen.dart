@@ -528,8 +528,8 @@ class _PlayViewState extends State<_PlayView> {
     await Scrollable.ensureVisible(
       ctx,
       alignment: 0.5,
-      duration: _still() ? Duration.zero : const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
+      duration: Motion.of(context, Motion.enter),
+      curve: Motion.standard,
     );
   }
 
@@ -539,7 +539,7 @@ class _PlayViewState extends State<_PlayView> {
       if (_still()) {
         _scroll.jumpTo(0);
       } else {
-        _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
+        _scroll.animateTo(0, duration: Motion.enter, curve: Motion.standard);
       }
     });
   }
@@ -658,7 +658,7 @@ class _PlayViewState extends State<_PlayView> {
 
               Positioned.fill(
                 child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: _still() ? 0 : 300),
+                  duration: Motion.of(context, Motion.pop),
                   // `transition: opacity 0.3s ease`, both ways.
                   switchInCurve: Curves.ease,
                   switchOutCurve: Curves.ease,

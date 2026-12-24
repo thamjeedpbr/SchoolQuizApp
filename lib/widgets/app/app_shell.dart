@@ -202,7 +202,13 @@ class _NavButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              PathIcon(item.icon, size: 22, color: color),
+              // Bounces as its tab opens.
+              Pulse(
+                trigger: active,
+                when: (now) => now == true,
+                peak: 1.25,
+                child: PathIcon(item.icon, size: 22, color: color),
+              ),
               const SizedBox(height: 2),
               ExcludeSemantics(
                 // Shrinks rather than cuts: the labels on a small phone.

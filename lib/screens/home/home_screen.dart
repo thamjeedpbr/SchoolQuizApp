@@ -242,7 +242,12 @@ class _HomeScreenState extends State<HomeScreen> {
             onCertificate: best == null ? null : () => _openCertificate(student, best),
           ),
         ),
-        for (final block in blocks) ...[const SizedBox(height: 12), block],
+        // The page's one entrance: its blocks rise in, a beat apart. Keyed by
+        // place, so a block swapping its skeleton for content does not replay.
+        for (final (i, block) in blocks.indexed) ...[
+          const SizedBox(height: 12),
+          Entrance(key: ValueKey(i), style: EntranceStyle.rise, delay: Motion.stagger * i, child: block),
+        ],
         // Last, under the fold: an invitation, never in the way of practising.
         const PushCard(margin: EdgeInsets.only(top: 12)),
       ],

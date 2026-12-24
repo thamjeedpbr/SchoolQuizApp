@@ -331,6 +331,7 @@ class LeaderboardPodium extends StatelessWidget {
                             pedestal: s.height,
                             rise: segment(t, s.start, s.start + 0.36, Curves.easeOutBack),
                             land: segment(t, s.start + 0.24, s.start + 0.56, Curves.easeOutBack),
+                            crown: segment(t, s.start + 0.46, s.start + 0.64, Motion.bounce),
                           ),
                   ),
               ],
@@ -408,6 +409,7 @@ class _PodiumPlace extends StatelessWidget {
     required this.pedestal,
     required this.rise,
     required this.land,
+    required this.crown,
   });
 
   final LeaderboardEntry entry;
@@ -419,6 +421,9 @@ class _PodiumPlace extends StatelessWidget {
 
   /// 0..1 (with overshoot) - the avatar dropping into place.
   final double land;
+
+  /// 0..1 (with overshoot) - the crown and the medal landing on the avatar.
+  final double crown;
 
   static const _medals = {1: '🥇', 2: '🥈', 3: '🥉'};
 
@@ -447,8 +452,20 @@ class _PodiumPlace extends StatelessWidget {
             child: UiAvatar(name: s.name, src: s.avatar, size: UiAvatarSize.lg, ring: false),
           ),
         ),
-        if (first) const Positioned(top: -26, child: Emoji('👑', size: 26)),
-        Positioned(right: -6, bottom: -6, child: Emoji(_medals[place]!, size: 20)),
+        // The crown drops on at a tilt and straightens; the medal pops.
+        if (first)
+          Positioned(
+            top: -26 - 18 * (1 - crown),
+            child: Transform.rotate(
+              angle: deg(-24 * (1 - crown)),
+              child: Transform.scale(scale: crown, child: const Emoji('👑', size: 26)),
+            ),
+          ),
+        Positioned(
+          right: -6,
+          bottom: -6,
+          child: Transform.scale(scale: crown, child: Emoji(_medals[place]!, size: 20)),
+        ),
       ],
     );
 
@@ -811,15 +828,13 @@ class LeaderboardYouCard extends StatelessWidget {
       container: true,
       explicitChildNodes: onCertificate != null,
       label: st == null ? 'You are not on this board yet' : 'Your place: ${st.rank}, ${fmtNum(st.points)} points',
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+      child: Entrance(
         duration: const Duration(milliseconds: 420),
-        curve: Motion.bounce,
-        child: card,
-        builder: (_, k, child) => Opacity(
+        builder: (k, child) => Opacity(
           opacity: k.clamp(0.0, 1.0),
           child: Transform.translate(offset: Offset(0, 28 * (1 - k)), child: child),
         ),
+        child: card,
       ),
     );
   }

@@ -59,7 +59,12 @@ class QuizVerdict extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Emoji(isCorrect ? '🎉' : '💡', size: 30),
+                  // Lands a beat after the panel, with a bounce.
+                  Entrance(
+                    style: EntranceStyle.slot,
+                    delay: Motion.fast,
+                    child: Emoji(isCorrect ? '🎉' : '💡', size: 30),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

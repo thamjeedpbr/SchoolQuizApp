@@ -691,7 +691,8 @@ Future<T?> showUiModal<T>(
     barrierDismissible: dismissible,
     barrierLabel: 'Close',
     barrierColor: AppColors.ink900.withValues(alpha: 0.5),
-    transitionDuration: Motion.of(context, Motion.enter),
+    // Also how long it takes to leave, so kept short.
+    transitionDuration: Motion.of(context, Motion.pop),
     transitionBuilder: (ctx, animation, _, child) {
       final slide = CurvedAnimation(parent: animation, curve: Motion.out, reverseCurve: Motion.exit);
       return FadeTransition(

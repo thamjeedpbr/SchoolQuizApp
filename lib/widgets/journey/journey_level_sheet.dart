@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,7 +90,7 @@ class JourneyLevelSheetBody extends StatelessWidget {
           Semantics(
             label: 'Progress through level ${level.number}',
             value: '${standing.percent.round()}%',
-            child: _GrowingBar(fraction: standing.percent / 100),
+            child: UiProgressBar(value: standing.percent, growIn: true),
           ),
           const SizedBox(height: 6),
           Text(
@@ -153,9 +151,11 @@ class _LevelHero extends StatelessWidget {
   const _LevelHero({required this.level});
   final JourneyLevel level;
 
+  /// Slower than a plain pop: this is the sheet's one moment.
+  static const _pop = Duration(milliseconds: 520);
+
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     final (Color numberColour, Color ring) = switch (level.state) {
       'done' => (AppColors.brand700, AppColors.accent400),
       'current' => (AppColors.pink500, AppColors.pink300),
@@ -174,9 +174,8 @@ class _LevelHero extends StatelessWidget {
       ),
       child: Text('${level.number}', style: AppText.display(size: 28, color: numberColour, height: 1)),
     );
-    disc = _Entrance(
-      delay: 0,
-      reduce: reduce,
+    disc = Entrance(
+      duration: _pop,
       builder: (k, child) => Transform.scale(
         scale: 0.5 + 0.5 * k,
         child: Transform.rotate(angle: (1 - k) * -0.4, child: child),
@@ -189,9 +188,9 @@ class _LevelHero extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < 3; i++)
-              _Entrance(
-                delay: 180 + i * 120,
-                reduce: reduce,
+              Entrance(
+                delay: Duration(milliseconds: 180 + i * 120),
+                duration: _pop,
                 builder: (k, child) => Opacity(
                   opacity: k.clamp(0.0, 1.0),
                   child: Transform.scale(scale: 0.4 + 0.6 * k, child: child),
@@ -269,76 +268,4 @@ class _LevelHero extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.white.withValues(alpha: 0.08)),
       );
-}
-
-/// Plays [builder] once, 0 -> 1 on the pop curve, after [delay] ms. Under
-/// reduced motion it is simply at 1.
-class _Entrance extends StatefulWidget {
-  const _Entrance({required this.delay, required this.reduce, required this.builder, required this.child});
-
-  final int delay;
-  final bool reduce;
-  final Widget Function(double k, Widget child) builder;
-  final Widget child;
-
-  @override
-  State<_Entrance> createState() => _EntranceState();
-}
-
-class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.reduce) {
-      _c.value = 1;
-    } else {
-      Future<void>.delayed(Duration(milliseconds: widget.delay), () {
-        if (mounted) _c.forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (_, child) => widget.builder(Motion.bounce.transform(_c.value), child!),
-    );
-  }
-}
-
-/// The current level's progress, filling from empty as the sheet opens.
-class _GrowingBar extends StatelessWidget {
-  const _GrowingBar({required this.fraction});
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) {
-    final target = fraction.clamp(0.0, 1.0);
-    return Container(
-      height: 12,
-      decoration: BoxDecoration(color: AppColors.ink200.withValues(alpha: 0.7), borderRadius: AppRadii.pillBorder),
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.centerLeft,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? target : 0, end: target),
-        duration: const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (_, v, _) => FractionallySizedBox(
-          widthFactor: math.max(v, 0.0),
-          heightFactor: 1,
-          child: DecoratedBox(decoration: BoxDecoration(color: AppColors.brand600, borderRadius: AppRadii.pillBorder)),
-        ),
-      ),
-    );
-  }
 }

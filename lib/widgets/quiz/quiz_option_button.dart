@@ -76,7 +76,12 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
 
     Widget? markerChild;
     if (widget.marker != null) {
-      markerChild = AnimatedContainer(
+      // The letter badge pops as it is chosen and again as it is marked.
+      markerChild = Pulse(
+        trigger: s,
+        when: (state) => state == OptionState.selected || state == OptionState.correct || state == OptionState.wrong,
+        peak: 1.22,
+        child: AnimatedContainer(
         duration: motionDuration(context, Motion.fast),
         curve: Motion.standard,
         width: 32,
@@ -92,6 +97,7 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
           OptionState.wrong => QuizPathIcon('m5 5 10 10M15 5 5 15', size: 14, strokeWidth: 2.5, color: mFg),
           _ => Text(widget.marker!, style: AppText.body(size: 14, weight: FontWeight.w700, color: mFg)),
         },
+        ),
       );
     }
 
@@ -134,15 +140,21 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
         onTapUp: enabled ? (_) => setState(() => _down = false) : null,
         onTapCancel: enabled ? () => setState(() => _down = false) : null,
         onTap: enabled ? widget.onSelect : null,
-        child: AnimatedScale(
-          scale: _down ? 0.99 : 1,
-          duration: motionDuration(context, Motion.fast),
-          curve: Motion.standard,
+        child: PressScale(
+          down: _down,
+          scale: 0.97,
           child: AnimatedOpacity(
             opacity: s == OptionState.muted ? 0.6 : 1,
             duration: motionDuration(context, Motion.fast),
             curve: Motion.standard,
-            child: Shake(active: s == OptionState.wrong, child: box),
+            // Right gets one small bounce, wrong a shake: felt, not just seen.
+            child: Pulse(
+              trigger: s,
+              when: (state) => state == OptionState.correct,
+              peak: 1.04,
+              duration: Motion.enter,
+              child: Shake(active: s == OptionState.wrong, child: box),
+            ),
           ),
         ),
       ),
@@ -189,15 +201,22 @@ class QuizOptionList extends StatelessWidget {
   Widget build(BuildContext context) {
     final revealed = correctIds != null;
 
+    // The answers arrive one after another, a beat apart. They can be tapped
+    // from the first frame: the entrance moves them, it does not hold them.
     final buttons = [
       for (var i = 0; i < options.length; i++)
-        QuizOptionButton(
+        Entrance(
           key: ValueKey('o-${options[i].id}'),
-          label: options[i].body,
-          marker: pair ? null : (i < _markers.length ? _markers[i] : '${i + 1}'),
-          state: _stateFor(options[i].id),
-          disabled: disabled || revealed,
-          onSelect: () => onChanged(options[i].id),
+          style: EntranceStyle.rise,
+          delay: Motion.stagger * (i + 1),
+          duration: Motion.pop,
+          child: QuizOptionButton(
+            label: options[i].body,
+            marker: pair ? null : (i < _markers.length ? _markers[i] : '${i + 1}'),
+            state: _stateFor(options[i].id),
+            disabled: disabled || revealed,
+            onSelect: () => onChanged(options[i].id),
+          ),
         ),
     ];
 

@@ -27,6 +27,7 @@ import 'screens/timed/timed_screen.dart';
 import 'screens/tutorial/tutorial_screen.dart';
 import 'services/features.dart';
 import 'state/auth_store.dart';
+import 'theme/motion.dart';
 import 'widgets/app/app_shell.dart';
 import 'widgets/profile/profile_completion_gate.dart';
 
@@ -78,7 +79,16 @@ GoRouter buildRouter(AuthStore auth) {
   Page<void> page(GoRouterState state, Widget child) {
     final scoped = StudentScoped(child: child);
     if (_tabs.contains(state.uri.path)) {
-      return NoTransitionPage(key: state.pageKey, child: scoped);
+      return CustomTransitionPage(
+        key: state.pageKey,
+        child: scoped,
+        transitionDuration: Motion.fast,
+        reverseTransitionDuration: Duration.zero,
+        // A short fade rather than a cut; nothing under reduced motion.
+        transitionsBuilder: (context, animation, _, child) => Motion.reduced(context)
+            ? child
+            : FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Motion.out), child: child),
+      );
     }
     return MaterialPage(key: state.pageKey, child: scoped);
   }
