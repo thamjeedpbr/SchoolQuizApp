@@ -55,6 +55,14 @@ class PushService extends ChangeNotifier {
   PushStatus get status => _status;
   PushStatus _status = PushStatus.unavailable;
 
+  /// The launch is past its question, if there was one: [status] can be trusted.
+  bool get launched => _launched;
+  bool _launched = false;
+
+  /// This launch put Android's own question to the family.
+  bool get askedByAndroid => _askedByAndroid;
+  bool _askedByAndroid = false;
+
   /// Ticks when there may be something new in the inbox.
   final ValueNotifier<int> received = ValueNotifier(0);
 
@@ -72,7 +80,10 @@ class PushService extends ChangeNotifier {
   Future<void> _queue = Future.value();
 
   Future<void> start() async {
-    if (!await _client.init() || _disposed) return;
+    if (!await _client.init() || _disposed) {
+      _launched = true;
+      return;
+    }
     _ready = true;
 
     _subs.addAll([
@@ -131,11 +142,16 @@ class PushService extends ChangeNotifier {
   /// Android's own question, the first time the app opens and once more a week
   /// after a refusal. Android itself stays silent after two refusals.
   Future<void> _askThenSync() async {
-    await _refreshStatus();
-    if (_status != PushStatus.on && _prefs.getString(choiceKey) != 'off' && _isTimeToAsk()) {
-      final first = _prefs.getInt(askAgainKey) == null;
-      await _prefs.setInt(askAgainKey, first ? DateTime.now().add(_askAgainAfter).millisecondsSinceEpoch : 0);
-      if (!await _client.askPermission()) await _prefs.setBool(refusedKey, true);
+    try {
+      await _refreshStatus();
+      if (_status != PushStatus.on && _prefs.getString(choiceKey) != 'off' && _isTimeToAsk()) {
+        _askedByAndroid = true;
+        final first = _prefs.getInt(askAgainKey) == null;
+        await _prefs.setInt(askAgainKey, first ? DateTime.now().add(_askAgainAfter).millisecondsSinceEpoch : 0);
+        if (!await _client.askPermission()) await _prefs.setBool(refusedKey, true);
+      }
+    } finally {
+      _launched = true;
     }
     await _sync();
   }
@@ -185,7 +201,12 @@ class PushService extends ChangeNotifier {
     await _refreshStatus();
   }
 
-  Future<void> openSettings() => _client.openSettings();
+  /// To allow them there. Going is a yes, so an old "off" no longer stands in
+  /// the way once they come back with it allowed.
+  Future<void> openSettings() async {
+    if (_prefs.getString(choiceKey) == 'off') await _prefs.remove(choiceKey);
+    await _client.openSettings();
+  }
 
   Future<void> _register() => _serial(() async {
     final token = await _client.getToken();

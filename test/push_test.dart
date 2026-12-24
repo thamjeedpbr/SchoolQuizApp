@@ -1,17 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hywill/api/api_client.dart';
 import 'package:hywill/models/models.dart';
+import 'package:hywill/router.dart' show rootNavigatorKey;
 import 'package:hywill/services/notification_target.dart';
 import 'package:hywill/services/push_client.dart';
 import 'package:hywill/services/push_service.dart';
 import 'package:hywill/state/auth_store.dart';
 import 'package:hywill/widgets/app/push_card.dart';
+import 'package:hywill/widgets/app/push_sheet.dart';
 import 'package:hywill/widgets/ui/ui.dart';
 
 class FakeClient implements PushClient {
@@ -304,11 +307,14 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('is nowhere once they are on: there is no way to turn them off', (tester) async {
+    testWidgets('once they are on the profile only says so: there is no way to turn them off', (tester) async {
       client.allowed = true;
       await setUpWith();
       await show(tester, manage: true);
+      expect(find.text('Notifications are on'), findsOneWidget);
       expect(find.byType(UiButton), findsNothing);
+      await show(tester);
+      expect(find.text('Notifications are on'), findsNothing);
     });
 
     testWidgets('turns them back on for a family that had them off', (tester) async {
@@ -346,6 +352,190 @@ void main() {
       await setUpWith();
       await show(tester, manage: true);
       expect(find.text('Notifications are off'), findsNothing);
+    });
+  });
+
+  group('the sheet on opening the app', () {
+    const title = 'Turn on notifications';
+    const declined = {PushService.refusedKey: true, PushService.askAgainKey: 0};
+    late GoRouter router;
+    late PushPrompt prompt;
+    late bool updateAsking;
+
+    Future<void> open(WidgetTester tester, {String at = '/app'}) async {
+      updateAsking = false;
+      Widget page(String name) => Scaffold(body: Text(name));
+      router = GoRouter(
+        navigatorKey: rootNavigatorKey,
+        initialLocation: at,
+        routes: [
+          for (final path in ['/app', '/app/play', '/app/quizzes', '/auth/login'])
+            GoRoute(path: path, builder: (_, _) => page(path)),
+        ],
+      );
+      prompt = PushPrompt(push, auth, router, updateAsking: () => updateAsking);
+      await tester.pumpWidget(MultiProvider(
+        providers: [Provider.value(value: prefs), ChangeNotifierProvider.value(value: push)],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await push.start();
+      prompt.start();
+      addTearDown(prompt.dispose);
+    }
+
+    /// Long enough for the sheet to have come, and settled.
+    Future<void> wait(WidgetTester tester, [int seconds = 5]) async {
+      for (var i = 0; i < seconds; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    testWidgets('shows for a family that had them off, and turns them on', (tester) async {
+      client.allowed = true;
+      await setUpWith(saved: {PushService.choiceKey: 'off'});
+      await open(tester);
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+
+      await tester.tap(find.text('Turn on'));
+      await wait(tester);
+      expect(push.status, PushStatus.on);
+      expect(api.calls, ['POST devices token-1']);
+      expect(find.text(title), findsNothing);
+      expect(find.text('/app'), findsOneWidget);
+    });
+
+    testWidgets('does not show when they are on, or cannot be', (tester) async {
+      client.allowed = true;
+      await setUpWith();
+      await open(tester);
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      prompt.dispose();
+
+      client = FakeClient()..configured = false;
+      await setUpWith();
+      await open(tester);
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets('comes once per opening, and again on the next', (tester) async {
+      await setUpWith(saved: declined);
+      await open(tester);
+      await wait(tester);
+      await tester.tap(find.text('Not now'));
+      await wait(tester);
+      router.go('/app/quizzes');
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      prompt.dispose();
+
+      await open(tester);
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+    });
+
+    testWidgets('a moment in another app is not a new opening', (tester) async {
+      await setUpWith(saved: declined);
+      await open(tester);
+      await wait(tester);
+      await tester.tap(find.text('Not now'));
+      await wait(tester);
+      prompt.didChangeAppLifecycleState(AppLifecycleState.paused);
+      prompt.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets('blocked, it opens the phone settings, and closes once allowed there', (tester) async {
+      // An old "off" as well: allowing them in the settings must be enough.
+      await setUpWith(saved: {...declined, PushService.choiceKey: 'off'});
+      await open(tester);
+      await wait(tester);
+      await tester.tap(find.text('Turn on'));
+      await wait(tester);
+      expect(client.settingsOpened, 1);
+      expect(client.asked, 0);
+      expect(find.text(title), findsOneWidget);
+
+      client.allowed = true;
+      await push.resumed();
+      await wait(tester);
+      expect(push.status, PushStatus.on);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets("never with, or straight after, Android's own question", (tester) async {
+      client
+        ..answer = false
+        ..answering = Completer();
+      await setUpWith();
+      await open(tester);
+      await wait(tester);
+      expect(client.asked, 1);
+      expect(find.text(title), findsNothing);
+
+      client.answering!.complete();
+      await wait(tester);
+      expect(push.status, PushStatus.blocked);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets('waits for a question to be over', (tester) async {
+      await setUpWith(saved: declined);
+      await open(tester, at: '/app/play');
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      router.go('/app');
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+    });
+
+    testWidgets('waits for another pop-up to close', (tester) async {
+      await setUpWith(saved: declined);
+      await open(tester);
+      await tester.pump();
+      showUiSheet<void>(rootNavigatorKey.currentContext!, title: 'Welcome!', builder: (_) => const Text('hi')).ignore();
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      rootNavigatorKey.currentState!.pop();
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+    });
+
+    testWidgets("waits for Google Play's update question", (tester) async {
+      await setUpWith(saved: declined);
+      await open(tester);
+      updateAsking = true;
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      updateAsking = false;
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+    });
+
+    testWidgets('waits for somebody to sign in', (tester) async {
+      await setUpWith(saved: declined, signedIn: false);
+      await open(tester, at: '/auth/login');
+      await wait(tester);
+      expect(find.text(title), findsNothing);
+      signIn();
+      router.go('/app');
+      await wait(tester);
+      expect(find.text(title), findsOneWidget);
+    });
+
+    testWidgets('says so when the phone could not be registered, and stays', (tester) async {
+      client.allowed = true;
+      await setUpWith(saved: {PushService.choiceKey: 'off'});
+      api.offline = true;
+      await open(tester);
+      await wait(tester);
+      await tester.tap(find.text('Turn on'));
+      await wait(tester);
+      expect(find.textContaining('That did not work'), findsOneWidget);
+      expect(find.text(title), findsOneWidget);
     });
   });
 }

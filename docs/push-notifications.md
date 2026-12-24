@@ -27,6 +27,7 @@ offered anywhere.
 | `lib/services/notification_target.dart` | Which screen each destination key means, and opening it. |
 | `HywillMessagingService.kt` | Shows a push while the app is open, and adds the logo in colour to what Firebase shows. |
 | `lib/widgets/app/push_card.dart` | "Notifications are off": the way back on (home, inbox, profile). |
+| `lib/widgets/app/push_sheet.dart` | "Turn on notifications": the sheet on opening the app with them off. |
 | `MainActivity.kt` | The notification channel, and opening the phone's settings. |
 
 - **On by itself.** Android 13+ asks for permission the first time the app opens, before
@@ -35,7 +36,12 @@ offered anywhere.
   somebody is signed in, and on every launch.
 - **There is no switch in the app.** Notifications are turned off in the phone's settings; on
   the next launch the app then removes the device from the server. While they are off, a card
-  leads back: *Open settings*, hidden for 30 days by "Not now" except in the profile.
+  leads back: *Open settings*, hidden for 30 days by "Not now" except in the profile. Once they
+  are on, the profile says so and offers nothing.
+- **A sheet each time the app is opened with them off**, signed in only: on a fresh start, or
+  coming back after 30 minutes. Once per opening; it waits for a clear screen, never over a
+  question, a form or another pop-up. *Turn on* asks Android, or opens the phone's settings
+  when Android will not ask. An opening where Android put its own question gets no sheet.
 - A family that used the old *Turn off* stays off until they tap *Turn on*.
 - **Always in the phone's notification bar**, never as a message inside the app. App closed or
   in the background: Firebase shows it. App open: Firebase does not, so

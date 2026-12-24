@@ -38,6 +38,10 @@ class AppUpdate extends ChangeNotifier with WidgetsBindingObserver {
   bool get ready => _ready;
   bool _ready = false;
 
+  /// Play's own sheet may be about to open, or is open.
+  bool get asking => _asking;
+  bool _asking = false;
+
   bool _busy = false;
 
   static bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -57,7 +61,10 @@ class AppUpdate extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) check();
+    if (state == AppLifecycleState.resumed) {
+      _asking = false; // Play's sheet is closed; a yes is still downloading.
+      check();
+    }
     // Out of sight, Play installs without covering the screen. Not from the
     // help desk: picking a screenshot also sends the app to the background.
     if (state == AppLifecycleState.paused && _ready && canInterrupt()) install();
@@ -65,7 +72,7 @@ class AppUpdate extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> check() async {
     if (_busy || _ready) return;
-    _busy = true;
+    _busy = _asking = true;
     try {
       final info = await InAppUpdate.checkForUpdate();
 
@@ -89,7 +96,7 @@ class AppUpdate extends ChangeNotifier with WidgetsBindingObserver {
       // No Play Store, no network, a failed download: the app works as it is,
       // and the next opening tries again.
     } finally {
-      _busy = false;
+      _busy = _asking = false;
     }
   }
 
