@@ -225,7 +225,7 @@ class QuizSetTimer extends StatelessWidget {
                 child: AnimatedDefaultTextStyle(
                   duration: Motion.of(context, Motion.fast),
                   curve: Motion.standard,
-                  style: AppText.display(size: AppText.base, color: urgent ? AppColors.accent600 : AppColors.ink700)
+                  style: AppText.display(size: AppText.base, color: urgent ? AppColors.ink900 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),
                 ),
@@ -290,17 +290,20 @@ class QuizAutoSubmitBar extends StatelessWidget {
                   ),
                 ),
               ),
-              Material(
-                color: AppColors.white.withValues(alpha: 0.2),
-                shape: const StadiumBorder(),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: onCancel,
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Center(
-                      widthFactor: 1,
+              // A small pill in a 44px target.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onCancel,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: kMinTap, minHeight: kMinTap),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: ShapeDecoration(
+                        color: AppColors.white.withValues(alpha: 0.2),
+                        shape: const StadiumBorder(),
+                      ),
                       child: Text('Wait', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.white)),
                     ),
                   ),

@@ -612,7 +612,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   Widget _lapsedNotice() {
-    final warn = AppText.body(size: 14, color: AppColors.accent600);
+    final warn = AppText.body(size: 14, color: AppColors.ink800);
 
     return UiAlert(
       null,

@@ -382,7 +382,7 @@ class _QuizCheckpointState extends State<QuizCheckpoint> {
           if (row.correct)
             Text(
               row.points > 0 ? '+${row.points}' : 'Right',
-              style: AppText.display(size: AppText.sm, color: AppColors.accent600),
+              style: AppText.display(size: AppText.sm, color: AppColors.ink800),
             )
           else
             Text(

@@ -630,7 +630,7 @@ class LeaderboardRow extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  _Points(entry.points, color: AppColors.ink900),
+                  Text('⭐ ${fmtNum(entry.points)}', style: AppText.display(size: 16, color: AppColors.ink900, height: 1.4)),
                   Text('${entry.accuracy.round()}% right', style: AppText.body(size: AppText.xs, color: AppColors.ink500)),
                 ],
               ),
@@ -681,17 +681,17 @@ class LeaderboardCertificateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Semantics(
+    return Semantics(
         button: true,
         label: 'Get your certificate',
         excludeSemantics: true,
         onTap: onPressed,
+        // The 4px above and below belong to the button: a 44px target.
         child: Pressable(
           onTap: onPressed,
           child: Container(
-            height: 44,
+            height: 36,
+            margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: AppColors.pink500,
@@ -708,7 +708,6 @@ class LeaderboardCertificateButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -813,7 +812,8 @@ class LeaderboardYouCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                _Points(st.points, color: AppColors.white),
+                Text('⭐ ${fmtNum(st.points)}',
+                    style: AppText.display(size: 16, color: AppColors.white, height: 1.2)),
                 if (onCertificate != null) LeaderboardCertificateButton(onPressed: onCertificate!),
               ],
             )
@@ -1251,21 +1251,4 @@ class _RowEntrance extends StatelessWidget {
       },
     );
   }
-}
-
-/// A points total: the points icon, then the number.
-class _Points extends StatelessWidget {
-  const _Points(this.points, {required this.color});
-  final int points;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const UiIcon('points', size: 18, fallback: Emoji('⭐', size: 14)),
-          const SizedBox(width: 4),
-          Text(fmtNum(points), style: AppText.display(size: 16, color: color, height: 1.4)),
-        ],
-      );
 }

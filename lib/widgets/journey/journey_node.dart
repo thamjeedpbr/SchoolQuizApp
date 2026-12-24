@@ -323,15 +323,19 @@ class _JourneyNodeState extends State<JourneyNode> {
               if (level.state == 'done') _ClearedStars(time: widget.time),
             ],
           ),
-          Text(
-            level.title ?? '${fmtNum(level.xpRequired)} XP',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500, height: 1.35),
+          // A long title shrinks a little rather than losing its end.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              level.title ?? '${fmtNum(level.xpRequired)} XP',
+              maxLines: 1,
+              style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500, height: 1.35),
+            ),
           ),
           // What the rung costs - the answer to "why is that grey".
           if (level.state == 'locked' && level.xpToUnlock > 0)
-            _pill('⚡ ${fmtNum(level.xpToUnlock)} XP to go', AppColors.accent300.withValues(alpha: 0.5), AppColors.accent600),
+            _pill('⚡ ${fmtNum(level.xpToUnlock)} XP to go', AppColors.accent300.withValues(alpha: 0.5), AppColors.ink800),
           // New questions on a level already reached: the reason to come back.
           if (level.newQuestions > 0)
             _pill(

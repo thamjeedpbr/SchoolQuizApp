@@ -320,10 +320,10 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                   child: Text.rich(TextSpan(children: [
                     TextSpan(
                       text: 'Open the video',
-                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.accent600)
+                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink800)
                           .copyWith(decoration: TextDecoration.underline),
                     ),
-                    TextSpan(text: ' — it could not be played inside the app.', style: AppText.body(size: 14, color: AppColors.accent600)),
+                    TextSpan(text: ' — it could not be played inside the app.', style: AppText.body(size: 14, color: AppColors.ink800)),
                   ])),
                 ),
               ),

@@ -153,6 +153,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ],
                       value: _filterStudent,
                       icon: '👧',
+                      artwork: 'profile',
                       title: 'Whose notifications',
                       onChanged: (v) {
                         setState(() => _filterStudent = v);

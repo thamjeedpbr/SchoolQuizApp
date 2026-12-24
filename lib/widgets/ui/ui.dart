@@ -20,6 +20,9 @@ export '../../theme/motion.dart';
 // UiButton
 // ---------------------------------------------------------------------------
 
+/// The smallest thing a child is asked to tap, in logical pixels.
+const double kMinTap = 44;
+
 enum UiButtonVariant { primary, secondary, ghost, white, danger, success }
 
 enum UiButtonSize { sm, md, lg }
@@ -75,7 +78,7 @@ class _UiButtonState extends State<UiButton> {
     };
 
     final (double h, double px, double fs, double gap) = switch (widget.size) {
-      UiButtonSize.sm => (44.0, 14.0, 14.0, 6.0),
+      UiButtonSize.sm => (36.0, 14.0, 14.0, 6.0),
       UiButtonSize.md => (44.0, 20.0, 15.2, 8.0),
       UiButtonSize.lg => (56.0, 28.0, 18.0, 10.0),
     };
@@ -111,11 +114,18 @@ class _UiButtonState extends State<UiButton> {
       button: true,
       enabled: !isDisabled,
       child: GestureDetector(
+        // The small button looks small but is never a small target: the room
+        // around it, up to 44px, is part of the button and of the layout, so
+        // two neighbours never share it.
+        behavior: HitTestBehavior.opaque,
         onTapDown: isDisabled ? null : (_) => setState(() => _down = true),
         onTapUp: isDisabled ? null : (_) => setState(() => _down = false),
         onTapCancel: isDisabled ? null : () => setState(() => _down = false),
         onTap: isDisabled ? null : widget.onPressed,
-        child: PressScale(
+        child: Container(
+          constraints: const BoxConstraints(minWidth: kMinTap, minHeight: kMinTap),
+          padding: EdgeInsets.symmetric(vertical: h < kMinTap ? (kMinTap - h) / 2 : 0),
+          child: PressScale(
           down: _down,
           // The web does not transition opacity: disabled snaps to half.
           child: Opacity(
@@ -135,6 +145,7 @@ class _UiButtonState extends State<UiButton> {
               alignment: Alignment.center,
               child: content,
             ),
+          ),
           ),
         ),
       ),
@@ -226,7 +237,8 @@ class UiChip extends StatelessWidget {
     final (Color bg, Color fg, Color? border) = switch (tone) {
       UiTone.neutral => (AppColors.ink100, AppColors.ink600, null),
       UiTone.brand => (AppColors.brand100, AppColors.brand700, null),
-      UiTone.accent => (AppColors.accent300.withValues(alpha: 0.4), AppColors.accent600, null),
+      // Gold is a fill; the words on it stay dark enough to read.
+      UiTone.accent => (AppColors.accent300.withValues(alpha: 0.4), AppColors.ink800, null),
       UiTone.correct => (AppColors.correct50, AppColors.correct700, null),
       UiTone.wrong => (AppColors.wrong50, AppColors.wrong700, null),
       UiTone.outline => (Colors.transparent, AppColors.white, AppColors.white.withValues(alpha: 0.4)),
@@ -288,7 +300,7 @@ class UiAlert extends StatelessWidget {
       UiAlertTone.error => (AppColors.wrong50, AppColors.wrong700, AppColors.wrong200, '⚠️'),
       UiAlertTone.success => (AppColors.correct50, AppColors.correct700, AppColors.correct200, '✅'),
       UiAlertTone.info => (AppColors.brand50, AppColors.brand700, AppColors.brand200, 'ℹ️'),
-      UiAlertTone.warning => (AppColors.accent300.withValues(alpha: 0.3), AppColors.accent600, AppColors.accent300, '💡'),
+      UiAlertTone.warning => (AppColors.accent300.withValues(alpha: 0.3), AppColors.ink800, AppColors.accent300, '💡'),
     };
 
     return Semantics(

@@ -28,6 +28,7 @@ class TimedScreen extends StatefulWidget {
 class _TimedScreenState extends State<TimedScreen> {
   TimedOptions? _options;
   bool _loading = true;
+  bool _failed = false;
 
   int? _subjectId;
   int? _examCategoryId;
@@ -40,14 +41,25 @@ class _TimedScreenState extends State<TimedScreen> {
   }
 
   Future<void> _load() async {
+    if (_failed) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
     try {
       final data = await context.read<ApiClient>().get('feed/timed-options');
       if (mounted) setState(() => _options = TimedOptions.fromJson(asMap(data) ?? const {}));
     } on ApiError catch (e) {
       final feature = e.feature;
-      if (mounted && e.code == 'FEATURE_LOCKED' && feature != null) context.go(Features.unlockPath(feature));
+      if (mounted && e.code == 'FEATURE_LOCKED' && feature != null) {
+        context.go(Features.unlockPath(feature));
+      } else if (mounted) {
+        setState(() => _failed = _options == null);
+      }
     } catch (_) {
-      // The quiz still starts without the filters.
+      // The quiz still starts without the filters; the page says so.
+      if (mounted) setState(() => _failed = _options == null);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -77,7 +89,13 @@ class _TimedScreenState extends State<TimedScreen> {
               const UiSkeleton(height: 176, radius: AppRadii.card),
               const SizedBox(height: 16),
               const UiSkeleton(height: 96, radius: AppRadii.card),
-            ] else if (o != null) ...[
+            ] else if (_failed)
+              UiLoadFailed(
+                'We could not load the choices. You can still start a mixed quiz, or try again.',
+                tone: UiAlertTone.warning,
+                onRetry: _load,
+              )
+            else if (o != null) ...[
               if (o.subjects.isNotEmpty) ...[
                 _heading('Subject'),
                 _subjects(o.subjects),
