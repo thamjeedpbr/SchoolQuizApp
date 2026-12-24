@@ -168,7 +168,7 @@ class _PointsPillState extends State<PointsPill> with TickerProviderStateMixin {
       child: AnimatedScale(
         scale: _bumping ? 1.1 : 1,
         duration: motionDuration(context, const Duration(milliseconds: 300)),
-        curve: twEase,
+        curve: Motion.standard,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.accent400, borderRadius: AppRadii.pillBorder),
@@ -228,8 +228,8 @@ class QuizSetTimer extends StatelessWidget {
                 label: '$clock left in this set',
                 excludeSemantics: true,
                 child: AnimatedDefaultTextStyle(
-                  duration: motionDuration(context, twDuration),
-                  curve: twEase,
+                  duration: motionDuration(context, Motion.fast),
+                  curve: Motion.standard,
                   style: AppText.display(size: AppText.sm, color: urgent ? AppColors.accent600 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),

@@ -68,7 +68,7 @@ class LeaderboardFilterButton extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: motionMs(context, 200),
+                    duration: Motion.of(context, Motion.base),
                     layoutBuilder: (current, previous) => Stack(
                       alignment: Alignment.centerLeft,
                       children: [...previous, ?current],
@@ -242,8 +242,8 @@ class _FilterGroup extends StatelessWidget {
         child: Pressable(
           onTap: () => onChanged(option.value),
           child: AnimatedContainer(
-            duration: motionMs(context, 180),
-            curve: kTwEase,
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.standard,
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
@@ -278,18 +278,6 @@ class _FilterGroup extends StatelessWidget {
       ),
     );
   }
-}
-
-// ---------------------------------------------------------------------------
-// Motion helper
-// ---------------------------------------------------------------------------
-
-/// The slice [start]..[end] of a 0..1 intro, eased. Lets one controller drive a
-/// whole staggered entrance instead of one controller per element.
-double _slice(double t, double start, double end, [Curve curve = Curves.easeOutCubic]) {
-  if (t <= start) return 0;
-  if (t >= end) return 1;
-  return curve.transform((t - start) / (end - start));
 }
 
 // ---------------------------------------------------------------------------
@@ -335,14 +323,14 @@ class LeaderboardPodium extends StatelessWidget {
                         ? _EmptyPlace(
                             place: s.place,
                             pedestal: s.height,
-                            rise: _slice(t, s.start, s.start + 0.36, Curves.easeOutBack),
+                            rise: segment(t, s.start, s.start + 0.36, Curves.easeOutBack),
                           )
                         : _PodiumPlace(
                             entry: s.entry!,
                             place: s.place,
                             pedestal: s.height,
-                            rise: _slice(t, s.start, s.start + 0.36, Curves.easeOutBack),
-                            land: _slice(t, s.start + 0.24, s.start + 0.56, Curves.easeOutBack),
+                            rise: segment(t, s.start, s.start + 0.36, Curves.easeOutBack),
+                            land: segment(t, s.start + 0.24, s.start + 0.56, Curves.easeOutBack),
                           ),
                   ),
               ],
@@ -826,7 +814,7 @@ class LeaderboardYouCard extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
         duration: const Duration(milliseconds: 420),
-        curve: kPopEase,
+        curve: Motion.bounce,
         child: card,
         builder: (_, k, child) => Opacity(
           opacity: k.clamp(0.0, 1.0),
@@ -1240,7 +1228,7 @@ class _RowEntrance extends StatelessWidget {
       animation: intro,
       child: child,
       builder: (_, child) {
-        final k = _slice(intro.value, start, start + 0.3);
+        final k = segment(intro.value, start, start + 0.3, Curves.easeOutCubic);
         if (k >= 1) return child!;
         return Opacity(
           opacity: k,

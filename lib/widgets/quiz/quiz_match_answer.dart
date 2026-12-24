@@ -316,8 +316,8 @@ class _QuizMatchAnswerState extends State<QuizMatchAnswer> {
             behavior: HitTestBehavior.opaque,
             onTap: _locked ? null : () => _tapCard(card.id),
             child: AnimatedContainer(
-              duration: motionDuration(context, twDuration),
-              curve: twEase,
+              duration: motionDuration(context, Motion.fast),
+              curve: Motion.standard,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: fill,

@@ -77,14 +77,14 @@ class QuizStarBurstState extends State<QuizStarBurst> with SingleTickerProviderS
   static (Offset, double, double, double) _fly(double t, Offset to) {
     if (t <= 0) return (Offset.zero, 0.2, 0, 0);
     if (t < 0.18) {
-      final k = flyOut.transform(t / 0.18);
+      final k = Motion.out.transform(t / 0.18);
       return (Offset.zero, lerp(0.2, 1.15, k), lerp(0, 40, k), k);
     }
     if (t < 0.4) {
-      final k = flyOut.transform((t - 0.18) / 0.22);
+      final k = Motion.out.transform((t - 0.18) / 0.22);
       return (Offset.zero, lerp(1.15, 1, k), lerp(40, 80, k), 1);
     }
-    final k = flyOut.transform(((t - 0.4) / 0.6).clamp(0.0, 1.0));
+    final k = Motion.out.transform(((t - 0.4) / 0.6).clamp(0.0, 1.0));
     return (to * k, lerp(1, 0.3, k), lerp(80, 320, k), 1 - k);
   }
 
@@ -111,12 +111,12 @@ class QuizStarBurstState extends State<QuizStarBurst> with SingleTickerProviderS
               final r = (ms / 1300).clamp(0.0, 1.0);
               final double riseY, riseScale, riseOpacity;
               if (r < 0.25) {
-                final k = flyOut.transform(r / 0.25);
+                final k = Motion.out.transform(r / 0.25);
                 riseY = lerp(0, -20, k);
                 riseScale = lerp(0.6, 1.15, k);
                 riseOpacity = k;
               } else {
-                final k = flyOut.transform((r - 0.25) / 0.75);
+                final k = Motion.out.transform((r - 0.25) / 0.75);
                 riseY = lerp(-20, -90, k);
                 riseScale = lerp(1.15, 1, k);
                 riseOpacity = 1 - k;

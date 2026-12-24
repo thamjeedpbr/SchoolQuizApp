@@ -111,7 +111,7 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
       badge = TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: const Duration(milliseconds: 650),
-        curve: kPopEase,
+        curve: Motion.bounce,
         child: badge,
         builder: (_, k, child) => Transform.scale(
           scale: 0.6 + 0.4 * k,

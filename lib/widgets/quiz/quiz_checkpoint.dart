@@ -11,7 +11,6 @@ import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 import 'quiz_set_rewards.dart';
 
 /// One line of the summary: what an answer was on and what it earned.
@@ -147,7 +146,7 @@ class _QuizCheckpointState extends State<QuizCheckpoint> {
     final missed = widget.rows.where((r) => !r.correct).length;
     final offerRevision = revision && missed > 0 && widget.correct * 2 < (widget.answered ?? widget.total);
 
-    return PopIn(
+    return Entrance(
       child: Container(
         width: double.infinity,
         clipBehavior: Clip.antiAlias,
@@ -427,7 +426,8 @@ class _Stars extends StatelessWidget {
               for (var i = 0; i < total; i++)
                 Padding(
                   padding: EdgeInsets.only(left: 3, right: 3, bottom: _lift(i)),
-                  child: SlotIn(
+                  child: Entrance(
+                    style: EntranceStyle.slot,
                     delay: Duration(milliseconds: 120 + i * 110),
                     child: _star(i < marks.length ? marks[i] : null, 36 + _lift(i) / 18 * 14.4),
                   ),

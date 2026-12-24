@@ -6,7 +6,6 @@ import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../reward/reward_badge_icon.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// What a set earned beyond points: the level it reached and the badges that
 /// landed, shown together once the set is over.
@@ -41,7 +40,7 @@ class QuizSetRewards extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.only(top: topGap),
-      child: PopIn(
+      child: Entrance(
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),

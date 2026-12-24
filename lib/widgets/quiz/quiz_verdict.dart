@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// The "you got it" / "not quite" panel shown after an answer.
 ///
@@ -43,7 +42,7 @@ class QuizVerdict extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 640;
     final a = attempt;
 
-    return PopIn(
+    return Entrance(
       child: Semantics(
         liveRegion: true,
         container: true,
@@ -122,7 +121,7 @@ class QuizFlashVerdict extends StatelessWidget {
   Widget build(BuildContext context) {
     final strong = isCorrect ? AppColors.correct700 : AppColors.wrong700;
 
-    return PopIn(
+    return Entrance(
       child: Semantics(
         liveRegion: true,
         container: true,

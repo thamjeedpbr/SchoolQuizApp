@@ -9,7 +9,6 @@ import '../../services/play_modes.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/dashboard/common.dart';
-import '../../widgets/quiz/quiz_motion.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/ui/ui.dart';
 
@@ -232,8 +231,8 @@ class _Choice extends StatelessWidget {
         onTap: onTap,
         // `transition-colors`: Tailwind's default 150ms curve.
         child: AnimatedContainer(
-          duration: motionDuration(context, twDuration),
-          curve: twEase,
+          duration: motionDuration(context, Motion.fast),
+          curve: Motion.standard,
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(

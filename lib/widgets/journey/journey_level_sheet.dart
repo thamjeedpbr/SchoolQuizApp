@@ -311,7 +311,7 @@ class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixi
     return AnimatedBuilder(
       animation: _c,
       child: widget.child,
-      builder: (_, child) => widget.builder(kPopEase.transform(_c.value), child!),
+      builder: (_, child) => widget.builder(Motion.bounce.transform(_c.value), child!),
     );
   }
 }

@@ -357,7 +357,7 @@ class _FixItButton extends StatelessWidget {
       tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
       duration: const Duration(milliseconds: 280),
       builder: (_, v, child) {
-        final k = kPopEase.transform(v);
+        final k = Motion.bounce.transform(v);
         return Opacity(
           opacity: k.clamp(0.0, 1.0),
           child: Transform.translate(

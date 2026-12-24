@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import 'journey_art.dart';
 

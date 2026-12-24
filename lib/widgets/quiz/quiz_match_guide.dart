@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// How "match the following" works, shown rather than told: a finger carries an
 /// answer into its box, over and over, until the child has seen enough.

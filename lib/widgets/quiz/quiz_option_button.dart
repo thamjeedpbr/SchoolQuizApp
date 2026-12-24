@@ -77,8 +77,8 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
     Widget? markerChild;
     if (widget.marker != null) {
       markerChild = AnimatedContainer(
-        duration: motionDuration(context, twDuration),
-        curve: twEase,
+        duration: motionDuration(context, Motion.fast),
+        curve: Motion.standard,
         width: 32,
         height: 32,
         alignment: Alignment.center,
@@ -96,8 +96,8 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
     }
 
     final box = AnimatedContainer(
-      duration: motionDuration(context, twDuration),
-      curve: twEase,
+      duration: motionDuration(context, Motion.fast),
+      curve: Motion.standard,
       width: double.infinity,
       padding: EdgeInsets.all(wide ? 16 : 14),
       decoration: BoxDecoration(
@@ -136,12 +136,12 @@ class _QuizOptionButtonState extends State<QuizOptionButton> {
         onTap: enabled ? widget.onSelect : null,
         child: AnimatedScale(
           scale: _down ? 0.99 : 1,
-          duration: motionDuration(context, twDuration),
-          curve: twEase,
+          duration: motionDuration(context, Motion.fast),
+          curve: Motion.standard,
           child: AnimatedOpacity(
             opacity: s == OptionState.muted ? 0.6 : 1,
-            duration: motionDuration(context, twDuration),
-            curve: twEase,
+            duration: motionDuration(context, Motion.fast),
+            curve: Motion.standard,
             child: Shake(active: s == OptionState.wrong, child: box),
           ),
         ),

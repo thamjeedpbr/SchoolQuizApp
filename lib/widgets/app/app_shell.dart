@@ -190,8 +190,8 @@ class _NavButton extends StatelessWidget {
           if (!active || GoRouterState.of(context).uri.path != item.to) context.go(item.to);
         },
         child: AnimatedContainer(
-          duration: motionMs(context, 150),
-          curve: kTwEase,
+          duration: Motion.of(context, Motion.fast),
+          curve: Motion.standard,
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
@@ -498,16 +498,6 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
   static const _plane =
       '<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M4 18l30-12-12 30-5-11-13-7Z" fill="#A585F5"/><path d="M17 25l5-11 12-8-17 19Z" fill="#7C4DEE"/></svg>';
 
-  /// Progress 0..1 through a loop of [period] seconds that started [delay]
-  /// seconds in (a negative CSS animation-delay starts part-way through).
-  static double _loop(double t, double period, double delay) => ((t - delay) % period) / period;
-
-  /// A 0%/100% -> 50% -> 0%/100% keyframe with `ease-in-out` on each half.
-  static double _pingPong(double p) =>
-      p < 0.5 ? Curves.easeInOut.transform(p / 0.5) : 1 - Curves.easeInOut.transform((p - 0.5) / 0.5);
-
-  static double _lerp(double a, double b, double k) => a + (b - a) * k;
-
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
@@ -521,7 +511,7 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
             builder: (context, t, _) {
               // `drift`: from its resting left edge to 100vw + 16rem.
               Widget cloud(double top, double left, double width, double opacity, String fill, double period, double delay) {
-                final x = _loop(t, period, delay) * (w + 256);
+                final x = loopAt(t, period, delay) * (w + 256);
                 return Positioned(
                   top: h * top,
                   left: left,
@@ -537,16 +527,16 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
 
               // `twinkle` 6s: opacity .15 -> .7, scale .8 -> 1.15, rotate 0 -> 12deg.
               Widget star(double top, double left, double size, double delay) {
-                final k = _pingPong(_loop(t, 6, delay));
+                final k = pingPong(loopAt(t, 6, delay));
                 return Positioned(
                   top: h * top,
                   left: w * left,
                   child: Opacity(
-                    opacity: _lerp(0.15, 0.7, k),
+                    opacity: lerp(0.15, 0.7, k),
                     child: Transform.rotate(
                       angle: k * 12 * math.pi / 180,
                       child: Transform.scale(
-                        scale: _lerp(0.8, 1.15, k),
+                        scale: lerp(0.8, 1.15, k),
                         child: PathIcon(_star, size: size, color: AppColors.accent400, fill: true),
                       ),
                     ),
@@ -556,14 +546,14 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
 
               // `bob` 7s: up 14px, opacity .35 -> .7.
               Widget dot(double top, double left, double size, Color color, double delay) {
-                final k = _pingPong(_loop(t, 7, delay));
+                final k = pingPong(loopAt(t, 7, delay));
                 return Positioned(
                   top: h * top,
                   left: w * left,
                   child: Transform.translate(
                     offset: Offset(0, -14 * k),
                     child: Opacity(
-                      opacity: _lerp(0.35, 0.7, k),
+                      opacity: lerp(0.35, 0.7, k),
                       child: Container(
                         width: size,
                         height: size,
@@ -577,29 +567,29 @@ class _AppBackdropState extends State<AppBackdrop> with SingleTickerProviderStat
               // `fly` 34s linear: in by 6%, mid-screen and highest at 40%,
               // gone by 70%, then off-screen for the rest - occasional.
               Widget plane() {
-                final p = _loop(t, 34, 0);
+                final p = loopAt(t, 34, 0);
                 double x, y, deg, o;
                 if (p < 0.4) {
                   final k = p / 0.4;
-                  x = _lerp(-96, w / 2, k);
-                  y = _lerp(0, -48, k);
-                  deg = _lerp(-8, 4, k);
+                  x = lerp(-96, w / 2, k);
+                  y = lerp(0, -48, k);
+                  deg = lerp(-8, 4, k);
                 } else if (p < 0.7) {
                   final k = (p - 0.4) / 0.3;
-                  x = _lerp(w / 2, w + 96, k);
-                  y = _lerp(-48, -16, k);
-                  deg = _lerp(4, -4, k);
+                  x = lerp(w / 2, w + 96, k);
+                  y = lerp(-48, -16, k);
+                  deg = lerp(4, -4, k);
                 } else {
                   x = w + 96;
                   y = -16;
                   deg = -4;
                 }
                 if (p < 0.06) {
-                  o = _lerp(0, 0.7, p / 0.06);
+                  o = lerp(0, 0.7, p / 0.06);
                 } else if (p < 0.4) {
                   o = 0.7;
                 } else if (p < 0.7) {
-                  o = _lerp(0.7, 0, (p - 0.4) / 0.3);
+                  o = lerp(0.7, 0, (p - 0.4) / 0.3);
                 } else {
                   o = 0;
                 }

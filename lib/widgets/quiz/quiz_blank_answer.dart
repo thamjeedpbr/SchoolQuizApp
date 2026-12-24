@@ -77,8 +77,8 @@ class _QuizBlankAnswerState extends State<QuizBlankAnswer> {
     // `transition-colors`: border, fill and text ease to the verdict over 150ms.
     return TweenAnimationBuilder<_BoxColors>(
       tween: _BoxColorsTween(end: _BoxColors(toBorder, toFill, toText)),
-      duration: motionDuration(context, twDuration),
-      curve: twEase,
+      duration: motionDuration(context, Motion.fast),
+      curve: Motion.standard,
       builder: (context, c, _) => _build(revealed, positions, c.border, c.fill, c.text),
     );
   }

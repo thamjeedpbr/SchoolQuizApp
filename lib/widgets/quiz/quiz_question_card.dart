@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import '../ui/ui.dart';
-import 'quiz_motion.dart';
 
 /// The frame every question sits in: chips along the top, the question text,
 /// an optional picture, then whatever answer control the type calls for.
@@ -61,7 +60,7 @@ class QuizQuestionCard extends StatelessWidget {
       if (points != null) UiChip('⭐ $points', tone: UiTone.accent),
     ];
 
-    return PopIn(
+    return Entrance(
       child: UiCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
