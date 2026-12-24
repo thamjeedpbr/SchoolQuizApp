@@ -14,6 +14,7 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../services/features.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/quiz_pick/choice_tile.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/shared.dart';
 import '../../widgets/ui/ui.dart';
@@ -72,6 +73,17 @@ class _TimedScreenState extends State<TimedScreen> {
         'difficulty': ?_difficulty,
       }).toString();
 
+  /// What the clock will run on, in a line over the Start button.
+  String get _summary {
+    final o = _options;
+    final parts = [
+      ?o?.subjects.where((s) => s.id == _subjectId).firstOrNull?.name,
+      if (o?.examCategories.where((c) => c.id == _examCategoryId).firstOrNull case final c?) c.shortName ?? c.name,
+      ?o?.difficulties.where((d) => d.value == _difficulty).firstOrNull?.label,
+    ];
+    return '${parts.isEmpty ? 'A mix of everything' : parts.join(' · ')} · 5 in a minute';
+  }
+
   @override
   Widget build(BuildContext context) {
     final o = _options;
@@ -111,7 +123,7 @@ class _TimedScreenState extends State<TimedScreen> {
               ..._group<String>('How hard?', 'Mixed', [for (final d in o.difficulties) UiOption(d.value, d.label)], _difficulty, (v) => _difficulty = v),
             ],
             // Room for the Start button floating over the end of the list.
-            const SizedBox(height: 72),
+            const SizedBox(height: 112),
           ],
         ),
         Positioned(
@@ -122,12 +134,7 @@ class _TimedScreenState extends State<TimedScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 688),
-              child: UiButton(
-                label: 'Start the clock ⏱️',
-                size: UiButtonSize.lg,
-                block: true,
-                onPressed: () => context.push(_startPath),
-              ),
+              child: StartBar(summary: _summary, label: 'Start', onPressed: () => context.push(_startPath)),
             ),
           ),
         ),
@@ -142,16 +149,18 @@ class _TimedScreenState extends State<TimedScreen> {
 
   Widget _subjects(List<Subject> subjects) {
     final tiles = <Widget>[
-      _SubjectTile(
+      ChoiceTile(
+        minHeight: 112,
         label: 'All subjects',
-        mark: const UiIcon('random-quiz', size: 48, fallback: Emoji('🎲', size: 36)),
+        leading: const UiIcon('random-quiz', size: 48, fallback: Emoji('🎲', size: 36)),
         selected: _subjectId == null,
         onTap: () => setState(() => _subjectId = null),
       ),
       for (final s in subjects)
-        _SubjectTile(
+        ChoiceTile(
+          minHeight: 112,
           label: s.name,
-          mark: SubjectMark(subject: s, size: 48, radius: 12),
+          leading: SubjectMark(subject: s, size: 48, radius: 12),
           selected: _subjectId == s.id,
           onTap: () => setState(() => _subjectId = s.id),
         ),
@@ -206,49 +215,6 @@ class _TimedScreenState extends State<TimedScreen> {
       ),
       const SizedBox(height: 24),
     ];
-  }
-}
-
-class _SubjectTile extends StatelessWidget {
-  const _SubjectTile({required this.label, required this.mark, required this.selected, required this.onTap});
-  final String label;
-  final Widget mark;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 112),
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.pink50 : AppColors.white,
-            borderRadius: AppRadii.cardBorder,
-            border: Border.all(color: selected ? AppColors.pink500 : AppColors.white, width: 2),
-            boxShadow: selected ? null : AppShadows.card,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              mark,
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink900, height: 1.2),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

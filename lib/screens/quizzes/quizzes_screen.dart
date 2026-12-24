@@ -85,6 +85,13 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
     }
   }
 
+  int _countFor(GroupCategory category) => _groups.where((g) => g.type == category.type).length;
+
+  List<GroupCategory> get _liveCategories => [
+    for (final category in GroupCategories.all)
+      if (_countFor(category) > 0) category,
+  ];
+
   @override
   Widget build(BuildContext context) {
     return AppPage(
@@ -94,7 +101,8 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
         const AppHeroHeader(title: 'Your Quiz Journey Starts Here'),
         const SizedBox(height: 24),
 
-        // No heading: each tile already says what it is. Two by two on a phone.
+        const _Heading('Ways to play'),
+        // Two by two on a phone.
         EqualGrid(
           columns: 2,
           gap: 10,
@@ -117,10 +125,11 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
           ),
         ],
 
-        const SizedBox(height: 24),
-        // One line of three, always - a child should see that video sets exist
-        // even in a week when there are none.
-        if (_loadingGroups)
+        // Only the kinds that have sets today: a greyed "Coming soon" tile was
+        // something to tap that did nothing. With none, the block is left out.
+        if (_loadingGroups) ...[
+          const SizedBox(height: 24),
+          const _Heading('Quiz sets'),
           const EqualRow(
             gap: 8,
             children: [
@@ -128,18 +137,19 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
               UiSkeleton(height: 100, radius: AppRadii.card),
               UiSkeleton(height: 100, radius: AppRadii.card),
             ],
-          )
-        else
-          EqualRow(
+          ),
+        ] else if (_liveCategories.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          const _Heading('Quiz sets'),
+          EqualGrid(
+            columns: 3,
             gap: 8,
             children: [
-              for (final category in GroupCategories.all)
-                _CategoryTile(
-                  category: category,
-                  count: _groups.where((g) => g.type == category.type).length,
-                ),
+              for (final category in _liveCategories)
+                _CategoryTile(category: category, count: _countFor(category)),
             ],
           ),
+        ],
 
         const SizedBox(height: 24),
         // Last, deliberately: a subject is the narrowest way to start.
@@ -154,8 +164,23 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
   }
 }
 
-/// One kind of set, with a count. A tile with sets opens its own page; an
-/// empty one says "Coming soon" and is not a link at all.
+/// A short title over a block of tiles.
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: AppText.display(size: AppText.lg, color: AppColors.ink900)),
+    ),
+  );
+}
+
+/// One kind of set, with a count. Only drawn for a kind that has sets (an
+/// empty one is left off the screen), though it still copes with none.
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({required this.category, required this.count});
   final GroupCategory category;

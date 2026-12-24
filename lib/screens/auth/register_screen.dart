@@ -369,23 +369,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget _field(String key, Widget child) => KeyedSubtree(key: _keys[key], child: child);
 
+  /// A section of the form, as a step: "Step 2 of 3", its name, and a line
+  /// in three parts filled up to this one - how far down the form you are.
   Widget _legend(int step, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(color: AppColors.brand600, shape: BoxShape.circle),
-          child: Text('$step', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          text.toUpperCase(),
-          style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
-        ),
-      ],
+    child: Semantics(
+      header: true,
+      label: 'Step $step of 3: $text',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (var i = 1; i <= 3; i++) ...[
+                if (i > 1) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i <= step ? AppColors.brand600 : AppColors.ink200,
+                      borderRadius: AppRadii.pillBorder,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('Step $step of 3', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.brand700)),
+          Text(text, style: AppText.display(size: 18, color: AppColors.ink900)),
+        ],
+      ),
     ),
   );
 

@@ -135,48 +135,71 @@ class DashboardDailyCard extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           onTap: () => openPath(context, '/app/play?daily=1'),
-          child: UiCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(
+          // The one hero on the home screen: bigger than the cards around it,
+          // with its button the full width. White, not purple - the banner
+          // above it is purple, and two of those read as one thing twice.
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: AppRadii.cardBorder,
+              border: Border.all(color: AppColors.pink200, width: 2),
+              boxShadow: AppShadows.card,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const UiIcon('daily-quiz', size: 48, fallback: Emoji('📅', size: 36)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Daily Quiz', style: AppText.display(size: AppText.base, color: AppColors.ink900)),
-                      const SizedBox(height: 2),
-                      Text(
-                        note,
-                        style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
+                Row(
+                  children: [
+                    const UiIcon('daily-quiz', size: 56, fallback: Emoji('📅', size: 40)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Daily Quiz', style: AppText.display(size: AppText.xl, color: AppColors.ink900)),
+                          const SizedBox(height: 2),
+                          Text(
+                            note,
+                            style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                if (nextIn != null)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Next quiz in',
-                        style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
-                      ),
-                      Text(nextIn, style: AppText.display(size: AppText.lg, color: AppColors.brand700)),
-                    ],
-                  )
-                else if (!unavailable)
+                if (nextIn != null) ...[
+                  const SizedBox(height: 12),
                   Container(
-                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.brand50,
+                      borderRadius: AppRadii.pillBorder,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Next quiz in',
+                            style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink700),
+                          ),
+                        ),
+                        Text(nextIn, style: AppText.display(size: AppText.lg, color: AppColors.brand700)),
+                      ],
+                    ),
+                  ),
+                ] else if (!unavailable) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    height: 48,
                     alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     decoration: BoxDecoration(color: AppColors.pink500, borderRadius: AppRadii.pillBorder),
                     child: Text(
                       done ? 'Open' : (started ? 'Continue' : 'Start'),
-                      style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.white),
+                      style: AppText.body(size: AppText.base, weight: FontWeight.w800, color: AppColors.white),
                     ),
                   ),
+                ],
               ],
             ),
           ),

@@ -10,6 +10,7 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
+import '../../widgets/dashboard/common.dart';
 import '../../widgets/support/support_widgets.dart';
 import '../../widgets/ui/ui.dart';
 
@@ -108,13 +109,10 @@ class _SupportNewScreenState extends State<SupportNewScreen> {
 
                 Text('What is it about?', style: AppText.display(size: 18, weight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.9,
+                // Each row as tall as its longest label, not a fixed shape.
+                EqualGrid(
+                  columns: 2,
+                  gap: 10,
                   children: [
                     for (final c in SupportCategory.all)
                       _CategoryCard(
@@ -207,11 +205,13 @@ class _CategoryCard extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: Motion.of(context, Motion.fast),
+          constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? AppColors.brand50 : AppColors.white,
+            // Pink for "this one is picked", as on Practice and Timed.
+            color: selected ? AppColors.pink50 : AppColors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: selected ? AppColors.brand600 : AppColors.ink200, width: selected ? 2 : 1),
+            border: Border.all(color: selected ? AppColors.pink500 : AppColors.ink200, width: 2),
             boxShadow: AppShadows.card,
           ),
           child: Row(
@@ -221,12 +221,7 @@ class _CategoryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   SupportCategory.label(category),
-                  maxLines: 2,
-                  style: AppText.body(
-                    size: 14,
-                    weight: FontWeight.w700,
-                    color: selected ? AppColors.brand700 : AppColors.ink800,
-                  ),
+                  style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink800, height: 1.25),
                 ),
               ),
             ],

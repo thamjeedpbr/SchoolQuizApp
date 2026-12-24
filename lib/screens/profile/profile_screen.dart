@@ -104,7 +104,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
           text.toUpperCase(),
-          style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
+          style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink600).copyWith(letterSpacing: 0.35),
         ),
       );
 
@@ -214,7 +214,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : 'Time left, and what it covers',
         ),
         const SizedBox(height: 12),
-        const PushCard(manage: true, margin: EdgeInsets.only(bottom: 12)),
+        const PushCard(manage: true),
+        gap,
+        _heading('Your details'),
         UiCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,12 +237,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               _row('Phone', account?.phone ?? 'Not set'),
-              const SizedBox(height: 16),
-              UiButton(
-                variant: UiButtonVariant.ghost,
-                onPressed: _logout,
-                child: Text('Log out', style: AppText.body(size: 15.2, weight: FontWeight.w700, color: AppColors.wrong600)),
-              ),
+            ],
+          ),
+        ),
+        gap,
+
+        // Apart from the details above: leaving, and the small print.
+        _heading('More'),
+        UiCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               // Google Play requires the privacy policy to be reachable in the app,
               // and a way to ask for the account to be deleted. There is no
               // self-serve endpoint yet: the page explains the request.
@@ -259,6 +266,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   mode: LaunchMode.externalApplication,
                 ),
                 child: Text('Delete account', style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink500)),
+              ),
+              const SizedBox(height: 4),
+              UiButton(
+                variant: UiButtonVariant.ghost,
+                onPressed: _logout,
+                child: Text('Log out', style: AppText.body(size: 15.2, weight: FontWeight.w700, color: AppColors.wrong600)),
               ),
             ],
           ),

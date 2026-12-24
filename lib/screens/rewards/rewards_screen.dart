@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/dashboard/common.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/reward/reward_badge_tile.dart';
 import '../../widgets/ui/ui.dart';
@@ -60,6 +61,8 @@ class _RewardsScreenState extends State<RewardsScreen> {
   @override
   Widget build(BuildContext context) {
     final earned = _badges.where((b) => b.earned).length;
+    // Earned first: what a child came to see. The server's order holds within each half.
+    final badges = [..._badges.where((b) => b.earned), ..._badges.where((b) => !b.earned)];
     final columns = MediaQuery.sizeOf(context).width >= 640 ? 3 : 2;
 
     return AppPage(
@@ -70,12 +73,22 @@ class _RewardsScreenState extends State<RewardsScreen> {
           title: 'Rewards',
           back: true,
           subtitle: _loading ? null : '$earned of ${_badges.length} badges earned',
+          child: _loading || _badges.isEmpty
+              ? null
+              : UiProgressBar(
+                  value: earned / _badges.length * 100,
+                  tone: UiBarTone.accent,
+                  track: AppColors.white.withValues(alpha: 0.25),
+                ),
         ),
         const SizedBox(height: 24),
         if (_loading) ...[
-          const UiSkeleton(height: 128, radius: AppRadii.card),
-          const SizedBox(height: 16),
-          const UiSkeleton(height: 256, radius: AppRadii.card),
+          // The shape of what is coming: a grid of tiles.
+          EqualGrid(
+            columns: columns,
+            gap: 12,
+            children: [for (var i = 0; i < 6; i++) const UiSkeleton(height: 168, radius: AppRadii.card)],
+          ),
         ] else if (_failed)
           UiLoadFailed('We could not load your badges. Check your connection and try again.', onRetry: _load)
         else ...[
@@ -85,7 +98,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
           ),
           const SizedBox(height: 12),
           if (_badges.isNotEmpty)
-            for (var start = 0; start < _badges.length; start += columns) ...[
+            for (var start = 0; start < badges.length; start += columns) ...[
               if (start > 0) const SizedBox(height: 12),
               // A grid row: every tile in it as tall as the tallest.
               IntrinsicHeight(
@@ -95,8 +108,8 @@ class _RewardsScreenState extends State<RewardsScreen> {
                     for (var c = 0; c < columns; c++) ...[
                       if (c > 0) const SizedBox(width: 12),
                       Expanded(
-                        child: start + c < _badges.length
-                            ? RewardBadgeTile(key: ValueKey(_badges[start + c].id), badge: _badges[start + c])
+                        child: start + c < badges.length
+                            ? RewardBadgeTile(key: ValueKey(badges[start + c].id), badge: badges[start + c])
                             : const SizedBox(),
                       ),
                     ],

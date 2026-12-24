@@ -32,8 +32,7 @@ class DashboardSubjectRow extends StatelessWidget {
 
   /// Long names get smaller type rather than a smaller card.
   static double _nameSize(String name) {
-    if (name.length > 18) return 11.2;
-    if (name.length > 12) return AppText.xs;
+    if (name.length > 18) return AppText.xs;
     return AppText.sm;
   }
 
@@ -93,7 +92,9 @@ class _SubjectCard extends StatelessWidget {
           fit: StackFit.passthrough,
           children: [
             Container(
+              // The whole card is the button: no Start pill inside it.
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+              constraints: const BoxConstraints(minHeight: 112),
               decoration: BoxDecoration(
                 color: AppColors.white,
                 borderRadius: AppRadii.cardBorder,
@@ -101,27 +102,14 @@ class _SubjectCard extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  SubjectMark(subject: subject, size: 48, radius: 24, toneBg: tone),
-                  const SizedBox(height: 6),
+                  SubjectMark(subject: subject, size: 56, radius: 28, toneBg: tone),
+                  const SizedBox(height: 8),
                   Text(
                     subject.name,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.display(size: nameSize, color: AppColors.ink900, height: 1.2),
-                  ),
-                  const Spacer(),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.pink500,
-                      borderRadius: AppRadii.pillBorder,
-                    ),
-                    child: Text(
-                      locked ? 'Unlock' : 'Start',
-                      style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.white, height: 1.4),
-                    ),
                   ),
                 ],
               ),

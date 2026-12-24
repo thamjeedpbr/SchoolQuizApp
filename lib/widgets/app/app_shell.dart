@@ -193,9 +193,11 @@ class _NavButton extends StatelessWidget {
           duration: Motion.of(context, Motion.fast),
           curve: Motion.standard,
           constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
           decoration: BoxDecoration(
-            color: active ? AppColors.brand50 : Colors.transparent,
+            // "You are here", said three ways: the fill, the darker label and
+            // the pink line under it.
+            color: active ? AppColors.brand100 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -217,9 +219,23 @@ class _NavButton extends StatelessWidget {
                   child: Text(
                     item.label,
                     maxLines: 1,
-                    style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: color, height: 1.2),
+                    style: AppText.body(
+                      size: AppText.xs,
+                      weight: active ? FontWeight.w800 : FontWeight.w700,
+                      color: color,
+                      height: 1.2,
+                    ),
                   ),
                 ),
+              ),
+              const SizedBox(height: 3),
+              // Always there, so every tab is the same height; pink when on.
+              AnimatedContainer(
+                duration: Motion.of(context, Motion.fast),
+                curve: Motion.standard,
+                width: active ? 20 : 0,
+                height: 3,
+                decoration: BoxDecoration(color: AppColors.pink500, borderRadius: AppRadii.pillBorder),
               ),
             ],
           ),

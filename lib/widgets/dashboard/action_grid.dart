@@ -73,7 +73,6 @@ class _DashboardActionGridState extends State<DashboardActionGrid> {
                 emoji: '🎁',
                 ring: AppColors.accent400,
                 title: 'Rewards',
-                note: 'Your badges',
                 onTap: () => openPath(context, '/app/rewards'),
               ),
               _Tile(
@@ -81,7 +80,6 @@ class _DashboardActionGridState extends State<DashboardActionGrid> {
                 emoji: '📈',
                 ring: AppColors.brand500,
                 title: 'Progress',
-                note: 'Your marks',
                 onTap: () => openPath(context, '/app/progress'),
               ),
               _Tile(
@@ -89,7 +87,7 @@ class _DashboardActionGridState extends State<DashboardActionGrid> {
                 emoji: '📣',
                 ring: AppColors.brand600,
                 title: 'Updates',
-                note: unread > 0 ? '$unread new' : 'Latest news',
+                note: unread > 0 ? '$unread new' : null,
                 onTap: () => openPath(context, '/app/notifications'),
               ),
               _Tile(
@@ -97,7 +95,7 @@ class _DashboardActionGridState extends State<DashboardActionGrid> {
                 emoji: '🤝',
                 ring: AppColors.pink500,
                 title: 'Invite',
-                note: _state == _ShareState.failed ? 'Try again' : 'Share the app',
+                note: _state == _ShareState.failed ? 'Try again' : null,
                 liveNote: true,
                 onTap: _share,
               ),
@@ -115,7 +113,7 @@ class _Tile extends StatelessWidget {
     required this.emoji,
     required this.ring,
     required this.title,
-    required this.note,
+    this.note,
     required this.onTap,
     this.liveNote = false,
   });
@@ -124,7 +122,8 @@ class _Tile extends StatelessWidget {
   final String emoji;
   final Color ring;
   final String title;
-  final String note;
+  /// Only when there is something to say: unread updates, a failed share.
+  final String? note;
   final VoidCallback onTap;
   final bool liveNote;
 
@@ -132,7 +131,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '$title. $note',
+      label: note == null ? title : '$title. $note',
       liveRegion: liveNote,
       excludeSemantics: true,
       child: Material(
@@ -142,7 +141,7 @@ class _Tile extends StatelessWidget {
           splashColor: AppColors.brand100,
           highlightColor: AppColors.brand50,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -158,19 +157,23 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppText.body(size: AppText.xs, weight: FontWeight.w800, color: AppColors.ink900, height: 1.25),
+                // Shrinks rather than cuts, at large text sizes on a small phone.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: AppText.body(size: AppText.sm, weight: FontWeight.w800, color: AppColors.ink900, height: 1.25),
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  note,
-                  textAlign: TextAlign.center,
-                  style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500, height: 1.25),
-                ),
+                if (note case final note?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    note,
+                    textAlign: TextAlign.center,
+                    style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.brand700, height: 1.25),
+                  ),
+                ],
               ],
             ),
           ),

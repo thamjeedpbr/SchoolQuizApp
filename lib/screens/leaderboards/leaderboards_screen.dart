@@ -103,11 +103,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
             const SizedBox(height: 8),
             AppHeroHeader(
               title: 'Leaderboards',
-              subtitle: [
-                if (examName != null && examName.isNotEmpty) examName,
-                scope.label,
-                period.label,
-              ].join(' · '),
+              // The board and its period are named once, on the filter below.
+              subtitle: examName != null && examName.isNotEmpty ? examName : null,
             ),
             const SizedBox(height: 16),
             LeaderboardFilterButton(summary: '${scope.label} · ${period.label}', onTap: _openFilter),
@@ -117,7 +114,6 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
               scope: _scope,
               period: _period,
               examCategoryId: examCategoryId,
-              title: '${scope.label} · ${period.label}',
               icon: scope.icon,
               emoji: scope.emoji,
               limit: 10,

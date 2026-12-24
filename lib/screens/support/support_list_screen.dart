@@ -91,12 +91,15 @@ class _SupportListScreenState extends State<SupportListScreen> {
         const SizedBox(height: 16),
         const AppHeroHeader(title: 'Help desk', subtitle: 'Ask us anything. We reply here.', back: true),
         const SizedBox(height: 16),
-        UiButton(
-          label: 'Write to us',
-          block: true,
-          onPressed: () => _open('/app/help/new'),
-        ),
-        const SizedBox(height: 20),
+        // With nothing to list, the button is inside the empty card instead.
+        if (_loading || _error != null || _items.isNotEmpty) ...[
+          UiButton(
+            label: 'Write to us',
+            block: true,
+            onPressed: () => _open('/app/help/new'),
+          ),
+          const SizedBox(height: 20),
+        ],
         if (_loading)
           for (var i = 0; i < 3; i++) ...[
             const UiSkeleton(height: 84, radius: 20),
@@ -105,10 +108,13 @@ class _SupportListScreenState extends State<SupportListScreen> {
         else if (_error != null)
           UiAlert(_error!, tone: UiAlertTone.error)
         else if (_items.isEmpty)
-          const UiEmptyState(
-            emoji: '💬',
-            title: 'No messages yet',
-            description: 'Found a mistake in a question, or stuck on one? Tell us and we will reply here.',
+          UiCard(
+            child: UiEmptyState(
+              emoji: '💬',
+              title: 'No messages yet',
+              description: 'Found a mistake in a question, or stuck on one? Tell us and we will reply here.',
+              child: UiButton(label: 'Write to us', onPressed: () => _open('/app/help/new')),
+            ),
           )
         else ...[
           for (final t in _items) ...[
