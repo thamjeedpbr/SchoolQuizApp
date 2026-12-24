@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -283,7 +284,19 @@ class _JourneyNodeState extends State<JourneyNode> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Level ${level.number}', style: AppText.display(size: 14, color: AppColors.ink900, height: 1.25)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Level ${level.number}',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppText.display(size: 14, color: AppColors.ink900, height: 1.25),
+                ),
+              ),
+              if (level.state == 'done') _ClearedStars(time: widget.time),
+            ],
+          ),
           Text(
             level.title ?? '${fmtNum(level.xpRequired)} XP',
             maxLines: 1,
@@ -294,7 +307,7 @@ class _JourneyNodeState extends State<JourneyNode> {
           if (level.state == 'locked' && level.xpToUnlock > 0)
             _pill('⚡ ${fmtNum(level.xpToUnlock)} XP to go', AppColors.accent300.withValues(alpha: 0.5), AppColors.accent600),
           // New questions on a level already reached: the reason to come back.
-          if (level.newQuestions > 0) 
+          if (level.newQuestions > 0)
             _pill(
               '${level.newQuestions} new',
               AppColors.accent400,
@@ -356,4 +369,62 @@ class _JourneyNodeState extends State<JourneyNode> {
 
   static final _padlock = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none">'
       '<path d="M6.5 9V7a3.5 3.5 0 1 1 7 0v2M5.5 9h9v7h-9z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>';
+}
+
+/// Three gold stars on every cleared milestone's tag, each twinkling on its own
+/// beat. They pop in the moment a level turns "done", including mid-walk as the
+/// pin passes it. Still, and fully shown, under reduced motion.
+class _ClearedStars extends StatelessWidget {
+  const _ClearedStars({required this.time});
+  final ValueListenable<double> time;
+
+  /// The middle star is a size up and lifted, like a crown of three.
+  static const _stars = [
+    (size: 14.0, turn: -12 * math.pi / 180, lift: 0.0, pop: 250, twinkle: 0.6),
+    (size: 16.0, turn: 0.0, lift: -2.0, pop: 340, twinkle: 1.5),
+    (size: 14.0, turn: 12 * math.pi / 180, lift: 0.0, pop: 430, twinkle: 2.4),
+  ];
+
+  static const _popMs = 450;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final total = _stars.last.pop + _popMs;
+
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: still ? 1 : 0, end: 1),
+        duration: Duration(milliseconds: total),
+        builder: (_, popped, _) => ValueListenableBuilder<double>(
+          valueListenable: time,
+          builder: (_, t, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final s in _stars)
+                Transform.translate(
+                  offset: Offset(0, s.lift),
+                  child: Transform.rotate(
+                    angle: s.turn,
+                    child: Transform.scale(
+                      scale: _pop((popped * total - s.pop) / _popMs) * _twinkle(t, s.twinkle),
+                      child: SvgPicture.string(_star, width: s.size, height: s.size),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static double _pop(double p) => keyframes(p, const [0, 0.7, 1], const [0, 1.35, 1], Curves.easeOut);
+
+  static double _twinkle(double t, double delay) =>
+      t <= delay ? 1 : keyframes(loopAt(t, 3.2, delay), const [0, 0.78, 0.86, 0.92, 1], const [1, 1, 0.8, 1.3, 1], Curves.easeInOut);
+
+  static final _star = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+      '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" '
+      'fill="${hex(AppColors.accent400)}" stroke="${hex(AppColors.accent600)}" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 }

@@ -311,17 +311,6 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
                   ),
                 ),
 
-                // Stars twinkling over every level already cleared.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _StarPainter(stars: _stars(points, sx), time: _time, intro: _intro),
-                      ),
-                    ),
-                  ),
-                ),
-
                 if (points.isNotEmpty)
                   _fadeIn(0, 0.2, _start((points.first.dx - (student != null && _standing == 0 ? 100 : 0)) * sx)),
 
@@ -452,22 +441,6 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
         },
       ),
     );
-  }
-
-  /// Two twinkling stars beside every cleared milestone, on the outside of the
-  /// disc (away from the tag), in fixed spots so nothing jumps between visits.
-  List<_Star> _stars(List<Offset> points, double sx) {
-    final out = <_Star>[];
-    for (var i = 0; i < points.length; i++) {
-      if (_shown(i).state != 'done') continue;
-      final p = points[i];
-      final outward = p.dx > JourneyMap.centre ? 1.0 : -1.0;
-      final x = p.dx * sx;
-      out
-        ..add(_Star(x: x + outward * 40, y: p.dy - 30, size: 7, delay: i * 0.37))
-        ..add(_Star(x: x + outward * 48, y: p.dy + 6, size: 4.5, delay: i * 0.37 + 0.9));
-    }
-    return out;
   }
 
   /// START, above the first milestone. The flag waves; the pill does not.
@@ -931,57 +904,4 @@ class _PopIn extends StatelessWidget {
       },
     );
   }
-}
-
-class _Star {
-  const _Star({required this.x, required this.y, required this.size, required this.delay});
-  final double x;
-  final double y;
-  final double size;
-  final double delay;
-}
-
-/// Four-point sparkles beside each cleared milestone, in gold and white - the
-/// reward colour, so a finished level glitters rather than just sitting there.
-/// One painter for all of them: one layer repainting, not a widget per star.
-class _StarPainter extends CustomPainter {
-  _StarPainter({required this.stars, required this.time, required this.intro})
-      : super(repaint: Listenable.merge([time, intro]));
-  final List<_Star> stars;
-  final ValueListenable<double> time;
-  final Animation<double> intro;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (stars.isEmpty) return;
-    final t = time.value;
-    final shown = _slice(intro.value, 0.5, 0.9);
-    if (shown <= 0) return;
-
-    final fill = Paint();
-    for (var i = 0; i < stars.length; i++) {
-      final s = stars[i];
-      // Frozen (t == 0, reduced motion): every star at rest, fully visible.
-      final k = t == 0 ? 1.0 : pingPong(loopAt(t, 2.4, s.delay));
-      final r = s.size * (0.55 + 0.45 * k) * shown;
-      if (r <= 0.3) continue;
-      fill.color = (i.isEven ? AppColors.accent300 : AppColors.white).withValues(alpha: (0.45 + 0.55 * k) * shown);
-      final path = Path()
-        ..moveTo(0, -r)
-        ..quadraticBezierTo(0, 0, r, 0)
-        ..quadraticBezierTo(0, 0, 0, r)
-        ..quadraticBezierTo(0, 0, -r, 0)
-        ..quadraticBezierTo(0, 0, 0, -r)
-        ..close();
-      canvas
-        ..save()
-        ..translate(s.x, s.y)
-        ..rotate(t == 0 ? 0 : k * 0.4)
-        ..drawPath(path, fill)
-        ..restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StarPainter old) => old.stars != stars;
 }

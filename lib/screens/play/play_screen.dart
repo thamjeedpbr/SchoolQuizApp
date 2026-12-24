@@ -1241,7 +1241,7 @@ class _NextQuizCountdown extends StatelessWidget {
 
         return Column(
           children: [
-            Text('Next quiz in', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink600)),
+            Text('Next quiz opens in', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink600)),
             const SizedBox(height: 4),
             Semantics(
               label: '${left.inHours} hours and ${left.inMinutes % 60} minutes',
