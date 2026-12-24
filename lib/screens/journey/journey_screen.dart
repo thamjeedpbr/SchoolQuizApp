@@ -223,7 +223,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
           Positioned(
             right: 16,
             bottom: MediaQuery.paddingOf(context).bottom + 12,
-            child: _FixItButton(locked: fixItLocked, total: _fixIt?.total ?? 0),
+            child: _FixItButton(locked: fixItLocked, total: _fixIt?.total ?? 0, onReturn: _recount),
           ),
       ],
     );
@@ -312,7 +312,7 @@ class _NewQuestionsBanner extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Emoji('🆕', size: 24),
+                    const UiIcon('new-questions', size: 48, fallback: Emoji('🆕', size: 24)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -342,9 +342,12 @@ class _NewQuestionsBanner extends StatelessWidget {
 /// The floating Smart Revision button: pink because it is the thing to tap, the
 /// count gold because it is a pile of points still waiting to be earned.
 class _FixItButton extends StatelessWidget {
-  const _FixItButton({required this.locked, required this.total});
+  const _FixItButton({required this.locked, required this.total, required this.onReturn});
   final bool locked;
   final int total;
+
+  /// Back from revising: the pile is smaller.
+  final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -368,9 +371,11 @@ class _FixItButton extends StatelessWidget {
         label: locked ? 'Smart Revision: unlock with a plan' : 'Smart Revision: $total questions to revise',
         child: ExcludeSemantics(
           child: Pressable(
-            onTap: () => locked
-                ? openPath(context, Features.unlockPath(Feature.review))
-                : context.push('/app/play?fix_it=1'),
+            onTap: () async {
+              if (locked) return openPath(context, Features.unlockPath(Feature.review));
+              await context.push('/app/play?fix_it=1');
+              onReturn();
+            },
             child: Container(
               height: 56,
               padding: const EdgeInsets.only(left: 8, right: 20),
@@ -382,13 +387,7 @@ class _FixItButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: AppColors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
-                    child: const Emoji('🧠', size: 20),
-                  ),
+                  const UiIcon('smart-revision', size: 44, fallback: Emoji('🧠', size: 20)),
                   const SizedBox(width: 8),
                   Text('Smart Revision', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.white)),
                   const SizedBox(width: 8),

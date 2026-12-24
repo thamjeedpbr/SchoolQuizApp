@@ -78,6 +78,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the answers stay in reach while the cards scroll under them', (tester) async {
+    final value = await _pump(
+      tester,
+      left: [for (var i = 0; i < 20; i++) 'A rather long event number $i'],
+      right: const ['1920', '1917'],
+    );
+    final before = tester.getTopLeft(_chip(1)).dy;
+
+    await tester.drag(_card(3), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_card(0)).dy, lessThan(0));
+    expect(tester.getTopLeft(_chip(1)).dy, closeTo(before, 1));
+
+    // Still tappable where it is drawn, not where it was laid out.
+    await tester.tap(_chip(1));
+    await tester.pumpAndSettle();
+    await tester.tap(_card(5));
+    await tester.pumpAndSettle();
+    expect(value, {'5': 1});
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tapping works both ways round', (tester) async {
     final value = await _pump(tester);
 

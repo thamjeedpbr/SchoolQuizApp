@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../models/topper.dart';
 import '../../services/features.dart';
+import '../../services/play_closed.dart';
 import '../../services/push_service.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
@@ -59,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadAll();
     // The bell lights up while the screen is open, not only on the next visit.
     _received.addListener(_loadUnread);
+    playClosed.addListener(_afterPlaying);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) maybeShowWelcomeGuide(context).ignore();
     });
@@ -67,7 +69,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _received.removeListener(_loadUnread);
+    playClosed.removeListener(_afterPlaying);
     super.dispose();
+  }
+
+  /// The points, rank and certificate have moved; banners have not.
+  void _afterPlaying() {
+    _loadProgress();
+    _loadUnread();
+    _loadRank();
+    _loadTopRanks();
   }
 
   /// Fired together, settled independently.

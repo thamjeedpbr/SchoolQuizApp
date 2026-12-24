@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
 import '../shared.dart';
+import '../ui/ui.dart';
 import 'journey_art.dart';
 
 /// One milestone on the map: the numbered disc, and the name tag beside it -
@@ -72,11 +73,19 @@ class _JourneyNodeState extends State<JourneyNode> {
     return level.newQuestions > 0 ? '$state, ${level.newQuestions} new questions' : state;
   }
 
-  static Widget _pill(String label, Color fill, Color text) => Container(
+  static Widget _pill(String label, Color fill, Color text, {Widget? icon}) => Container(
         margin: const EdgeInsets.only(top: 4),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(color: fill, borderRadius: AppRadii.pillBorder),
-        child: Text(label, style: AppText.body(size: 9.6, weight: FontWeight.w800, color: text, height: 1.3)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[icon, const SizedBox(width: 4)],
+            Flexible(
+              child: Text(label, style: AppText.body(size: 9.6, weight: FontWeight.w800, color: text, height: 1.3)),
+            ),
+          ],
+        ),
       );
 
   @override
@@ -285,7 +294,13 @@ class _JourneyNodeState extends State<JourneyNode> {
           if (level.state == 'locked' && level.xpToUnlock > 0)
             _pill('⚡ ${fmtNum(level.xpToUnlock)} XP to go', AppColors.accent300.withValues(alpha: 0.5), AppColors.accent600),
           // New questions on a level already reached: the reason to come back.
-          if (level.newQuestions > 0) _pill('🆕 ${level.newQuestions} new', AppColors.accent400, AppColors.ink900),
+          if (level.newQuestions > 0) 
+            _pill(
+              '${level.newQuestions} new',
+              AppColors.accent400,
+              AppColors.ink900,
+              icon: const UiIcon('new-questions', size: 16, fallback: Emoji('🆕', size: 9)),
+            ),
         ],
       ),
     );

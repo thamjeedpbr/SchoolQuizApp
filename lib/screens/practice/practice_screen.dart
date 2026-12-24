@@ -119,7 +119,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     selected: _subjectId == null,
                     label: 'All subjects',
                     onTap: () => setState(() => _subjectId = null),
-                    leading: const Emoji('🌈', size: 24),
+                    leading: const UiIcon('any-mix', size: 40, fallback: Emoji('🌈', size: 24)),
                   ),
                   for (final subject in _subjects)
                     _Choice(
@@ -142,7 +142,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   selected: _type == null,
                   label: 'Any way',
                   onTap: () => setState(() => _type = null),
-                  leading: const Emoji('🎲', size: 24),
+                  leading: const UiIcon('random-quiz', size: 40, fallback: Emoji('🎲', size: 24)),
                 ),
                 for (final meta in QuizTypes.all)
                   _Choice(
@@ -151,7 +151,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     selected: _type == meta.type,
                     label: meta.title,
                     onTap: () => setState(() => _type = meta.type),
-                    leading: Emoji(meta.emoji, size: 24),
+                    leading: UiIcon(meta.icon, size: 40, fallback: Emoji(meta.emoji, size: 24)),
                   ),
               ],
             ),

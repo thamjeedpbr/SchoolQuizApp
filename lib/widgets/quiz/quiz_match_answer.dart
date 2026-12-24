@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/models.dart';
 import '../../theme/tokens.dart';
+import '../ui/sticky_header.dart';
 import 'quiz_match_guide.dart';
 import 'quiz_motion.dart';
 
@@ -151,20 +152,35 @@ class _QuizMatchAnswerState extends State<QuizMatchAnswer> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final cards = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_revealed) ...[
-          if (_guideOpen) ...[QuizMatchGuide(onClose: _closeGuide), const SizedBox(height: 12)],
-          _instruction(),
-          const SizedBox(height: 4),
-          _tray(),
-          const SizedBox(height: 12),
-        ],
         for (final (i, card) in _cards.indexed) ...[
           if (i > 0) const SizedBox(height: 10),
           _card(i, card),
         ],
+      ],
+    );
+    if (_revealed) return cards;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_guideOpen) ...[QuizMatchGuide(onClose: _closeGuide), const SizedBox(height: 12)],
+        // Sticky, so the answers stay in reach while the cards scroll under them.
+        StickyHeader(
+          header: ColoredBox(
+            color: AppColors.white,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_instruction(), const SizedBox(height: 4), _tray()],
+              ),
+            ),
+          ),
+          body: cards,
+        ),
       ],
     );
   }

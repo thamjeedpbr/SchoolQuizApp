@@ -21,6 +21,7 @@ import '../../models/models.dart';
 import '../../router.dart';
 import '../../services/features.dart';
 import '../../services/play_modes.dart';
+import '../../services/play_closed.dart';
 import '../../services/sound.dart';
 import '../../state/auth_store.dart';
 import '../../theme/tokens.dart';
@@ -220,6 +221,7 @@ class _PlayViewState extends State<_PlayView> {
 
   @override
   void dispose() {
+    announcePlayClosed();
     _clearReveal();
     _nextDay?.cancel();
     _feed
@@ -732,17 +734,34 @@ class _PlayViewState extends State<_PlayView> {
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+            padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
             decoration: BoxDecoration(color: AppColors.brand100, borderRadius: AppRadii.pillBorder),
             child: Row(
               children: [
+                UiIcon(
+                  _fixIt
+                      ? 'smart-revision'
+                      : _newOnly
+                          ? 'new-questions'
+                          : 'replay',
+                  size: 32,
+                  fallback: Emoji(
+                    _fixIt
+                        ? '🧠'
+                        : _newOnly
+                            ? '🆕'
+                            : '🔁',
+                    size: 16,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _fixIt
-                        ? '🧠 Revising your tricky questions'
+                        ? 'Revising your tricky questions'
                         : _newOnly
-                            ? '🆕 Just added · extra XP'
-                            : '🔁 Level $_replayLevel again',
+                            ? 'Just added · extra XP'
+                            : 'Level $_replayLevel again',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand800),

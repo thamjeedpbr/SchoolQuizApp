@@ -369,11 +369,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget _field(String key, Widget child) => KeyedSubtree(key: _keys[key], child: child);
 
-  Widget _legend(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Text(
-      text.toUpperCase(),
-      style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
+  Widget _legend(int step, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: AppColors.brand600, shape: BoxShape.circle),
+          child: Text('$step', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          text.toUpperCase(),
+          style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink400).copyWith(letterSpacing: 0.35),
+        ),
+      ],
     ),
   );
 
@@ -429,8 +441,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 20),
             ],
 
-            // --- Who is signing in -------------------------------------
-            _legend('Who is signing in'),
+            // --- 1. The parent, and how they will sign in ---------------
+            _legend(1, 'Parent & login'),
             _field(
               'phone',
               UiField(
@@ -524,14 +536,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
 
-              // --- Who is studying ---------------------------------------
+              // --- 2. The child -----------------------------------------
               Container(
                 margin: const EdgeInsets.only(top: 20),
                 padding: const EdgeInsets.only(top: 20),
                 decoration: const BoxDecoration(
                   border: Border(top: BorderSide(color: AppColors.ink100)),
                 ),
-                child: _legend('Who is studying'),
+                child: _legend(2, 'Student'),
               ),
               _field(
                 'student_name',
@@ -600,7 +612,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
               ),
-              gap,
+              // --- 3. The school ----------------------------------------
+              Container(
+                margin: const EdgeInsets.only(top: 20),
+                padding: const EdgeInsets.only(top: 20),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.ink100)),
+                ),
+                child: _legend(3, 'School'),
+              ),
               SchoolCascade(
                 value: _school,
                 errors: errors,

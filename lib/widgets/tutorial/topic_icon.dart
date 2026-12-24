@@ -9,8 +9,8 @@ import '../ui/ui.dart';
 /// they tap.
 ///
 /// Artwork where the feature has some, its navigation glyph where that is what
-/// stands for it, and otherwise the topic's emoji - which for Smart Revision
-/// and the plan is already what those screens show.
+/// stands for it, and otherwise the topic's emoji - so a topic added on the
+/// server later still has a picture.
 class TutorialTopicIcon extends StatelessWidget {
   const TutorialTopicIcon({super.key, required this.topicKey, required this.emoji});
   final String topicKey;
@@ -24,13 +24,15 @@ class TutorialTopicIcon extends StatelessWidget {
     'rewards': 'rewards',
     'progress': 'progress',
     'ranks': 'rank',
+    'smart_revision': 'smart-revision',
+    'plan': 'plan',
+    'journey': 'journey',
+    'profile': 'profile',
   };
 
   static const nav = {
     'start': '/app',
     'more_quizzes': '/app/quizzes',
-    'journey': '/app/journey',
-    'profile': '/app/profile',
   };
 
   @override

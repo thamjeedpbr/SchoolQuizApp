@@ -146,6 +146,7 @@ class _SchoolFilterSheetState extends State<SchoolFilterSheet> {
             value: _districtId,
             placeholder: 'Choose a district',
             icon: '📍',
+            artwork: 'scope-district',
             onChanged: _setDistrict,
           ),
         ),
@@ -159,6 +160,7 @@ class _SchoolFilterSheetState extends State<SchoolFilterSheet> {
               value: _subDistrictId,
               placeholder: 'All sub districts',
               icon: '🗺️',
+              artwork: 'scope-sub-district',
               onChanged: (id) {
                 setState(() => _subDistrictId = id);
                 _load();

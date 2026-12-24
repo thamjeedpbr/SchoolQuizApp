@@ -300,7 +300,7 @@ class _SelectedSchool extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Emoji('🏫', size: 20),
+          const UiIcon('scope-school', size: 36, fallback: Emoji('🏫', size: 20)),
           const SizedBox(width: 12),
           Expanded(
             child: Padding(

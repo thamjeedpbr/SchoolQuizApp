@@ -27,12 +27,16 @@ class DashboardStartGrid extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: AppColors.brand600, shape: BoxShape.circle),
-                  child: const Emoji('🎮', size: 16),
+                UiIcon(
+                  'start-quiz',
+                  size: 36,
+                  fallback: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: AppColors.brand600, shape: BoxShape.circle),
+                    child: const Emoji('🎮', size: 16),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Semantics(

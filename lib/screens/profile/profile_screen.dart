@@ -195,6 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _heading('Account'),
         const ProfileLinkTile(
           to: '/app/tutorial',
+          icon: 'tutorial',
           emoji: '📖',
           title: 'Tutorial',
           description: 'How to use the app, step by step',
@@ -205,6 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 12),
         ProfileLinkTile(
           to: '/app/subscription',
+          icon: 'plan',
           emoji: '💳',
           title: context.watch<AuthStore>().hasSeveralChildren ? 'Plans' : 'Your plan',
           description: context.watch<AuthStore>().hasSeveralChildren

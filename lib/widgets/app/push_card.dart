@@ -65,7 +65,7 @@ class _PushCardState extends State<PushCard> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const ExcludeSemantics(child: Text('🔔', style: TextStyle(fontSize: 28, height: 1))),
+            const UiIcon('notification', size: 48, fallback: Emoji('🔔', size: 28)),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

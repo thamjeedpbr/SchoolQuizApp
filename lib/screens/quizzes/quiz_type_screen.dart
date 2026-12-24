@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../router.dart';
+import '../../services/play_closed.dart';
 import '../../services/catalog.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app/app_shell.dart';
@@ -44,6 +45,14 @@ class _QuizTypeScreenState extends State<QuizTypeScreen> {
       return;
     }
     _load();
+    // How far through each set they are has moved.
+    playClosed.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    playClosed.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {

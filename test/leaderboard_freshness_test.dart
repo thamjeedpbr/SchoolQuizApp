@@ -80,6 +80,7 @@ void main() {
               scope: RankScope.state,
               period: RankPeriod.weekly,
               title: 'State',
+              icon: 'scope-state',
               emoji: '🏛️',
               onFreshness: (f) => reported = f,
             ),
