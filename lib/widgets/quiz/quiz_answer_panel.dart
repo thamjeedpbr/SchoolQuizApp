@@ -74,24 +74,31 @@ class _QuizAnswerPanelState extends State<QuizAnswerPanel> {
     return {};
   }
 
-  /// `correct_answer.blanks` - the backend sends `{position: "canonical"}`
-  /// (a list when positions run 0..n). Older shapes with `accepted` lists are
-  /// read too.
-  List<String>? get _acceptedBlanks {
+  /// The correct word for each blank, keyed by its position. The backend builds
+  /// a position -> word map, but Laravel drops numeric keys on the way out, so it
+  /// arrives as a list in the order of the question's own blanks - not indexed by
+  /// position. Older shapes with `accepted` lists are read too.
+  Map<int, String>? get _correctBlanks {
     final r = widget.result;
     if (r == null) return null;
     final raw = r.correctAnswer['blanks'];
 
-    Iterable<String> read(Object? v) {
-      if (v is String) return v.isEmpty ? const [] : [v];
-      if (v is Map && v['accepted'] is List) return (v['accepted'] as List).map((e) => '$e');
-      if (v is List) return v.map((e) => '$e');
-      return const [];
-    }
+    String read(Object? v) => switch (v) {
+          {'accepted': final List<Object?> words} => words.join(', '),
+          final List<Object?> words => words.join(', '),
+          final String word => word,
+          _ => '',
+        };
 
-    if (raw is List) return raw.expand(read).toList();
-    if (raw is Map) return raw.values.expand(read).toList();
-    return const [];
+    final positions = widget.question.payload?.blanks ?? const <int>[];
+    return {
+      for (final (i, position) in positions.indexed)
+        position: switch (raw) {
+          final List<Object?> words => i < words.length ? read(words[i]) : '',
+          final Map<Object?, Object?> words => read(words['$position']),
+          _ => '',
+        },
+    };
   }
 
   AnswerPayload? _answer() {
@@ -148,7 +155,7 @@ class _QuizAnswerPanelState extends State<QuizAnswerPanel> {
         return QuizBlankAnswer(
           payload: q.payload!,
           value: _blanks,
-          acceptedAnswers: _acceptedBlanks,
+          correctAnswers: _correctBlanks,
           isCorrect: widget.result?.isCorrect,
           disabled: widget.disabled,
           onChanged: (v) {
