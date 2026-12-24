@@ -9,3 +9,7 @@ final playClosed = ValueNotifier<int>(0);
 
 /// Called from `dispose`, when the widget tree is locked: tell them just after.
 void announcePlayClosed() => scheduleMicrotask(() => playClosed.value++);
+
+/// Set by the open play screen: true between quizzes - at a set's summary or
+/// the finish line, never with a question up or a clock running.
+bool Function()? playAtRest;

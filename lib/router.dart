@@ -73,6 +73,24 @@ void openFromOutside(GoRouter router, String path) {
   }
 }
 
+/// Whether a sheet about the app itself can open now: the app is in front, with
+/// no pop-up open or about to be. [canInterruptForUpdate] judges the page.
+bool screenIsClear(GoRouter router) {
+  final lifecycle = WidgetsBinding.instance.lifecycleState;
+  if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return false;
+
+  // The home screen is about to open a certificate.
+  if (router.state.uri.queryParameters.containsKey('certificate')) return false;
+
+  // Every pop-up opens on the root navigator, above the pages.
+  Route<dynamic>? top;
+  rootNavigatorKey.currentState?.popUntil((route) {
+    top = route;
+    return true;
+  });
+  return top?.settings is Page;
+}
+
 GoRouter buildRouter(AuthStore auth) {
   final features = Features(auth);
 

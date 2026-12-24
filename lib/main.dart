@@ -18,6 +18,7 @@ import 'services/sound.dart';
 import 'state/auth_store.dart';
 import 'theme/tokens.dart';
 import 'widgets/app/push_sheet.dart';
+import 'widgets/app/update_sheet.dart';
 import 'widgets/subscription/subscription_required_prompt.dart';
 
 Future<void> main() async {
@@ -116,10 +117,8 @@ class AppLinkObserver with WidgetsBindingObserver {
 class _HywillAppState extends State<HywillApp> {
   late final GoRouter _router = buildRouter(widget.auth);
   late final _links = AppLinkObserver(_router, widget.auth);
-  late final AppUpdate _update = AppUpdate(
-    widget.prefs,
-    canInterrupt: () => canInterruptForUpdate(_router.state.uri.path) && !_pushPrompt.isOpen,
-  );
+  final _update = AppUpdate();
+  late final _updatePrompt = UpdatePrompt(_update, widget.auth, _router);
 
   late final _screenshots = ScreenshotGuard(widget.prefs, widget.api, _router);
 
@@ -127,7 +126,12 @@ class _HywillAppState extends State<HywillApp> {
   late final PushService _push = PushService(widget.prefs, widget.api, widget.auth, FirebasePushClient())
     ..open = (target) => _opener.open(target).ignore();
 
-  late final PushPrompt _pushPrompt = PushPrompt(_push, widget.auth, _router, updateAsking: () => _update.asking);
+  late final PushPrompt _pushPrompt = PushPrompt(
+    _push,
+    widget.auth,
+    _router,
+    updateAsking: () => _update.checking || _update.needed,
+  );
 
   late final NotificationOpener _opener = NotificationOpener(
     router: _router,
@@ -156,6 +160,7 @@ class _HywillAppState extends State<HywillApp> {
     super.initState();
     WidgetsBinding.instance.addObserver(_links);
     _update.start();
+    _updatePrompt.start();
     _screenshots.start();
     widget.authService.onSigningOut = _push.unregister;
     // After the first frame, so a tapped notification has a router to open in.
@@ -169,6 +174,7 @@ class _HywillAppState extends State<HywillApp> {
     WidgetsBinding.instance.removeObserver(_links);
     _planOnResume.dispose();
     _pushPrompt.dispose();
+    _updatePrompt.dispose();
     _update.dispose();
     _screenshots.dispose();
     _push.dispose();
@@ -181,7 +187,6 @@ class _HywillAppState extends State<HywillApp> {
       providers: [
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.sound),
-        ChangeNotifierProvider.value(value: _update),
         ChangeNotifierProvider.value(value: _push),
         Provider.value(value: widget.api),
         Provider.value(value: widget.authService),
