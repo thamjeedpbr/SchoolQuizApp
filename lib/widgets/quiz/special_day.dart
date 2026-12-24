@@ -323,7 +323,7 @@ class _SpecialDayViewState extends State<SpecialDayView> {
         children: [
           Row(
             children: [
-              Opacity(opacity: certificate.earned ? 1 : 0.4, child: const Emoji('🏆', size: 40)),
+              Opacity(opacity: certificate.earned ? 1 : 0.4, child: const UiIcon('certificate', size: 56, fallback: Emoji('🏆', size: 40))),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

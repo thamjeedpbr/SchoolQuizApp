@@ -582,6 +582,7 @@ class UiSelect<T> extends StatelessWidget {
     this.invalid = false,
     this.disabled = false,
     this.icon,
+    this.artwork,
     this.title,
   });
 
@@ -594,6 +595,9 @@ class UiSelect<T> extends StatelessWidget {
 
   /// An emoji shown on the left, as in the "Class 5" / "Science" pickers.
   final String? icon;
+
+  /// Artwork in `assets/icons/` drawn in place of [icon], which stays as its fallback.
+  final String? artwork;
 
   /// Heading of the picker sheet.
   final String? title;
@@ -647,7 +651,7 @@ class UiSelect<T> extends StatelessWidget {
       },
       child: Container(
         height: 50,
-        padding: EdgeInsets.only(left: icon != null ? 12 : 16, right: 14),
+        padding: EdgeInsets.only(left: icon != null || artwork != null ? 12 : 16, right: 14),
         decoration: BoxDecoration(
           color: disabled ? AppColors.ink100 : AppColors.white,
           borderRadius: BorderRadius.circular(16),
@@ -655,7 +659,13 @@ class UiSelect<T> extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (icon != null) ...[Text(icon!, style: const TextStyle(fontSize: 20)), const SizedBox(width: 8)],
+            if (artwork != null) ...[
+              UiIcon(artwork!, size: 28, fallback: Emoji(icon ?? '', size: 20)),
+              const SizedBox(width: 8),
+            ] else if (icon != null) ...[
+              Text(icon!, style: const TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: Text(
                 selected?.label ?? placeholder ?? '',
@@ -1022,10 +1032,14 @@ class UiIcon extends StatelessWidget {
   /// The icons that ship. Anything else goes straight to the fallback without a
   /// failed asset lookup on every build.
   static const available = {
-    'accuracy', 'daily-quiz', 'group-quiz', 'group-read_and_answer', 'group-watch_and_answer',
-    'invite', 'level', 'photo-quiz', 'points', 'progress', 'random-quiz', 'rank', 'rewards',
-    'subject-english', 'subject-evs', 'subject-gk', 'subject-malayalam', 'subject-maths',
-    'subject-wise', 'timed-quiz', 'updates',
+    'accuracy', 'any-mix', 'certificate', 'daily-quiz', 'fill-blank-quiz', 'filter',
+    'group-quiz', 'group-read_and_answer', 'group-watch_and_answer', 'invite', 'journey',
+    'level', 'match-quiz', 'mcq-quiz', 'new-questions', 'notification', 'period-all-time',
+    'period-month', 'period-today', 'period-week', 'photo-quiz', 'plan', 'points', 'profile',
+    'progress', 'random-quiz', 'rank', 'replay', 'rewards', 'scope-class', 'scope-district',
+    'scope-everyone', 'scope-school', 'scope-state', 'scope-sub-district', 'smart-revision',
+    'start-quiz', 'subject-english', 'subject-evs', 'subject-gk', 'subject-malayalam',
+    'subject-maths', 'subject-wise', 'timed-quiz', 'true-false-quiz', 'tutorial', 'updates',
   };
 
   @override

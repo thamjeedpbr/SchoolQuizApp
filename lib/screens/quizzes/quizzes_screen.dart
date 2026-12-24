@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../router.dart';
+import '../../services/play_closed.dart';
 import '../../services/catalog.dart';
 import '../../services/features.dart';
 import '../../services/play_modes.dart';
@@ -39,6 +40,14 @@ class _QuizzesScreenState extends State<QuizzesScreen> {
   void initState() {
     super.initState();
     _load();
+    // How far through each set they are has moved.
+    playClosed.addListener(_loadGroups);
+  }
+
+  @override
+  void dispose() {
+    playClosed.removeListener(_loadGroups);
+    super.dispose();
   }
 
   Future<void> _load() => Future.wait([_loadGroups(), _loadSubjects()]);

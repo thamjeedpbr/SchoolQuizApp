@@ -110,10 +110,18 @@ class JourneyLevelSheetBody extends StatelessWidget {
               color: AppColors.accent300.withValues(alpha: 0.4),
               borderRadius: AppRadii.cardBorder,
             ),
-            child: Text(
-              '🆕 ${level.newQuestions} new ${level.newQuestions == 1 ? 'question' : 'questions'} here. '
-              'Get them right first time for extra XP!',
-              style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink900),
+            child: Row(
+              children: [
+                const UiIcon('new-questions', size: 40, fallback: Emoji('🆕', size: 20)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '${level.newQuestions} new ${level.newQuestions == 1 ? 'question' : 'questions'} here. '
+                    'Get them right first time for extra XP!',
+                    style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink900),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),

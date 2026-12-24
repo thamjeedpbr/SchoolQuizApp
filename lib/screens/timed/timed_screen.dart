@@ -126,7 +126,7 @@ class _TimedScreenState extends State<TimedScreen> {
     final tiles = <Widget>[
       _SubjectTile(
         label: 'All subjects',
-        mark: const SizedBox.square(dimension: 48, child: Center(child: Emoji('🎲', size: 36))),
+        mark: const UiIcon('random-quiz', size: 48, fallback: Emoji('🎲', size: 36)),
         selected: _subjectId == null,
         onTap: () => setState(() => _subjectId = null),
       ),

@@ -270,6 +270,23 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             textAlign: TextAlign.center,
             style: AppText.body(size: 14, color: AppColors.ink500),
           ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                Text(
+                  '${_standing?.daysRemaining ?? 0}',
+                  style: AppText.display(size: 20, color: AppColors.brand700),
+                ),
+                Text(
+                  'days of access',
+                  style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           UiButton(
             label: 'Start learning',
@@ -293,11 +310,18 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       _checkoutError = null;
     });
     _checkout.value = CheckoutState.starting;
+    final student = context.read<AuthStore>().student;
 
     try {
       final order = CheckoutOrder.fromJson(asMap(await _api.post(
             'subscription/checkout',
-            body: {'plan_price_id': priceId, 'extra_students': extraStudents},
+            // The token already says which child this is; naming them too means
+            // the server refuses rather than guesses if the two ever disagree.
+            body: {
+              'plan_price_id': priceId,
+              'extra_students': extraStudents,
+              'student_id': ?student?.id,
+            },
           )) ??
           const {});
 
@@ -308,7 +332,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       if (!mounted) return;
       _checkout.value = CheckoutState.paying;
 
-      final result = await _openRazorpay(order, key);
+      final result = await _openRazorpay(order, key, student?.name);
       if (!mounted) return;
 
       switch (result) {
@@ -334,7 +358,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   /// Opens Razorpay's native sheet and waits for its one answer.
-  Future<_RazorpayResult> _openRazorpay(CheckoutOrder order, String key) {
+  Future<_RazorpayResult> _openRazorpay(CheckoutOrder order, String key, String? studentName) {
     final done = Completer<_RazorpayResult>();
     void settle(_RazorpayResult r) {
       if (!done.isCompleted) done.complete(r);
@@ -378,7 +402,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       'amount': order.amount,
       'currency': order.currency,
       'name': 'Hywill Learning',
-      'description': 'Subscription',
+      'description': studentName == null ? 'Subscription' : 'Plan for $studentName',
       // Prefilled from the account, so a parent is not typing their own email
       // into a card form on a phone - as the website does.
       'prefill': {
@@ -428,7 +452,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final s = _standing;
 
     return AppPage(
-      onRefresh: _load,
+      // The padlocks too: this is what "pull to refresh" after a payment promises.
+      onRefresh: _reload,
       children: [
         const SizedBox(height: 16),
         // The membership sits inside the purple header: it is the one thing this

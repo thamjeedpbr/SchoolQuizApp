@@ -89,7 +89,7 @@ class ProfileChildHero extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Emoji('🏫', size: 14),
+                      const UiIcon('scope-school', size: 24, fallback: Emoji('🏫', size: 14)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(

@@ -314,7 +314,7 @@ class ApiClient {
       // The app's feature list was out of date - re-read it in the background.
       if (code == 'FEATURE_LOCKED') onFeatureLocked?.call();
 
-      // Today's free quiz is done: one popup, from here, for every screen.
+      // No plan for this: one popup, from here, for every screen.
       if (code == 'SUBSCRIPTION_REQUIRED') onSubscriptionRequired?.call();
 
       // Not an error to show: it opens the "Complete your profile" sheet.

@@ -1,4 +1,4 @@
-// "Today's free quiz is done" - the one popup a lapsed family sees when the
+// "Want to keep playing?" - the one popup a lapsed family sees when the
 // server answers SUBSCRIPTION_REQUIRED (HTTP 402).
 //
 // A lapsed account (never subscribed, or the plan ran out) may still play the
@@ -23,11 +23,17 @@ import '../ui/ui.dart';
 /// Where "See plans" goes.
 const subscriptionPath = '/app/subscription';
 
-/// Friendly wording, shared with the play screen's inline note so the two
-/// never say different things about the same moment.
-const subscriptionRequiredTitle = 'Today’s free quiz is done!';
+/// The web popup's words (`AppPlansPrompt.vue`). True whether or not the child
+/// has played today's daily quiz yet: the server refuses both the same way.
+const subscriptionRequiredTitle = 'Want to keep playing?';
 const subscriptionRequiredBody =
-    'You have played your free daily quiz. Subscribe to keep playing - every question, every level, every day.';
+    'Without a plan, your free play is one Daily Quiz a day. Subscribe to unlock everything!';
+
+const _perks = [
+  ('♾️', 'Unlimited questions, every day'),
+  ('🗺️', 'Your whole Learning Journey'),
+  ('🏆', 'Every quiz type and the leaderboards'),
+];
 
 abstract final class SubscriptionRequiredPrompt {
   static bool _open = false;
@@ -88,10 +94,10 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
 
-    // A gold trophy: the free quiz is an achievement, not a wall.
+    // The ticket: gold because it stands for something to be won.
     Widget badge = Container(
-      width: 88,
-      height: 88,
+      width: 72,
+      height: 72,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -99,7 +105,7 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
         border: Border.all(color: AppColors.white, width: 4),
         boxShadow: AppShadows.lift,
       ),
-      child: const Emoji('🏆', size: 40),
+      child: const Emoji('🎟️', size: 34),
     );
     if (!reduce) {
       badge = TweenAnimationBuilder<double>(
@@ -146,23 +152,36 @@ class _SubscriptionRequiredSheet extends StatelessWidget {
             style: AppText.body(size: AppText.base, color: AppColors.ink600, height: 1.5),
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
-            child: Row(
-              children: [
-                const Emoji('📅', size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'A new free daily quiz arrives every morning.',
-                    style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand800),
+          for (final (emoji, text) in _perks) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: AppShadows.card,
+                    ),
+                    child: Emoji(emoji, size: 18),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink800),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 12),
           UiButton(label: 'See plans', size: UiButtonSize.lg, block: true, onPressed: onPlans),
           const SizedBox(height: 8),
           UiButton(label: 'Maybe later', variant: UiButtonVariant.ghost, block: true, onPressed: onLater),

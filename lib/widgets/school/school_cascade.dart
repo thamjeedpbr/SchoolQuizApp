@@ -230,6 +230,7 @@ class _SchoolCascadeState extends State<SchoolCascade> {
               placeholder: 'Choose a district',
               title: 'District',
               icon: '📍',
+              artwork: 'scope-district',
               onChanged: _setDistrict,
             ),
           ),
@@ -253,6 +254,7 @@ class _SchoolCascadeState extends State<SchoolCascade> {
                   : 'Choose a sub district',
               title: 'Sub district',
               icon: '🗺️',
+              artwork: 'scope-sub-district',
               onChanged: _setSubDistrict,
             ),
           ),
@@ -321,6 +323,7 @@ class _SchoolCascadeState extends State<SchoolCascade> {
     if (chosen != null && !_browsing) {
       return [
         _Summary(
+          icon: 'scope-school',
           emoji: '🏫',
           title: chosen.nameEn,
           detail: [chosen.code, if (chosen.place != null && chosen.place!.isNotEmpty) chosen.place!].join(' · '),
@@ -503,6 +506,7 @@ class _ChoiceRow extends StatelessWidget {
 
 class _Summary extends StatelessWidget {
   const _Summary({
+    this.icon,
     required this.emoji,
     required this.title,
     required this.action,
@@ -511,6 +515,8 @@ class _Summary extends StatelessWidget {
     this.pink = false,
   });
 
+  /// Artwork in `assets/icons/`; [emoji] shows if there is none.
+  final String? icon;
   final String emoji;
   final String title;
   final String? detail;
@@ -529,7 +535,7 @@ class _Summary extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Emoji(emoji, size: 20),
+          icon != null ? UiIcon(icon!, size: 36, fallback: Emoji(emoji, size: 20)) : Emoji(emoji, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Padding(

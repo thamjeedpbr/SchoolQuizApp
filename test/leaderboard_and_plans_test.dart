@@ -84,6 +84,7 @@ Widget _card(ValueChanged<LeaderboardOutside?> onOutside) => LeaderboardBoardCar
       scope: RankScope.state,
       period: RankPeriod.allTime,
       title: 'State · All time',
+      icon: 'scope-state',
       emoji: '🏛️',
       onOutside: onOutside,
     );
@@ -205,7 +206,7 @@ void main() {
     await tester.tap(find.text('District'));
     await tester.tap(find.text('This week'));
     await tester.pump();
-    await tester.tap(find.text('Apply'));
+    await tester.tap(find.text('Show this board'));
     await tester.pumpAndSettle();
 
     expect(picked, (RankScope.district, RankPeriod.weekly));
@@ -230,6 +231,8 @@ void main() {
     expect(find.text(subscriptionRequiredTitle), findsOneWidget);
     expect(find.text('Maybe later'), findsOneWidget);
 
+    // The test screen is shorter than any phone.
+    await tester.ensureVisible(find.text('See plans'));
     await tester.tap(find.text('See plans'));
     await tester.pumpAndSettle();
 

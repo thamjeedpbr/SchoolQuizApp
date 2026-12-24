@@ -31,17 +31,17 @@ class LeaderboardsScreen extends StatefulWidget {
 /// where the bottom is visible. Everything from the school up is a target
 /// rather than a verdict.
 const _scopes = [
-  LeaderboardOption(RankScope.school, 'My school', '🏫'),
-  LeaderboardOption(RankScope.subDistrict, 'Sub-district', '📍'),
-  LeaderboardOption(RankScope.district, 'District', '🗺️'),
-  LeaderboardOption(RankScope.state, 'State', '🏛️'),
+  LeaderboardOption(RankScope.school, 'My school', '🏫', 'scope-school'),
+  LeaderboardOption(RankScope.subDistrict, 'Sub-district', '📍', 'scope-sub-district'),
+  LeaderboardOption(RankScope.district, 'District', '🗺️', 'scope-district'),
+  LeaderboardOption(RankScope.state, 'State', '🏛️', 'scope-state'),
 ];
 
 const _periods = [
-  LeaderboardOption(RankPeriod.daily, 'Today', '☀️'),
-  LeaderboardOption(RankPeriod.weekly, 'This week', '📆'),
-  LeaderboardOption(RankPeriod.monthly, 'This month', '🗓️'),
-  LeaderboardOption(RankPeriod.allTime, 'All time', '🏆'),
+  LeaderboardOption(RankPeriod.daily, 'Today', '☀️', 'period-today'),
+  LeaderboardOption(RankPeriod.weekly, 'This week', '📆', 'period-week'),
+  LeaderboardOption(RankPeriod.monthly, 'This month', '🗓️', 'period-month'),
+  LeaderboardOption(RankPeriod.allTime, 'All time', '🏆', 'period-all-time'),
 ];
 
 class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
@@ -103,7 +103,11 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
             const SizedBox(height: 8),
             AppHeroHeader(
               title: 'Leaderboards',
-              subtitle: examName == null || examName.isEmpty ? null : '$examName scholarship board',
+              subtitle: [
+                if (examName != null && examName.isNotEmpty) examName,
+                scope.label,
+                period.label,
+              ].join(' · '),
             ),
             const SizedBox(height: 16),
             LeaderboardFilterButton(summary: '${scope.label} · ${period.label}', onTap: _openFilter),
@@ -114,6 +118,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
               period: _period,
               examCategoryId: examCategoryId,
               title: '${scope.label} · ${period.label}',
+              icon: scope.icon,
               emoji: scope.emoji,
               limit: 10,
               onOutside: (o) {

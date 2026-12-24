@@ -15,12 +15,16 @@ import '../dashboard/topper_certificate.dart';
 import '../ui/ui.dart';
 import '../../services/features.dart';
 
-/// One filter choice: what is sent, what is read, and the emoji it wears.
+/// One filter choice: what is sent, what is read, and the artwork it wears
+/// (the emoji shows if that is missing).
 class LeaderboardOption {
-  const LeaderboardOption(this.value, this.label, [this.emoji = '']);
+  const LeaderboardOption(this.value, this.label, [this.emoji = '', this.icon = '']);
   final String value;
   final String label;
   final String emoji;
+
+  /// Basename in `assets/icons/`.
+  final String icon;
 }
 
 // ---------------------------------------------------------------------------
@@ -54,12 +58,10 @@ class LeaderboardFilterButton extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: AppColors.brand100, shape: BoxShape.circle),
-                  child: const Icon(Icons.tune_rounded, size: 20, color: AppColors.brand700),
+                const UiIcon(
+                  'filter',
+                  size: 44,
+                  fallback: Icon(Icons.tune_rounded, size: 20, color: AppColors.brand700),
                 ),
                 const SizedBox(width: 12),
                 Text('Filter', style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.ink900)),
@@ -92,7 +94,7 @@ class LeaderboardFilterButton extends StatelessWidget {
 }
 
 /// Opens the filter sheet. Resolves to the chosen (scope, period), or null when
-/// it was closed without Apply.
+/// it was closed without choosing.
 Future<(String, String)?> showLeaderboardFilterSheet(
   BuildContext context, {
   required List<LeaderboardOption> scopes,
@@ -104,7 +106,7 @@ Future<(String, String)?> showLeaderboardFilterSheet(
 }) {
   return showUiSheet<(String, String)>(
     context,
-    title: 'Filter the board',
+    title: 'Choose a board',
     builder: (sheet) => _FilterSheetBody(
       scopes: scopes,
       periods: periods,
@@ -177,7 +179,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
             const SizedBox(width: 12),
             Expanded(
               child: UiButton(
-                label: 'Apply',
+                label: 'Show this board',
                 size: UiButtonSize.lg,
                 block: true,
                 onPressed: () => Navigator.of(context).pop((_scope, _period)),
@@ -252,7 +254,10 @@ class _FilterGroup extends StatelessWidget {
             ),
             child: Row(
               children: [
-                if (option.emoji.isNotEmpty) ...[Emoji(option.emoji, size: 20), const SizedBox(width: 8)],
+                if (option.emoji.isNotEmpty) ...[
+                  UiIcon(option.icon, size: 32, fallback: Emoji(option.emoji, size: 20)),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     option.label,
@@ -699,7 +704,7 @@ class LeaderboardCertificateButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Emoji('🏆', size: 13),
+                const UiIcon('certificate', size: 24, fallback: Emoji('🏆', size: 13)),
                 const SizedBox(width: 6),
                 Text('Certificate', style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.white)),
               ],
@@ -846,6 +851,7 @@ class LeaderboardBoardCard extends StatefulWidget {
     this.subjectId,
     this.examCategoryId,
     required this.title,
+    required this.icon,
     required this.emoji,
     this.limit = 10,
     this.onOutside,
@@ -858,6 +864,9 @@ class LeaderboardBoardCard extends StatefulWidget {
   final int? subjectId;
   final int? examCategoryId;
   final String title;
+
+  /// Artwork in `assets/icons/`; [emoji] shows if it is missing.
+  final String icon;
   final String emoji;
 
   /// Places listed. The API never sends more than ten, and neither does this.
@@ -1107,7 +1116,7 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Row(
         children: [
-          Emoji(widget.emoji, size: 20),
+          UiIcon(widget.icon, size: 44, fallback: Emoji(widget.emoji, size: 20)),
           const SizedBox(width: 10),
           Expanded(
             child: Semantics(

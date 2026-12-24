@@ -9,6 +9,7 @@ import '../../router.dart';
 import '../../services/latest_daily_quiz.dart';
 import '../../theme/tokens.dart';
 import '../ui/countdown.dart';
+import '../shared.dart';
 import '../ui/ui.dart';
 
 /// Where this child is in today's daily quiz (`useDailyStatus`), for the tiles
@@ -125,7 +126,7 @@ class DashboardDailyCard extends StatelessWidget {
         null => 'New questions every day',
         final q when done => 'You got ${q.correct} of ${q.total} right today',
         final q when started => '${q.answered} of ${q.total} done - keep going!',
-        final q => '${q.total} questions · ${q.pointsMultiplier.toStringAsFixed(0)}× points',
+        final q => '${q.total} questions · ${fmtNum(q.pointsMultiplier)}× points',
       };
 
       return Semantics(

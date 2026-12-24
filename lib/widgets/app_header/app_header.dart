@@ -155,8 +155,7 @@ class AppGreeting extends StatelessWidget {
           IntrinsicWidth(
             child: UiButton(
               label: 'Get your certificate',
-              // A fixed box: an emoji font that loads late must not squeeze the words.
-              icon: const SizedBox(width: 18, child: Center(child: Emoji('🏆', size: 14))),
+              icon: const UiIcon('certificate', size: 24, fallback: Emoji('🏆', size: 14)),
               size: UiButtonSize.sm,
               onPressed: onCertificate,
             ),

@@ -102,7 +102,7 @@ void main() {
       ),
     );
 
-    expect(find.text('🆕 7 new'), findsOneWidget);
+    expect(find.text('7 new'), findsOneWidget);
     expect(find.text('21,200 XP'), findsOneWidget);
     expect(find.text('⚡ 20,780 XP to go'), findsOneWidget);
     expect(find.text('👑'), findsNothing);
