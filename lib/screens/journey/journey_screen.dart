@@ -175,7 +175,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
               const SizedBox(height: 16),
               const UiSkeleton(height: 416, radius: AppRadii.card),
             ] else if (_failed)
-              const UiAlert('We could not load your journey. Check your connection and try again.', tone: UiAlertTone.error)
+              UiLoadFailed('We could not load your journey. Check your connection and try again.', onRetry: _load)
             else if (journey != null) ...[
               if (journey.newQuestions > 0) ...[
                 _NewQuestionsBanner(

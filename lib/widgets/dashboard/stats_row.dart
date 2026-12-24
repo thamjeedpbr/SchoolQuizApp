@@ -33,7 +33,7 @@ class DashboardStatsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tiles = <_Stat>[
       _Stat('Level', 'level', '📊', AppColors.brand600, AppColors.brand600, '/app/progress', '$level'),
-      _Stat('Points', 'points', '🏆', AppColors.accent400, AppColors.accent600, null, fmtNum(points)),
+      _Stat('Points', 'points', '🏆', AppColors.accent400, AppColors.ink900, null, fmtNum(points)),
       _Stat('Accuracy', 'accuracy', '🎯', AppColors.teal500, AppColors.teal500, '/app/progress',
           answered > 0 ? '${accuracy.round()}' : '—',
           suffix: answered > 0 ? '%' : null),
@@ -95,19 +95,23 @@ class _StatTile extends StatelessWidget {
             stat.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.body(size: AppText.xs2, weight: FontWeight.w700, color: AppColors.ink600, height: 1.25),
+            style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink600, height: 1.25),
           ),
           const SizedBox(height: 4),
-          Text.rich(
-            TextSpan(
-              text: stat.value,
-              children: [
-                if (stat.suffix != null)
-                  TextSpan(text: ' ${stat.suffix}', style: valueStyle.copyWith(fontSize: AppText.xs2)),
-              ],
+          // A big total on a small phone shrinks to fit; it is never cut.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(
+                text: stat.value,
+                children: [
+                  if (stat.suffix != null)
+                    TextSpan(text: ' ${stat.suffix}', style: valueStyle.copyWith(fontSize: AppText.xs2)),
+                ],
+              ),
+              maxLines: 1,
+              style: valueStyle,
             ),
-            maxLines: 1,
-            style: valueStyle,
           ),
         ],
       ),

@@ -56,13 +56,13 @@ class QuizModeCard extends StatelessWidget {
                   Text(
                     mode.title,
                     textAlign: TextAlign.center,
-                    style: AppText.display(size: 13.6, color: AppColors.ink900, height: 1.2),
+                    style: AppText.display(size: AppText.sm, color: AppColors.ink900, height: 1.2),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     note,
                     textAlign: TextAlign.center,
-                    style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500, height: 1.2),
+                    style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500, height: 1.2),
                   ),
                   const Spacer(),
                   const SizedBox(height: 8),

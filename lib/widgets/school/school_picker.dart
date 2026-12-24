@@ -318,7 +318,7 @@ class _SelectedSchool extends StatelessWidget {
                     [school.code, if (school.district != null) school.district!.nameEn].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.body(size: 12, color: AppColors.ink500),
+                    style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                   ),
                 ],
               ),

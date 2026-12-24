@@ -54,7 +54,7 @@ class QuizSetRewards extends StatelessWidget {
             children: [
               Text(
                 'NEW THIS SET',
-                style: AppText.body(size: AppText.xs, weight: FontWeight.w800, color: AppColors.ink600),
+                style: AppText.body(size: AppText.base, weight: FontWeight.w800, color: AppColors.ink600),
               ),
               if (reached != null) ...[
                 const SizedBox(height: 10),
@@ -105,7 +105,7 @@ class QuizSetRewards extends StatelessWidget {
                           if (badge.description != null && badge.description!.isNotEmpty)
                             Text(
                               badge.description!,
-                              style: AppText.body(size: AppText.xs, color: AppColors.ink600),
+                              style: AppText.body(size: AppText.base, color: AppColors.ink600),
                             ),
                         ],
                       ),

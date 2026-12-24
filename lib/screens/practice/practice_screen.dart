@@ -236,9 +236,10 @@ class _Choice extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: selected ? AppColors.brand50 : AppColors.white,
+            // Pink is the guide's colour for "this one is on", as on Timed.
+            color: selected ? AppColors.pink50 : AppColors.white,
             borderRadius: AppRadii.cardBorder,
-            border: Border.all(color: selected ? AppColors.brand500 : Colors.transparent, width: 2),
+            border: Border.all(color: selected ? AppColors.pink500 : Colors.transparent, width: 2),
             boxShadow: selected ? null : AppShadows.card,
           ),
           child: Column(

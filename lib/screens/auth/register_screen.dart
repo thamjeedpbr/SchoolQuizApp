@@ -733,7 +733,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'Coming soon',
-                        style: AppText.body(size: 11, weight: FontWeight.w600, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.xs, weight: FontWeight.w600, color: AppColors.ink500),
                       ),
                     ],
                   ],

@@ -24,12 +24,12 @@ class ProfileChildHero extends StatelessWidget {
     Widget chip(String text) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: white.withValues(alpha: 0.2), borderRadius: AppRadii.pillBorder),
-          child: Text(text, style: AppText.body(size: 11.2, weight: FontWeight.w700, color: white)),
+          child: Text(text, style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: white)),
         );
 
     Widget stat(String label, String value) => Column(
           children: [
-            Text(label, style: AppText.body(size: 10.4, weight: FontWeight.w700, color: white.withValues(alpha: 0.75))),
+            Text(label, style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: white.withValues(alpha: 0.75))),
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.display(size: 18, color: white)),
           ],
         );

@@ -564,7 +564,7 @@ class _JourneyMapState extends State<JourneyMap> with TickerProviderStateMixin {
         sign.text,
         textAlign: TextAlign.center,
         softWrap: false,
-        style: AppText.display(size: 11.2, color: AppColors.brand700, height: 1.3),
+        style: AppText.display(size: AppText.xs, color: AppColors.brand700, height: 1.3),
       ),
     );
 

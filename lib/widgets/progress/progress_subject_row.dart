@@ -46,7 +46,7 @@ class ProgressSubjectRow extends StatelessWidget {
                   Text('${row.accuracy.round()}%', style: AppText.display(size: 20, color: AppColors.brand700)),
                   Text(
                     'correct',
-                    style: AppText.body(size: 10.4, weight: FontWeight.w600, color: AppColors.ink500, height: 1),
+                    style: AppText.body(size: AppText.xs, weight: FontWeight.w600, color: AppColors.ink500, height: 1),
                   ),
                 ],
               ),
@@ -74,7 +74,7 @@ class ProgressSubjectRow extends StatelessWidget {
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
         child: Column(
           children: [
-            Text(label, style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.ink500)),
+            Text(label, style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.ink500)),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(value, style: AppText.display(size: 16, color: AppColors.ink900)),

@@ -31,6 +31,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   List<AppNotification> _items = [];
   bool _loading = true;
+  bool _failed = false;
   int _filterStudent = 0;
   int _seq = 0;
 
@@ -52,7 +53,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _load({bool quiet = false}) async {
     final seq = ++_seq;
-    if (!quiet) setState(() => _loading = true);
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
 
     try {
       final page = await _api.list(
@@ -60,9 +66,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         AppNotification.fromJson,
         query: {'student_id': _filterStudent == 0 ? null : _filterStudent, 'per_page': 30},
       );
-      if (mounted && seq == _seq) setState(() => _items = page.items);
+      if (mounted && seq == _seq) {
+        setState(() {
+          _items = page.items;
+          _failed = false;
+        });
+      }
     } catch (_) {
-      if (mounted && seq == _seq && !quiet) setState(() => _items = []);
+      // A quiet refresh that fails keeps what is already on screen.
+      if (mounted && seq == _seq && !quiet) {
+        setState(() {
+          _items = [];
+          _failed = true;
+        });
+      }
     } finally {
       if (mounted && seq == _seq) setState(() => _loading = false);
     }
@@ -136,6 +153,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ],
                       value: _filterStudent,
                       icon: '👧',
+                      artwork: 'profile',
                       title: 'Whose notifications',
                       onChanged: (v) {
                         setState(() => _filterStudent = v);
@@ -166,6 +184,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             const UiSkeleton(height: 72, radius: AppRadii.card),
             const SizedBox(height: 12),
           ]
+        else if (_failed)
+          UiLoadFailed('We could not load your notifications. Check your connection and try again.', onRetry: _load)
         else if (_items.isNotEmpty)
           UiCard(
             padded: false,
@@ -223,7 +243,7 @@ class _NotificationRow extends StatelessWidget {
                       Text(item.title!, style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
                     if (item.body != null) Text(item.body!, style: AppText.body(size: 14, color: AppColors.ink600)),
                     const SizedBox(height: 4),
-                    Text(meta, style: AppText.body(size: 12, color: AppColors.ink400)),
+                    Text(meta, style: AppText.body(size: AppText.sm, color: AppColors.ink400)),
                   ],
                 ),
               ),

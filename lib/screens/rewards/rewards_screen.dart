@@ -77,7 +77,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
           const SizedBox(height: 16),
           const UiSkeleton(height: 256, radius: AppRadii.card),
         ] else if (_failed)
-          const UiAlert('We could not load your badges. Check your connection and try again.', tone: UiAlertTone.error)
+          UiLoadFailed('We could not load your badges. Check your connection and try again.', onRetry: _load)
         else ...[
           Semantics(
             header: true,

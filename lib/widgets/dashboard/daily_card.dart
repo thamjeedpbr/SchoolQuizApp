@@ -149,7 +149,7 @@ class DashboardDailyCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         note,
-                        style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
                       ),
                     ],
                   ),
@@ -161,7 +161,7 @@ class DashboardDailyCard extends StatelessWidget {
                     children: [
                       Text(
                         'Next quiz in',
-                        style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
                       ),
                       Text(nextIn, style: AppText.display(size: AppText.lg, color: AppColors.brand700)),
                     ],

@@ -186,7 +186,7 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
                           Text('Extra students', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
                           Text(
                             '${plan.includedStudents} included · ${price.extraStudentDisplay} each',
-                            style: AppText.body(size: 12, color: AppColors.ink500),
+                            style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                           ),
                         ],
                       ),
@@ -238,7 +238,7 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
           child: Text(
             '🗓️ Charged once. Added to the end of any time you have left.\n'
             '🔁 No automatic renewal - you choose when to pay again.',
-            style: AppText.body(size: 12, color: AppColors.ink600, height: 1.6),
+            style: AppText.body(size: AppText.sm, color: AppColors.ink600, height: 1.6),
           ),
         ),
         const SizedBox(height: 16),
@@ -276,7 +276,7 @@ class _CheckoutBodyState extends State<_CheckoutBody> {
         Text(
           'Secured by Razorpay · UPI, cards & net banking',
           textAlign: TextAlign.center,
-          style: AppText.body(size: 11.2, color: AppColors.ink400),
+          style: AppText.body(size: AppText.xs, color: AppColors.ink400),
         ),
       ],
     );

@@ -20,6 +20,9 @@ export '../../theme/motion.dart';
 // UiButton
 // ---------------------------------------------------------------------------
 
+/// The smallest thing a child is asked to tap, in logical pixels.
+const double kMinTap = 44;
+
 enum UiButtonVariant { primary, secondary, ghost, white, danger, success }
 
 enum UiButtonSize { sm, md, lg }
@@ -111,11 +114,18 @@ class _UiButtonState extends State<UiButton> {
       button: true,
       enabled: !isDisabled,
       child: GestureDetector(
+        // The small button looks small but is never a small target: the room
+        // around it, up to 44px, is part of the button and of the layout, so
+        // two neighbours never share it.
+        behavior: HitTestBehavior.opaque,
         onTapDown: isDisabled ? null : (_) => setState(() => _down = true),
         onTapUp: isDisabled ? null : (_) => setState(() => _down = false),
         onTapCancel: isDisabled ? null : () => setState(() => _down = false),
         onTap: isDisabled ? null : widget.onPressed,
-        child: PressScale(
+        child: Container(
+          constraints: const BoxConstraints(minWidth: kMinTap, minHeight: kMinTap),
+          padding: EdgeInsets.symmetric(vertical: h < kMinTap ? (kMinTap - h) / 2 : 0),
+          child: PressScale(
           down: _down,
           // The web does not transition opacity: disabled snaps to half.
           child: Opacity(
@@ -135,6 +145,7 @@ class _UiButtonState extends State<UiButton> {
               alignment: Alignment.center,
               child: content,
             ),
+          ),
           ),
         ),
       ),
@@ -226,7 +237,8 @@ class UiChip extends StatelessWidget {
     final (Color bg, Color fg, Color? border) = switch (tone) {
       UiTone.neutral => (AppColors.ink100, AppColors.ink600, null),
       UiTone.brand => (AppColors.brand100, AppColors.brand700, null),
-      UiTone.accent => (AppColors.accent300.withValues(alpha: 0.4), AppColors.accent600, null),
+      // Gold is a fill; the words on it stay dark enough to read.
+      UiTone.accent => (AppColors.accent300.withValues(alpha: 0.4), AppColors.ink800, null),
       UiTone.correct => (AppColors.correct50, AppColors.correct700, null),
       UiTone.wrong => (AppColors.wrong50, AppColors.wrong700, null),
       UiTone.outline => (Colors.transparent, AppColors.white, AppColors.white.withValues(alpha: 0.4)),
@@ -254,6 +266,25 @@ class UiChip extends StatelessWidget {
 // UiAlert
 // ---------------------------------------------------------------------------
 
+/// "That did not load" with a way out: the message, and one button that tries
+/// again. A failed page should never be a dead end.
+class UiLoadFailed extends StatelessWidget {
+  const UiLoadFailed(this.message, {super.key, required this.onRetry, this.tone = UiAlertTone.error});
+  final String message;
+  final VoidCallback onRetry;
+  final UiAlertTone tone;
+
+  @override
+  Widget build(BuildContext context) => UiAlert(
+        message,
+        tone: tone,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: UiButton(label: 'Try again', variant: UiButtonVariant.white, size: UiButtonSize.sm, onPressed: onRetry),
+        ),
+      );
+}
+
 enum UiAlertTone { error, success, info, warning }
 
 class UiAlert extends StatelessWidget {
@@ -269,7 +300,7 @@ class UiAlert extends StatelessWidget {
       UiAlertTone.error => (AppColors.wrong50, AppColors.wrong700, AppColors.wrong200, '⚠️'),
       UiAlertTone.success => (AppColors.correct50, AppColors.correct700, AppColors.correct200, '✅'),
       UiAlertTone.info => (AppColors.brand50, AppColors.brand700, AppColors.brand200, 'ℹ️'),
-      UiAlertTone.warning => (AppColors.accent300.withValues(alpha: 0.3), AppColors.accent600, AppColors.accent300, '💡'),
+      UiAlertTone.warning => (AppColors.accent300.withValues(alpha: 0.3), AppColors.ink800, AppColors.accent300, '💡'),
     };
 
     return Semantics(
@@ -447,7 +478,7 @@ class UiField extends StatelessWidget {
         if (hint != null && error == null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(hint!, style: AppText.body(size: 12, color: AppColors.ink500)),
+            child: Text(hint!, style: AppText.body(size: AppText.sm, color: AppColors.ink500)),
           ),
         if (error != null)
           Padding(
@@ -1123,7 +1154,7 @@ class UiStatTile extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           maxLines: 2,
-          style: AppText.body(size: 10.4, weight: FontWeight.w500, color: AppColors.ink500, height: 1.2),
+          style: AppText.body(size: AppText.xs, weight: FontWeight.w500, color: AppColors.ink500, height: 1.2),
         ),
       ],
     );

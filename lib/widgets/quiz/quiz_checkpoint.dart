@@ -375,19 +375,19 @@ class _QuizCheckpointState extends State<QuizCheckpoint> {
               _subjects[row.subjectId] ?? 'Question ${i + 1}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.ink800),
+              style: AppText.body(size: AppText.base, weight: FontWeight.w600, color: AppColors.ink800),
             ),
           ),
           const SizedBox(width: 12),
           if (row.correct)
             Text(
               row.points > 0 ? '+${row.points}' : 'Right',
-              style: AppText.display(size: AppText.sm, color: AppColors.accent600),
+              style: AppText.display(size: AppText.sm, color: AppColors.ink800),
             )
           else
             Text(
               revision ? 'In Smart Revision' : 'Comes back later',
-              style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.brand600),
+              style: AppText.body(size: AppText.base, weight: FontWeight.w700, color: AppColors.brand600),
             ),
         ],
       ),

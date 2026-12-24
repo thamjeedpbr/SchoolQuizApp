@@ -80,12 +80,12 @@ class QuizVerdict extends StatelessWidget {
                         if (isCorrect && (points ?? 0) > 0)
                           Text(
                             '+$points points${(xp ?? 0) > 0 ? ' · +$xp XP' : ''}${a != null && a > 1 ? ' · ${_ordinal(a)} try' : ''}',
-                            style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.correct600),
+                            style: AppText.body(size: AppText.base, weight: FontWeight.w600, color: AppColors.correct600),
                           )
                         else if (!isCorrect)
                           Text(
                             'You will see this one again later.${(xp ?? 0) > 0 ? ' · +$xp XP for trying' : ''}',
-                            style: AppText.body(size: AppText.sm, color: AppColors.wrong600),
+                            style: AppText.body(size: AppText.base, color: AppColors.wrong600),
                           ),
                       ],
                     ),
@@ -103,7 +103,7 @@ class QuizVerdict extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   "You have hit today's points limit - this still counts towards learning, just not the leaderboard.",
-                  style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+                  style: AppText.body(size: AppText.base, color: AppColors.ink500),
                 ),
               ],
               if (child != null) ...[const SizedBox(height: 16), child!],

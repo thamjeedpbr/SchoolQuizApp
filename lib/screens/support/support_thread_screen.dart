@@ -169,7 +169,7 @@ class _SupportThreadScreenState extends State<SupportThreadScreen> {
             const SizedBox(height: 8),
             Text(
               'Started ${DateFormat('d MMM yyyy').format(started)}',
-              style: AppText.body(size: 12, color: AppColors.ink400),
+              style: AppText.body(size: AppText.sm, color: AppColors.ink400),
             ),
           ],
         ],
@@ -362,7 +362,7 @@ class _Bubble extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
-              child: Text(supportWhen(message.createdAt), style: AppText.body(size: 11, color: AppColors.ink400)),
+              child: Text(supportWhen(message.createdAt), style: AppText.body(size: AppText.xs, color: AppColors.ink400)),
             ),
           ],
         ),

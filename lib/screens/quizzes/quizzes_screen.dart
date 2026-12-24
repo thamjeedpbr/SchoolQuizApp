@@ -200,7 +200,7 @@ class _CategoryTile extends StatelessWidget {
                 category.title,
                 textAlign: TextAlign.center,
                 style: AppText.body(
-                  size: 11.2,
+                  size: AppText.xs,
                   weight: FontWeight.w800,
                   color: live ? AppColors.ink900 : AppColors.ink400,
                   height: 1.25,
@@ -211,7 +211,7 @@ class _CategoryTile extends StatelessWidget {
                 note,
                 textAlign: TextAlign.center,
                 style: AppText.body(
-                  size: 9.6,
+                  size: AppText.xs,
                   weight: FontWeight.w700,
                   color: live ? AppColors.brand600 : AppColors.ink400,
                   height: 1.25,

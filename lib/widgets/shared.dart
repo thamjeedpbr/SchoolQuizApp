@@ -224,7 +224,7 @@ class _SwitchSheetState extends State<_SwitchSheet> {
                             'Class ${child.grade?.number ?? '—'} · ${child.mediumPreference == 'ml' ? 'Malayalam' : 'English'} · ${fmtNum(child.progress.pointsTotal)} points',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.body(size: 12, color: AppColors.ink500),
+                            style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                           ),
                           if (_plans[child.id] case final plan?)
                             Text(
@@ -320,10 +320,10 @@ class _QuizGroupContentState extends State<QuizGroupContent> {
                   child: Text.rich(TextSpan(children: [
                     TextSpan(
                       text: 'Open the video',
-                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.accent600)
+                      style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink800)
                           .copyWith(decoration: TextDecoration.underline),
                     ),
-                    TextSpan(text: ' — it could not be played inside the app.', style: AppText.body(size: 14, color: AppColors.accent600)),
+                    TextSpan(text: ' — it could not be played inside the app.', style: AppText.body(size: 14, color: AppColors.ink800)),
                   ])),
                 ),
               ),
@@ -635,7 +635,7 @@ class _LeaderboardFreshnessNoteState extends State<LeaderboardFreshnessNote> {
         children: [
           const Emoji('🕐', size: 12),
           const SizedBox(width: 6),
-          Expanded(child: Text(note, style: AppText.body(size: 12, color: AppColors.ink500))),
+          Expanded(child: Text(note, style: AppText.body(size: AppText.sm, color: AppColors.ink500))),
         ],
       ),
     );

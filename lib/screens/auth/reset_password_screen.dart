@@ -184,7 +184,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               const SizedBox(height: 16),
               Text(
                 'Changing your password signs you out everywhere else.',
-                style: AppText.body(size: 12, color: AppColors.ink500),
+                style: AppText.body(size: AppText.sm, color: AppColors.ink500),
               ),
               const SizedBox(height: 16),
               UiButton(

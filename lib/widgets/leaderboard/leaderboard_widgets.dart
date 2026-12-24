@@ -621,7 +621,7 @@ class LeaderboardRow extends StatelessWidget {
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.body(size: 12, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.xs, color: AppColors.ink500),
                       ),
                   ],
                 ),
@@ -631,7 +631,7 @@ class LeaderboardRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('⭐ ${fmtNum(entry.points)}', style: AppText.display(size: 16, color: AppColors.ink900, height: 1.4)),
-                  Text('${entry.accuracy.round()}% right', style: AppText.body(size: 11, color: AppColors.ink500)),
+                  Text('${entry.accuracy.round()}% right', style: AppText.body(size: AppText.xs, color: AppColors.ink500)),
                 ],
               ),
             ],
@@ -669,7 +669,7 @@ class _YouPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: color, borderRadius: AppRadii.pillBorder),
-        child: Text('YOU', style: AppText.body(size: 10.5, weight: FontWeight.w800, color: AppColors.white, height: 1.3)),
+        child: Text('YOU', style: AppText.body(size: AppText.xs, weight: FontWeight.w800, color: AppColors.white, height: 1.3)),
       );
 }
 
@@ -681,17 +681,17 @@ class LeaderboardCertificateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Semantics(
+    return Semantics(
         button: true,
         label: 'Get your certificate',
         excludeSemantics: true,
         onTap: onPressed,
+        // The 4px above and below belong to the button: a 44px target.
         child: Pressable(
           onTap: onPressed,
           child: Container(
             height: 36,
+            margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: AppColors.pink500,
@@ -708,7 +708,6 @@ class LeaderboardCertificateButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

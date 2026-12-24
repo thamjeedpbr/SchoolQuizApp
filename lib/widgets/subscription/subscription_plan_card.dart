@@ -157,7 +157,7 @@ class _SubscriptionPlanCardState extends State<SubscriptionPlanCard> {
                       child: Text(
                         line,
                         textAlign: TextAlign.center,
-                        style: AppText.body(size: 12, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                       ),
                     ),
                 ],
@@ -336,7 +336,7 @@ class _PriceTile extends StatelessWidget {
               if (price.hasDiscount && price.baseAmountDisplay != null)
                 Text(
                   price.baseAmountDisplay!,
-                  style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink400)
+                  style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink400)
                       .copyWith(decoration: TextDecoration.lineThrough),
                 ),
             ],
@@ -359,7 +359,7 @@ class _PriceTile extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(color: AppColors.brand600, borderRadius: AppRadii.pillBorder),
-                  child: Text('BEST VALUE', style: AppText.body(size: 9.6, weight: FontWeight.w800, color: AppColors.white)),
+                  child: Text('BEST VALUE', style: AppText.body(size: AppText.xs, weight: FontWeight.w800, color: AppColors.white)),
                 ),
               ),
             ],

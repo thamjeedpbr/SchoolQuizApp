@@ -1173,7 +1173,7 @@ class _PlayViewState extends State<_PlayView> {
                         Text(
                           _autoSubmits ? 'Tap an answer — it sends on its own.' : 'Choose an answer to carry on.',
                           textAlign: TextAlign.center,
-                          style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+                          style: AppText.body(size: AppText.base, color: AppColors.ink500),
                         ),
                       ],
                     ],
@@ -1212,7 +1212,7 @@ class _ReportLink extends StatelessWidget {
           icon: const Icon(Icons.flag_outlined, size: 16),
           label: Text(
             'Something wrong with this question?',
-            style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.ink500),
+            style: AppText.body(size: AppText.base, weight: FontWeight.w600, color: AppColors.ink500),
           ),
         ),
       ),

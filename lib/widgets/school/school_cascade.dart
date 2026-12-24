@@ -491,7 +491,7 @@ class _ChoiceRow extends StatelessWidget {
                         style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink800),
                       ),
                       if (detail != null && detail!.isNotEmpty)
-                        Text(detail!, style: AppText.body(size: 12, color: AppColors.ink500)),
+                        Text(detail!, style: AppText.body(size: AppText.sm, color: AppColors.ink500)),
                     ],
                   ),
                 ),
@@ -552,7 +552,7 @@ class _Summary extends StatelessWidget {
                       detail!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.body(size: 12, color: AppColors.ink500),
+                      style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                     ),
                 ],
               ),

@@ -78,7 +78,7 @@ class DashboardGroupCard extends StatelessWidget {
                       line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+                      style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                     ),
                     // Only once started: an empty bar says "behind" to a child who has not begun.
                     if (group.attended > 0) ...[

@@ -160,7 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: 'rank',
             emoji: '🏆',
             title: 'Leaderboards',
-            description: 'Class, school, district and state',
+            description: 'School, sub-district, district and state',
           ),
           gap,
         ],

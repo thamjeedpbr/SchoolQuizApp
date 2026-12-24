@@ -115,12 +115,12 @@ class _SubjectCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                     decoration: BoxDecoration(
-                      color: locked ? AppColors.pink500 : tone,
+                      color: AppColors.pink500,
                       borderRadius: AppRadii.pillBorder,
                     ),
                     child: Text(
                       locked ? 'Unlock' : 'Start',
-                      style: AppText.body(size: AppText.xs2, weight: FontWeight.w700, color: AppColors.white, height: 1.4),
+                      style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.white, height: 1.4),
                     ),
                   ),
                 ],

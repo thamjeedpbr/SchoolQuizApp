@@ -161,7 +161,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _form() {
-    final warn = AppText.body(size: 14, color: AppColors.accent600);
+    final warn = AppText.body(size: 14, color: AppColors.ink800);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
