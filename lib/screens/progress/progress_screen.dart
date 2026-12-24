@@ -185,31 +185,33 @@ class _HeroLevel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  text: 'Level ${level.number}',
-                  style: AppText.display(size: 16, color: AppColors.white),
+        Semantics(
+          label: 'Level ${level.number}${level.title == null ? '' : ', ${level.title}'}. '
+              '${fmtNum(level.xpIntoLevel)} of ${fmtNum(level.span)} XP',
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              // The number a child is proudest of, as the biggest thing here.
+              Text('${level.number}', style: AppText.display(size: 48, color: AppColors.accent400, height: 1)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (level.title != null)
-                      TextSpan(
-                        text: ' · ${level.title}',
-                        style: AppText.body(size: 14, weight: FontWeight.w700, color: muted),
-                      ),
+                    Text(
+                      level.title == null ? 'Level' : 'Level · ${level.title}',
+                      style: AppText.display(size: 16, color: AppColors.white),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${fmtNum(level.xpIntoLevel)} / ${fmtNum(level.span)} XP',
+                      style: AppText.body(size: 14, weight: FontWeight.w700, color: muted),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              '${fmtNum(level.xpIntoLevel)} / ${fmtNum(level.span)} XP',
-              style: AppText.body(size: 12, weight: FontWeight.w700, color: muted),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         UiProgressBar(value: level.percent, tone: UiBarTone.white, track: AppColors.white.withValues(alpha: 0.25)),

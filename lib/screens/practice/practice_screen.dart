@@ -7,6 +7,7 @@ import '../../services/catalog.dart';
 import '../../services/features.dart';
 import '../../services/play_modes.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/quiz_pick/choice_tile.dart';
 import '../../widgets/app/app_shell.dart';
 import '../../widgets/dashboard/common.dart';
 import '../../widgets/shared.dart';
@@ -78,9 +79,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final subjectName = _subjects.where((s) => s.id == _subjectId).firstOrNull?.name;
     final typeTitle = QuizTypes.byType(_type)?.title;
     final parts = [?subjectName, ?typeTitle];
-    final startLabel = lockedFeature != null
-        ? (parts.isNotEmpty ? 'Unlock ${parts.join(' · ')}' : 'Unlock a mix of everything')
-        : (parts.isNotEmpty ? 'Start ${parts.join(' · ')}' : 'Start a mix of everything');
+    final summary = parts.isNotEmpty ? parts.join(' · ') : 'A mix of everything';
 
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -107,21 +106,21 @@ class _PracticeScreenState extends State<PracticeScreen> {
               EqualGrid(
                 columns: 2,
                 gap: 12,
-                children: [for (var i = 0; i < 6; i++) const UiSkeleton(height: 64, radius: AppRadii.card)],
+                children: [for (var i = 0; i < 6; i++) const UiSkeleton(height: 104, radius: AppRadii.card)],
               )
             else
               EqualGrid(
                 columns: 2,
                 gap: 12,
                 children: [
-                  _Choice(
+                  ChoiceTile(
                     selected: _subjectId == null,
                     label: 'All subjects',
                     onTap: () => setState(() => _subjectId = null),
                     leading: const UiIcon('any-mix', size: 40, fallback: Emoji('🌈', size: 24)),
                   ),
                   for (final subject in _subjects)
-                    _Choice(
+                    ChoiceTile(
                       selected: _subjectId == subject.id,
                       label: subject.name,
                       onTap: () => setState(() => _subjectId = subject.id),
@@ -135,18 +134,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
               columns: 2,
               gap: 12,
               children: [
-                _Choice(
-                  centered: true,
-                  small: true,
+                ChoiceTile(
                   selected: _type == null,
                   label: 'Any way',
                   onTap: () => setState(() => _type = null),
                   leading: const UiIcon('random-quiz', size: 40, fallback: Emoji('🎲', size: 24)),
                 ),
                 for (final meta in QuizTypes.all)
-                  _Choice(
-                    centered: true,
-                    small: true,
+                  ChoiceTile(
                     selected: _type == meta.type,
                     label: meta.title,
                     onTap: () => setState(() => _type = meta.type),
@@ -161,7 +156,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               style: AppText.body(size: AppText.sm, color: AppColors.ink500),
             ),
             // Clears the sticky bar, so the last row is never under it.
-            const SizedBox(height: 80),
+            const SizedBox(height: 112),
           ],
         ),
 
@@ -170,10 +165,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
           left: pageSidePad(context),
           right: pageSidePad(context),
           bottom: bottom + 12,
-          child: UiButton(
-            label: startLabel,
-            size: UiButtonSize.lg,
-            block: true,
+          child: StartBar(
+            summary: summary,
+            label: lockedFeature != null ? 'Unlock' : 'Start',
             onPressed: () => openPath(context, startPath),
           ),
         ),
@@ -196,69 +190,6 @@ class _Heading extends StatelessWidget {
           text.toUpperCase(),
           style: AppText.body(size: AppText.sm, weight: FontWeight.w800, color: AppColors.ink400)
               .copyWith(letterSpacing: 0.35),
-        ),
-      ),
-    );
-  }
-}
-
-/// One choice tile - a toggle, not a link (`aria-pressed`).
-class _Choice extends StatelessWidget {
-  const _Choice({
-    required this.selected,
-    required this.label,
-    required this.onTap,
-    required this.leading,
-    this.centered = false,
-    this.small = false,
-  });
-
-  final bool selected;
-  final String label;
-  final VoidCallback onTap;
-  final Widget leading;
-  final bool centered;
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      toggled: selected,
-      label: label,
-      excludeSemantics: true,
-      child: Pressable(
-        onTap: onTap,
-        // `transition-colors`: Tailwind's default 150ms curve.
-        child: AnimatedContainer(
-          duration: Motion.of(context, Motion.fast),
-          curve: Motion.standard,
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            // Pink is the guide's colour for "this one is on", as on Timed.
-            color: selected ? AppColors.pink50 : AppColors.white,
-            borderRadius: AppRadii.cardBorder,
-            border: Border.all(color: selected ? AppColors.pink500 : Colors.transparent, width: 2),
-            boxShadow: selected ? null : AppShadows.card,
-          ),
-          child: Column(
-            crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-            children: [
-              leading,
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: centered ? TextAlign.center : TextAlign.start,
-                style: AppText.body(
-                  size: small ? AppText.sm : AppText.base,
-                  weight: FontWeight.w700,
-                  color: AppColors.ink800,
-                  height: 1.25,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

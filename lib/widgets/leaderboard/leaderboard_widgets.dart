@@ -855,7 +855,7 @@ class LeaderboardBoardCard extends StatefulWidget {
     required this.period,
     this.subjectId,
     this.examCategoryId,
-    required this.title,
+    this.title,
     required this.icon,
     required this.emoji,
     this.limit = 10,
@@ -868,7 +868,9 @@ class LeaderboardBoardCard extends StatefulWidget {
   final String period;
   final int? subjectId;
   final int? examCategoryId;
-  final String title;
+  /// Left out where the screen already names the board just above the card:
+  /// the heading is then only the count, and the podium sits higher.
+  final String? title;
 
   /// Artwork in `assets/icons/`; [emoji] shows if it is missing.
   final String icon;
@@ -1117,6 +1119,19 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
   }
 
   Widget _heading({required bool onDark, required int? myRank}) {
+    final pill = myRank != null
+        ? _pill('You: #$myRank', onDark)
+        : (_total > 0 ? _pill('${fmtNum(_total)} ranked', onDark) : null);
+    final title = widget.title;
+
+    if (title == null) {
+      if (pill == null) return const SizedBox(height: 12);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Align(alignment: Alignment.centerRight, child: pill),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Row(
@@ -1127,15 +1142,12 @@ class LeaderboardBoardCardState extends State<LeaderboardBoardCard> with SingleT
             child: Semantics(
               header: true,
               child: Text(
-                widget.title,
+                title,
                 style: AppText.display(size: 17, color: onDark ? AppColors.white : AppColors.ink900),
               ),
             ),
           ),
-          if (myRank != null)
-            _pill('You: #$myRank', onDark)
-          else if (_total > 0)
-            _pill('${fmtNum(_total)} ranked', onDark),
+          ?pill,
         ],
       ),
     );

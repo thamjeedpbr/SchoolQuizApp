@@ -222,6 +222,33 @@ class _NotificationRow extends StatelessWidget {
   final String when;
   final VoidCallback onTap;
 
+  /// The picture that says what kind of message this is, before it is read.
+  /// Read from where the row leads first, then from its type; a bell otherwise.
+  static String _artwork(AppNotification item) {
+    final type = item.type;
+    return switch (item.destination) {
+      'badges' => 'rewards',
+      'journey' => 'journey',
+      'leaderboards' => 'rank',
+      'certificate' => 'certificate',
+      'progress' => 'progress',
+      'subscription' => 'plan',
+      'daily_quiz' => 'daily-quiz',
+      'timed_quiz' => 'timed-quiz',
+      'photo_quiz' => 'photo-quiz',
+      'random_quiz' => 'random-quiz',
+      'new_questions' => 'new-questions',
+      'smart_revision' => 'smart-revision',
+      'question_group' => 'group-quiz',
+      'tutorial' => 'tutorial',
+      _ when type.contains('badge') => 'rewards',
+      _ when type.contains('level') => 'level',
+      _ when type.contains('daily') => 'daily-quiz',
+      _ when type.contains('announcement') => 'updates',
+      _ => 'notification',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final meta = [when, if (item.studentName != null) item.studentName!].where((s) => s.isNotEmpty).join(' · ');
@@ -235,6 +262,8 @@ class _NotificationRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              UiIcon(_artwork(item), size: 40, fallback: const Emoji('🔔', size: 28)),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

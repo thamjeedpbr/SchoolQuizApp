@@ -36,11 +36,28 @@ class _TutorialScreenState extends State<TutorialScreen> {
   /// One open at a time, so the page stays short on a phone.
   String? _openKey;
 
+  /// Topics that have been opened, on this phone: each gets a tick, so a child
+  /// can see which ones are left to read.
+  static const _seenKey = 'sq.tutorial_seen';
+  Set<String> _seen = const {};
+
   @override
   void initState() {
     super.initState();
     _restoreLang();
+    _restoreSeen();
     _load();
+  }
+
+  Future<void> _restoreSeen() async {
+    final saved = (await SharedPreferences.getInstance()).getStringList(_seenKey);
+    if (mounted && saved != null) setState(() => _seen = {..._seen, ...saved});
+  }
+
+  Future<void> _markSeen(String? key) async {
+    if (key == null || _seen.contains(key)) return;
+    setState(() => _seen = {..._seen, key});
+    await (await SharedPreferences.getInstance()).setStringList(_seenKey, _seen.toList());
   }
 
   Future<void> _restoreLang() async {
@@ -64,6 +81,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
         _topics = topics;
         _openKey ??= topics.firstOrNull?.key;
       });
+      // The first topic opens by itself, so it has been shown.
+      _markSeen(_openKey);
     } catch (_) {
       if (mounted && _topics.isEmpty) setState(() => _failed = true);
     } finally {
@@ -114,7 +133,11 @@ class _TutorialScreenState extends State<TutorialScreen> {
               topic: topic,
               lang: _lang,
               open: _openKey == topic.key,
-              onTap: () => setState(() => _openKey = _openKey == topic.key ? null : topic.key),
+              seen: _seen.contains(topic.key),
+              onTap: () {
+                setState(() => _openKey = _openKey == topic.key ? null : topic.key);
+                _markSeen(_openKey);
+              },
             ),
             const SizedBox(height: 12),
           ],
@@ -150,10 +173,20 @@ class _TutorialScreenState extends State<TutorialScreen> {
 }
 
 class _TopicCard extends StatelessWidget {
-  const _TopicCard({super.key, required this.topic, required this.lang, required this.open, required this.onTap});
+  const _TopicCard({
+    super.key,
+    required this.topic,
+    required this.lang,
+    required this.open,
+    required this.seen,
+    required this.onTap,
+  });
   final TutorialTopic topic;
   final String lang;
   final bool open;
+
+  /// Opened at least once: a tick beside the title.
+  final bool seen;
   final VoidCallback onTap;
 
   @override
@@ -168,6 +201,7 @@ class _TopicCard extends StatelessWidget {
           Semantics(
             button: true,
             expanded: open,
+            hint: seen ? 'Read' : null,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
@@ -183,6 +217,16 @@ class _TopicCard extends StatelessWidget {
                         style: AppText.display(size: 16, color: AppColors.ink900, height: 1.35),
                       ),
                     ),
+                    if (seen) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(color: AppColors.brand100, shape: BoxShape.circle),
+                        child: const Icon(Icons.check_rounded, size: 16, color: AppColors.brand700),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppColors.brand600),
                   ],

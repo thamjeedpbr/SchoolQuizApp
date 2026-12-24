@@ -7,6 +7,7 @@ import 'package:hywill/models/models.dart';
 import 'package:hywill/services/features.dart';
 import 'package:hywill/state/auth_store.dart';
 import 'package:hywill/widgets/dashboard/subject_row.dart';
+import 'package:hywill/widgets/shared.dart';
 
 /// Subjects are a grid, three to a line on a phone: pushed sideways, a child
 /// never learned there were more than three.
@@ -45,10 +46,10 @@ void main() {
     ));
   }
 
-  /// How many cards sit on each line, top to bottom, read from the Start pills.
+  /// How many cards sit on each line, top to bottom, read from their pictures.
   List<int> lines(WidgetTester tester) {
     final perLine = <double, int>{};
-    for (final pill in find.text('Start').evaluate()) {
+    for (final pill in find.byType(SubjectMark).evaluate()) {
       final y = tester.getCenter(find.byElementPredicate((e) => e == pill)).dy;
       perLine[y] = (perLine[y] ?? 0) + 1;
     }

@@ -211,7 +211,7 @@ class QuizSetTimer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Text(
@@ -225,16 +225,17 @@ class QuizSetTimer extends StatelessWidget {
                 child: AnimatedDefaultTextStyle(
                   duration: Motion.of(context, Motion.fast),
                   curve: Motion.standard,
-                  style: AppText.display(size: AppText.base, color: urgent ? AppColors.ink900 : AppColors.ink700)
+                  // Big enough to read at a glance, mid-question.
+                  style: AppText.display(size: 28, color: urgent ? AppColors.ink900 : AppColors.ink700, height: 1)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Container(
-            height: 8,
+            height: 14,
             decoration: BoxDecoration(
               color: AppColors.ink200.withValues(alpha: 0.7),
               borderRadius: AppRadii.pillBorder,

@@ -328,7 +328,14 @@ class _NewQuestionsBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text('Play →', style: AppText.body(size: 16, weight: FontWeight.w700, color: AppColors.ink900)),
+                    // Pink: on a gold card, this is the thing to tap.
+                    Container(
+                      height: 40,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(color: AppColors.pink500, borderRadius: AppRadii.pillBorder),
+                      child: Text('Play', style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.white)),
+                    ),
                   ],
                 ),
               ),

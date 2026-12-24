@@ -634,24 +634,27 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   /// Three reassurances, each true of how this checkout works.
   Widget _trustStrip() {
-    Widget item(String emoji, String title, String text) => Expanded(
-          child: Column(
-            children: [
-              Emoji(emoji, size: 18),
-              const SizedBox(height: 4),
-              Text(title, textAlign: TextAlign.center, style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink800)),
-              Text(text, textAlign: TextAlign.center, style: AppText.body(size: AppText.xs, color: AppColors.ink500)),
-            ],
-          ),
+    // One to a line: side by side, three columns were too narrow for the words.
+    Widget item(String emoji, String title, String text) => Row(
+          children: [
+            SizedBox(width: 28, child: Emoji(emoji, size: 18)),
+            const SizedBox(width: 8),
+            Text(title, style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.ink800)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, textAlign: TextAlign.end, style: AppText.body(size: 14, color: AppColors.ink500)),
+            ),
+          ],
         );
 
     return UiCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
         children: [
           item('🔒', 'Secure', 'Paid via Razorpay'),
+          const SizedBox(height: 10),
           item('📱', 'UPI & cards', 'Pay how you like'),
+          const SizedBox(height: 10),
           item('🔁', 'No auto-renew', 'Pay only when you choose'),
         ],
       ),
