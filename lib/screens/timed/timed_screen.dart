@@ -224,7 +224,7 @@ class _SubjectTile extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: AppText.body(size: 12.8, weight: FontWeight.w700, color: AppColors.ink900, height: 1.2),
+                style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink900, height: 1.2),
               ),
             ],
           ),

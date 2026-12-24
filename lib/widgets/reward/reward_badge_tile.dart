@@ -62,7 +62,7 @@ class RewardBadgeTile extends StatelessWidget {
                 Text(
                   badge.description!,
                   textAlign: TextAlign.center,
-                  style: AppText.body(size: 12, color: AppColors.ink500, height: 1.375),
+                  style: AppText.body(size: AppText.sm, color: AppColors.ink500, height: 1.375),
                 ),
               ],
               if (earned) ...[
@@ -74,14 +74,14 @@ class RewardBadgeTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${fmtNum(badge.progress)} / ${fmtNum(badge.target)}',
-                  style: AppText.body(size: 12, color: AppColors.ink500),
+                  style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                 ),
                 if (badge.locked) ...[
                   const SizedBox(height: 4),
                   Text(
                     'Opens after Level ${badge.afterLevel}',
                     textAlign: TextAlign.center,
-                    style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.brand700),
+                    style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
                   ),
                 ],
               ],

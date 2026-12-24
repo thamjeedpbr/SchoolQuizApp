@@ -216,7 +216,7 @@ class QuizSetTimer extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Time for this set of 5',
-                  style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500),
+                  style: AppText.body(size: AppText.base, weight: FontWeight.w700, color: AppColors.ink500),
                 ),
               ),
               Semantics(
@@ -225,7 +225,7 @@ class QuizSetTimer extends StatelessWidget {
                 child: AnimatedDefaultTextStyle(
                   duration: Motion.of(context, Motion.fast),
                   curve: Motion.standard,
-                  style: AppText.display(size: AppText.sm, color: urgent ? AppColors.accent600 : AppColors.ink700)
+                  style: AppText.display(size: AppText.base, color: urgent ? AppColors.accent600 : AppColors.ink700)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   child: Text(clock),
                 ),
@@ -296,9 +296,13 @@ class QuizAutoSubmitBar extends StatelessWidget {
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: onCancel,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    child: Text('Wait', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.white)),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text('Wait', style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.white)),
+                    ),
                   ),
                 ),
               ),

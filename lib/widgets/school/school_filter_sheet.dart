@@ -224,7 +224,7 @@ class _SchoolFilterSheetState extends State<SchoolFilterSheet> {
               padding: const EdgeInsets.only(top: 12),
               child: Text(
                 'Showing the first ${_results.length}. Narrow the sub district or search to see more.',
-                style: AppText.body(size: 12, color: AppColors.ink400),
+                style: AppText.body(size: AppText.sm, color: AppColors.ink400),
               ),
             ),
         ],
@@ -259,7 +259,7 @@ class SchoolRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(school.nameEn, style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.ink800)),
-            Text(detail, style: AppText.body(size: 12, color: AppColors.ink500)),
+            Text(detail, style: AppText.body(size: AppText.sm, color: AppColors.ink500)),
           ],
         ),
       ),

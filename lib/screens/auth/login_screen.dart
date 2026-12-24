@@ -263,7 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             'WhatsApp opens with a message already written. Press send, then come back here.',
             textAlign: TextAlign.center,
-            style: AppText.body(size: 13, color: AppColors.ink600),
+            style: AppText.body(size: AppText.sm, color: AppColors.ink600),
           ),
         ],
       ],

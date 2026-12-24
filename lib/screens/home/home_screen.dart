@@ -212,9 +212,13 @@ class _HomeScreenState extends State<HomeScreen> {
         rank: _rank,
       );
     } else {
-      stats = const UiAlert(
+      stats = UiLoadFailed(
         'We could not load your progress just now. You can still answer questions.',
         tone: UiAlertTone.warning,
+        onRetry: () {
+          setState(() => _loadingProgress = true);
+          _loadProgress();
+        },
       );
     }
 

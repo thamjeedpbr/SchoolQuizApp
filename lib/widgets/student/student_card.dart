@@ -69,7 +69,7 @@ class StudentCard extends StatelessWidget {
                         s.school?.nameEn ?? s.schoolNameOther ?? 'No school set',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.body(size: 12, color: AppColors.ink400),
+                        style: AppText.body(size: AppText.sm, color: AppColors.ink400),
                       ),
                     ],
                   ),

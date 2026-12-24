@@ -200,19 +200,27 @@ class PendingShots extends StatelessWidget {
                 child: Image.memory(shots[i].bytes, width: 64, height: 64, fit: BoxFit.cover),
               ),
               Positioned(
-                top: -6,
-                right: -6,
+                // The dot stays small; the place a finger can land is 44px.
+                top: -17,
+                right: -17,
                 child: Semantics(
                   button: true,
                   label: 'Remove picture',
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => onRemove(i),
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: const BoxDecoration(color: AppColors.ink800, shape: BoxShape.circle),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.close_rounded, size: 14, color: AppColors.white),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: const BoxDecoration(color: AppColors.ink800, shape: BoxShape.circle),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.close_rounded, size: 14, color: AppColors.white),
+                        ),
+                      ),
                     ),
                   ),
                 ),

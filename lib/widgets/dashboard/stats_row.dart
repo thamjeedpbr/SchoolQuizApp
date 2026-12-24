@@ -95,7 +95,7 @@ class _StatTile extends StatelessWidget {
             stat.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.body(size: AppText.xs2, weight: FontWeight.w700, color: AppColors.ink600, height: 1.25),
+            style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink600, height: 1.25),
           ),
           const SizedBox(height: 4),
           Text.rich(

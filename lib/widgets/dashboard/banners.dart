@@ -214,7 +214,7 @@ class DashboardBannerCard extends StatelessWidget {
                           decoration: BoxDecoration(color: AppColors.accent300, borderRadius: AppRadii.pillBorder),
                           child: Text(
                             banner.tag!.toUpperCase(),
-                            style: AppText.body(size: 11.2, weight: FontWeight.w800, color: AppColors.ink900, height: 1.4)
+                            style: AppText.body(size: AppText.xs, weight: FontWeight.w800, color: AppColors.ink900, height: 1.4)
                                 .copyWith(letterSpacing: 0.3),
                           ),
                         ),
@@ -229,7 +229,7 @@ class DashboardBannerCard extends StatelessWidget {
                             banner.subtitle!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.body(size: AppText.xs, color: AppColors.white.withValues(alpha: 0.85)),
+                            style: AppText.body(size: AppText.sm, color: AppColors.white.withValues(alpha: 0.85)),
                           ),
                         ),
                       // A button only when there is somewhere to go.

@@ -375,7 +375,7 @@ class _QuizCheckpointState extends State<QuizCheckpoint> {
               _subjects[row.subjectId] ?? 'Question ${i + 1}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.body(size: AppText.sm, weight: FontWeight.w600, color: AppColors.ink800),
+              style: AppText.body(size: AppText.base, weight: FontWeight.w600, color: AppColors.ink800),
             ),
           ),
           const SizedBox(width: 12),
@@ -387,7 +387,7 @@ class _QuizCheckpointState extends State<QuizCheckpoint> {
           else
             Text(
               revision ? 'In Smart Revision' : 'Comes back later',
-              style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.brand600),
+              style: AppText.body(size: AppText.base, weight: FontWeight.w700, color: AppColors.brand600),
             ),
         ],
       ),

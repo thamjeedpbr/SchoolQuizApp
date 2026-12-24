@@ -299,7 +299,7 @@ class _SpecialDayViewState extends State<SpecialDayView> {
                       : current
                       ? '${set.attended} of ${set.total} answered'
                       : 'Finish set ${set.number - 1} to open',
-                  style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+                  style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                 ),
                 if (current && set.attended > 0) ...[
                   const SizedBox(height: 6),
@@ -525,7 +525,7 @@ class SpecialDaySetDone extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     '${r.pending} left${group.certificate?.enabled ?? false ? ' until your certificate' : ''}',
-                    style: AppText.body(size: AppText.xs, color: AppColors.ink600),
+                    style: AppText.body(size: AppText.sm, color: AppColors.ink600),
                   ),
                 ],
               ],

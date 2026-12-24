@@ -149,7 +149,7 @@ class AppGreeting extends StatelessWidget {
         ),
         if (won != null) ...[
           const SizedBox(height: 2),
-          Text("You're ${won.inSentence}.", style: AppText.body(size: AppText.xs, color: AppColors.ink600)),
+          Text("You're ${won.inSentence}.", style: AppText.body(size: AppText.sm, color: AppColors.ink600)),
           const SizedBox(height: 8),
           // As wide as its words: a small button beside the character, not a bar.
           IntrinsicWidth(
@@ -170,7 +170,7 @@ class AppGreeting extends StatelessWidget {
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.body(size: AppText.xs, color: AppColors.ink500),
+              style: AppText.body(size: AppText.sm, color: AppColors.ink500),
             ),
           ),
       ],

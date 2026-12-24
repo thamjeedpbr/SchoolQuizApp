@@ -169,7 +169,7 @@ class _TicketRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         supportWhen(ticket.lastMessageAt ?? ticket.createdAt),
-                        style: AppText.body(size: 12, color: AppColors.ink400),
+                        style: AppText.body(size: AppText.sm, color: AppColors.ink400),
                       ),
                     ],
                   ),

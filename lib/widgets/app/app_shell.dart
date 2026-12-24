@@ -115,7 +115,7 @@ class UpdateReadyCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Update ready', style: AppText.display(size: 16, color: AppColors.ink900)),
-                      Text('Restart to use the new version.', style: AppText.body(size: 13, color: AppColors.ink600)),
+                      Text('Restart to use the new version.', style: AppText.body(size: AppText.sm, color: AppColors.ink600)),
                     ],
                   ),
                 ),
@@ -217,7 +217,7 @@ class _NavButton extends StatelessWidget {
                   child: Text(
                     item.label,
                     maxLines: 1,
-                    style: AppText.body(size: 10.9, weight: FontWeight.w700, color: color, height: 1.2),
+                    style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: color, height: 1.2),
                   ),
                 ),
               ),
@@ -343,8 +343,8 @@ class AppBackButton extends StatelessWidget {
         radius: 24,
         onTap: () => context.canPop() ? context.pop() : context.go(fallback),
         child: Container(
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             color: onDark ? AppColors.white.withValues(alpha: 0.15) : AppColors.white,
             shape: BoxShape.circle,
@@ -427,6 +427,24 @@ class AppHeroHeader extends StatelessWidget {
 }
 
 /// The sign-off - logo, tagline, links, legal line. Only the profile shows it.
+/// A footer link: small words, a 44px place to tap.
+class _FooterLink extends StatelessWidget {
+  const _FooterLink(this.label, {required this.style, required this.onTap});
+  final String label;
+  final TextStyle style;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(widthFactor: 1, child: Text(label, style: style)),
+        ),
+      );
+}
+
 class AppFooter extends StatelessWidget {
   const AppFooter({super.key});
 
@@ -450,15 +468,16 @@ class AppFooter extends StatelessWidget {
             spacing: 16,
             runSpacing: 4,
             children: [
-              GestureDetector(
+              _FooterLink(
+                'About',
+                style: link,
                 onTap: () => launchUrl(Uri.parse('${AppConfig.siteUrl}/about'), mode: LaunchMode.externalApplication),
-                child: Text('About', style: link),
               ),
-              GestureDetector(onTap: () => context.push('/app/subscription'), child: Text('Subscription', style: link)),
+              _FooterLink('Subscription', style: link, onTap: () => context.push('/app/subscription')),
             ],
           ),
           const SizedBox(height: 12),
-          Text('© $year Hywill Learning', style: AppText.body(size: 11.2, color: AppColors.white.withValues(alpha: 0.5))),
+          Text('© $year Hywill Learning', style: AppText.body(size: AppText.xs, color: AppColors.white.withValues(alpha: 0.5))),
         ],
       ),
     );

@@ -41,7 +41,7 @@ class SubscriptionCountdown extends StatelessWidget {
                         Text(value, maxLines: 1, style: AppText.display(size: 24, color: AppColors.brand700)),
                         FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(label, style: AppText.body(size: 11.2, weight: FontWeight.w700, color: AppColors.ink500)),
+                          child: Text(label, style: AppText.body(size: AppText.xs, weight: FontWeight.w700, color: AppColors.ink500)),
                         ),
                       ],
                     ),

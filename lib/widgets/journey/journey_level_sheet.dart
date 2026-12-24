@@ -95,7 +95,7 @@ class JourneyLevelSheetBody extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '${fmtNum(standing.xpIntoLevel)} XP into this level · ${fmtNum(standing.xpToNext)} to go',
-            style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
+            style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
           ),
         ],
 

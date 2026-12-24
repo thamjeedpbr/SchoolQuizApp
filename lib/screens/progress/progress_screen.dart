@@ -84,7 +84,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           const SizedBox(height: 16),
           const UiSkeleton(height: 224, radius: AppRadii.card),
         ] else if (_failed)
-          const UiAlert('We could not load your progress. Check your connection and try again.', tone: UiAlertTone.error)
+          UiLoadFailed('We could not load your progress. Check your connection and try again.', onRetry: _load)
         else if (progress != null) ...[
           _heading('My learning'),
           const SizedBox(height: 12),

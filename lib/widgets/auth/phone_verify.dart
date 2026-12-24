@@ -312,7 +312,7 @@ class _PhoneVerifyStepState extends State<PhoneVerifyStep> {
                     decoration: const BoxDecoration(color: AppColors.brand50, shape: BoxShape.circle),
                     child: Text(
                       '${i + 1}',
-                      style: AppText.body(size: 13, weight: FontWeight.w700, color: AppColors.brand700),
+                      style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.brand700),
                     ),
                   ),
                   const SizedBox(width: 8),

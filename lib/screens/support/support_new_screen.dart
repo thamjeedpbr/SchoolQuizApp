@@ -126,7 +126,7 @@ class _SupportNewScreenState extends State<SupportNewScreen> {
                 ),
                 if (_tried && _category == null) ...[
                   const SizedBox(height: 6),
-                  Text('Choose one.', style: AppText.body(size: 13, color: AppColors.wrong600)),
+                  Text('Choose one.', style: AppText.body(size: AppText.sm, color: AppColors.wrong600)),
                 ],
                 const SizedBox(height: 20),
 
@@ -163,14 +163,14 @@ class _SupportNewScreenState extends State<SupportNewScreen> {
                     Expanded(
                       child: Text(
                         'Up to ${SupportLimits.maxAttachments} pictures',
-                        style: AppText.body(size: 13, color: AppColors.ink500),
+                        style: AppText.body(size: AppText.sm, color: AppColors.ink500),
                       ),
                     ),
                   ],
                 ),
                 if (attachmentError != null) ...[
                   const SizedBox(height: 6),
-                  Text(attachmentError, style: AppText.body(size: 13, color: AppColors.wrong600)),
+                  Text(attachmentError, style: AppText.body(size: AppText.sm, color: AppColors.wrong600)),
                 ],
 
                 if (_error != null && _error!.errors.isEmpty) ...[

@@ -282,7 +282,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
                 Text(
                   'days of access',
-                  style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink500),
+                  style: AppText.body(size: AppText.sm, weight: FontWeight.w700, color: AppColors.ink500),
                 ),
               ],
             ),
@@ -640,7 +640,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               Emoji(emoji, size: 18),
               const SizedBox(height: 4),
               Text(title, textAlign: TextAlign.center, style: AppText.body(size: 12, weight: FontWeight.w700, color: AppColors.ink800)),
-              Text(text, textAlign: TextAlign.center, style: AppText.body(size: 11.2, color: AppColors.ink500)),
+              Text(text, textAlign: TextAlign.center, style: AppText.body(size: AppText.xs, color: AppColors.ink500)),
             ],
           ),
         );
@@ -688,7 +688,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body(size: 15, weight: FontWeight.w700, color: AppColors.ink900),
                     ),
-                    Text(row.line, style: AppText.body(size: 12, color: AppColors.ink500)),
+                    Text(row.line, style: AppText.body(size: AppText.sm, color: AppColors.ink500)),
                   ],
                 ),
               ),
@@ -714,7 +714,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   List<Widget> _plansSection() {
     final mode = _mode;
     final busy = _checkout.value != CheckoutState.idle;
-    final note = AppText.body(size: 12, color: AppColors.ink400);
+    final note = AppText.body(size: AppText.sm, color: AppColors.ink400);
 
     Widget? footer() => switch (mode) {
           _BuyMode.website => UiButton(

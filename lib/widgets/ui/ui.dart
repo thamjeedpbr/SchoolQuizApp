@@ -75,7 +75,7 @@ class _UiButtonState extends State<UiButton> {
     };
 
     final (double h, double px, double fs, double gap) = switch (widget.size) {
-      UiButtonSize.sm => (36.0, 14.0, 14.0, 6.0),
+      UiButtonSize.sm => (44.0, 14.0, 14.0, 6.0),
       UiButtonSize.md => (44.0, 20.0, 15.2, 8.0),
       UiButtonSize.lg => (56.0, 28.0, 18.0, 10.0),
     };
@@ -253,6 +253,25 @@ class UiChip extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // UiAlert
 // ---------------------------------------------------------------------------
+
+/// "That did not load" with a way out: the message, and one button that tries
+/// again. A failed page should never be a dead end.
+class UiLoadFailed extends StatelessWidget {
+  const UiLoadFailed(this.message, {super.key, required this.onRetry, this.tone = UiAlertTone.error});
+  final String message;
+  final VoidCallback onRetry;
+  final UiAlertTone tone;
+
+  @override
+  Widget build(BuildContext context) => UiAlert(
+        message,
+        tone: tone,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: UiButton(label: 'Try again', variant: UiButtonVariant.white, size: UiButtonSize.sm, onPressed: onRetry),
+        ),
+      );
+}
 
 enum UiAlertTone { error, success, info, warning }
 
@@ -447,7 +466,7 @@ class UiField extends StatelessWidget {
         if (hint != null && error == null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(hint!, style: AppText.body(size: 12, color: AppColors.ink500)),
+            child: Text(hint!, style: AppText.body(size: AppText.sm, color: AppColors.ink500)),
           ),
         if (error != null)
           Padding(
@@ -1123,7 +1142,7 @@ class UiStatTile extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           maxLines: 2,
-          style: AppText.body(size: 10.4, weight: FontWeight.w500, color: AppColors.ink500, height: 1.2),
+          style: AppText.body(size: AppText.xs, weight: FontWeight.w500, color: AppColors.ink500, height: 1.2),
         ),
       ],
     );

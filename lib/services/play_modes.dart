@@ -47,7 +47,7 @@ abstract final class PlayModes {
       title: 'Daily Quiz',
       note: '2× points today',
       surface: AppColors.brand100,
-      buttonBg: AppColors.brand600,
+      buttonBg: AppColors.pink500,
       buttonFg: AppColors.white,
     ),
     const PlayMode(
@@ -71,8 +71,8 @@ abstract final class PlayModes {
       title: 'Timed Quiz',
       note: '5 in a minute',
       surface: AppColors.accent300.withValues(alpha: 0.5),
-      buttonBg: AppColors.accent400,
-      buttonFg: AppColors.ink900,
+      buttonBg: AppColors.pink500,
+      buttonFg: AppColors.white,
     ),
     PlayMode(
       key: 'photo',
@@ -83,7 +83,7 @@ abstract final class PlayModes {
       title: 'Photo Quiz',
       note: 'Identify the picture',
       surface: AppColors.info500.withValues(alpha: 0.15),
-      buttonBg: AppColors.brand600,
+      buttonBg: AppColors.pink500,
       buttonFg: AppColors.white,
     ),
   ];
